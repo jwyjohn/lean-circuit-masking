@@ -1,6 +1,6 @@
 # Direction D: technical report
 
-Date: 2026-12-27. State of the source: commit `48006ff`.
+Date: 2026-12-27. Corrections after the review: 2026-12-28. State of the source: commit `48006ff`.
 
 ## Goal
 
@@ -33,6 +33,11 @@ Appendix A of the report has the code, except for the last row. For the last row
 
 | Declaration | File | Statement in words | Status |
 | --- | --- | --- | --- |
+| `not_isSNI_of_implements` | Appendix A | A correct gadget with `nO` output shares and an output secret that is not constant is not SNI for the order `nO`. The type of the randomness must not be empty. | Proved in scratch |
+| Examples | Appendix A | For `1 ≤ k`: `fullRefresh`, `iswMul`, and `bczB2A` with `n + 1` shares are not SNI for the order `n + 1`, and `goubinSNI k` is not SNI for the order 2. `domAnd` is not SNI for the order 2. Thus the orders of the SNI theorems are the largest possible orders. | Proved in scratch |
+| Example | Appendix A | For `n = 3` and `k = 2`, `bczB2A` after `iswMul` is probing secure for the order 2. | Proved in scratch |
+| Example | Appendix A | For `r = 0`, the function `x ↦ goubinPhi x r` is affine, for each `k`. | Proved in scratch |
+| Example | Appendix A | `bczGates n = bczOps n` for `n = 0` and `n = 1`. | Proved in scratch |
 | `domAnd_fanout_not_isNI` | Appendix A | The gadget `domAnd` with one sharing at its two inputs and no refresh is not NI for the order 1. | Proved in scratch |
 | `isSNI_of_subsingleton` | Appendix A | If all values are equal, each gadget is SNI for each order. Thus the hypothesis `1 ≤ k` of the negative results about SNI is necessary. | Proved in scratch |
 | Example | Appendix A | `bczRand 2 = coronRand 2`. | Proved in scratch |
@@ -42,6 +47,9 @@ Appendix A of the report has the code, except for the last row. For the last row
 | Decision | Appendix A | `domAnd` with one sharing at its two inputs is not probing secure for the order 1. | Evaluated |
 | Decision | Appendix A | `goubinA2B 2` is not NI for the order 1. | Evaluated |
 | Value | Appendix A | `(goubinA2B 0).size = 10`. | Evaluated |
+| Decisions | Appendix A | `xorGadget 2 1` is PINI for the order 3 and not probing secure for the order 2. | Evaluated |
+| Decisions | Appendix A | `refreshMasks 2 1` is SNI for the order 1. `goubinB2A 0` is NI for the order 1. | Evaluated |
+| Checks | Appendix A | `buildOk` accepts a program that uses a share as a random value because of an incorrect base. A returned identifier that does not exist does not clear the flag `ok`, but `buildOk` is `false`. | Evaluated |
 | Values | Report, Section 9.3 | The cost functions for `n = 2` to `n = 8`. | Evaluated |
 
 ### Differences between texts and Lean statements
@@ -60,18 +68,30 @@ The coordinator can decide on changes to these texts:
 9. The README file does not give the hypothesis `[Inhabited V]` of `simulatable_iff_exists_simulator`.
 10. Research note 01 lists cost theorems for depth and width. They are general theorems. No theorem is about a concrete gadget.
 11. The first part of `docs/proofs/REPORT.md` describes an earlier state with 5 `sorry`. Its last part gives the current state.
-12. The doc comment of `goubinB2A_not_isNI` does not give `2 ≤ k`. For `k = 1` the circuit is NI (evaluated).
+12. The doc comment of `goubinB2A_not_isNI` does not give `2 ≤ k`. For `k = 0` and `k = 1` the circuit is NI (evaluated).
 13. The doc comment of `goubinB2A_xorNonlinearCount` says that the two subtractions are not affine over `GF(2)`. For `k = 1` they are affine. The count uses flags for operation names. No theorem connects the flags to `IsXorAffine`.
+14. The doc comment at `Goubin.lean:126` says that `Φ` is not affine in its first argument. The theorem says this for some `r`. For `r = 0` the function is affine.
+15. `README.md:125` says that a reference to a wire that does not exist clears the flag `ok`. This is true only for the operations that examine a reference. A returned identifier does not clear the flag.
+16. The doc comment of `buildOk` (`Masked.lean:164`) says that the program uses exactly `randCount` random values. The check compares an allocation counter.
+17. The doc comments at `Linear.lean:254`, `Linear.lean:727`, and `Mult.lean:1153` do not give the hypotheses of the negative results.
+18. The comment at `MaskingTest/Security.lean:39` says "for one bit only". The result holds for `k = 0` also.
+19. The doc comment of `refreshMasks_outputs_simulatable` (`Linear.lean:590`) says "uniform and independent". The theorem says that the distribution does not depend on the input shares.
+20. The doc comment of `bczOps_le_coronOps` (`HighOrderB2A.lean:126`) says "smaller". The theorem has `≤`.
+21. The doc comment of `bczGates_le_bczOps` (`HighOrderB2A.lean:1040`) speaks of the gate count of the library. The theorem is about the inner program, without the constant gate.
+22. The doc comments at `Mult.lean:1033`, `Measures.lean:284`, and `Measures.lean:289` describe a property of functions. The definitions count flags of operation names.
+23. Research note 05 (lines 20 to 22) does not give `1 ≤ k` for the size of the A2B conversion and `1 ≤ n` for the results of the high-order conversion.
 
-One more difference: research note 02 says that the paper of Bettale, Coron, and Zeitoun (2018) was not read. Research note 03 gives the label V to items from this paper.
+The report has these items in the rows 14 to 26 of Section 13. The numbers there are different, because a row there has one place.
 
 ## Not done and open points
 
-- **Slow checks.** `lake build MaskingTest.Slow` was not run. The security checks by evaluation for `refreshMasks`, `fullRefresh`, and `iswMul` are only in that file. Their theorems are proved.
+- **Slow checks.** `lake build MaskingTest.Slow` was not run. The security checks by evaluation for `refreshMasks`, `fullRefresh`, and `iswMul` are only in that file. The library has a theorem for each of these checks, with one exception: the checks that `refreshMasks 2 2` and `refreshMasks 3 1` are SNI for the order 1 (`Slow.lean:22` and `26`). The library has no named theorem which says that `refreshMasks` is SNI for the order 1.
 - **Agreement with the papers.** The primary papers were not opened. The report does not confirm that each circuit is equal to the published algorithm.
 - **Related work.** The report uses `docs/research/` only. There was no new search.
-- **The index is not complete.** The library has 393 public theorems with a source position. The index has 228 of them. The others are helper lemmas.
-- **The words in the index are a short form.** A program checked the names, the files, and the axioms. The words were checked by reading only.
+- **The index is a selection.** The library has 393 public theorems with a source position. The index has 228 of them. The file gives the selection rule and the types of the other 165 theorems.
+- **The words in the index are a short form.** A program checked the names, the files, and the axioms of all rows. The words were checked by reading only. The review found incorrect words in the first version, thus other rows can have the same problem.
+- **FreeHold and `domAnd`.** FreeHold has a DOM AND gadget with PINI for each order (research note 01). `domAnd` is not PINI. The report does not explain the difference, because the source of FreeHold was not opened.
+- **Titles.** The research notes do not give the titles of three papers in the reference list. The list says this.
 - **Difference between `bczGates` and `bczOps`.** Random words explain a part of the difference. The library does not explain the rest.
 - **The proof ideas** describe the proofs in this commit. A change of a proof can make Section 8 of the report incorrect.
 
@@ -82,7 +102,8 @@ One more difference: research note 02 says that the paper of Bettale, Coron, and
 | All files in `Masking/` and `MaskingTest/`, `Audit.lean`, `lakefile.lean`, `README.md`, `docs/proofs/REPORT.md` | Definitions, statements, proofs, tests | V |
 | `docs/research/`, all files | Related work, with the labels of the notes | V (the notes, not their sources) |
 | Papers in the reference list of the report | Names only. The report gives the labels of the notes. | Not opened |
-| Fan-out example, facts for `k = 0` and `k = 1`, comparison of `bczGates` and `bczOps` | Sections 5.3, 7, 9.3, and 13 of the report | D |
+| Fan-out example, the largest SNI orders, facts for `k = 0` and `k = 1`, comparison of `bczGates` and `bczOps` | Sections 5.3, 6, 7, 9.3, and 13 of the report | D |
+| `docs/reviews/D.md` | The corrections. The counterexamples of the review that the report uses were run again. | V |
 
 The research notes have the fan-out example for the ISW multiplication already (note 03, Section 8, label D). The Lean proof for `domAnd` is from this direction.
 
@@ -110,9 +131,9 @@ To check Appendix A of the report, copy each of its two code blocks into a file 
 
 These checks were done for the documents with Lean scratch files in `.scratch/`, which git ignores:
 
-- Each name in the index is a theorem of the library. The axioms and the file agree with the compiled library.
-- Each of the 83 declarations in the code blocks of Sections 2 to 9 of the report is a part of the source text, without a difference in the words.
-- The two code blocks of Appendix A compile.
+- Each name in the index is a theorem of the library. The axioms and the file agree with the compiled library, for all 245 rows. In the first version, the program did not compare the files of the 24 rows of Section 15, because that section had no file column. Now each of these rows has its file.
+- Each of the 106 declarations in the code blocks of Sections 2 to 9 of the report is a part of the source text. The comparison ignores only spaces and line ends. The first version had 83 declarations.
+- The two code blocks of Appendix A compile. The second block has `#guard` commands, thus a different result gives an error.
 
 ## Deviations from the rules
 
@@ -121,3 +142,58 @@ These checks were done for the documents with Lean scratch files in `.scratch/`,
 - Some commands were started together in one call. This includes a few short scratch checks (some seconds each), and one time a scratch check, the build, and the audit. Thus some of them possibly ran at the same time. The rule permits one build or one evaluation at a time.
 - The first version of one scratch evaluation was too slow. It ran for more than 10 minutes, and it started a second time by mistake for 2 minutes. Both runs were stopped.
 - No existing file was changed. No git write operation was done.
+- Correction pass: these commands were also not in the list of permitted commands: `sed -n` and `echo` to read parts of files, `cat -n`, `time`, and pipes. Four commands were refused, because they had a wildcard in a path or more than one operation. The files were then opened with the file reader. All commands were read-only for the repository.
+- Correction pass: each Lean command ran alone. Some of them started in the same call as edits of documents.
+- Correction pass: the block with the output of the build and of the audit was added after these two commands. It is the only edit after them. No Lean file depends on this file.
+
+## Corrections after the review
+
+The review is [docs/reviews/D.md](../reviews/D.md). "Applied" means that the text in `docs/paper/` or in this file was changed. No finding was rejected.
+
+| Finding | Result | Change |
+| --- | --- | --- |
+| 1 | Applied | Index and report, Section 6.6: for `3 ≤ k`, some `r` makes the function nonaffine. Section 13 has the source comment. The case `r = 0` is in Appendix A. |
+| 2 | Applied | Index and report, Section 8.2: the bound `(S i).card ≤ t` for each input, and the step that gives it for NI. |
+| 3 | Applied | Index and report, Section 8.10: the agreement of the inputs in `ISW.coupling`, the two hypotheses of `ISW.sni_of_tags`, and the role of `ISW.trace_body`. |
+| 4 | Applied | Index: the loop must return the identifier of each new gate. |
+| 5 | Applied | Report, Sections 6.2 and 7: the parameters of the two negative results, and the private theorem for `n + 2` shares. |
+| 6 | Applied | Report, Section 9.3: `≤` for all `n`, equality for 0 and 1, strict in the displayed rows. The constant gate of the circuit is separate. |
+| 7 | Applied | Index and report, Section 4.2: `V` is inhabited, and the simulator has randomness of the type `R`. |
+| 8 | Applied | Report, Sections 3, 8.1, and 12: nonempty sample spaces, one common domain for the bijection, and the effect of an empty type `R`. |
+| 9 | Applied | Report, Sections 2.3, 2.4, and 9.4, and index: `freshRand`, the four conditions of `buildOk`, `WellFormed`, `Complete`, and the circuits in the minimum. |
+| 10 | Applied | Report, Sections 1.1, 4.3, 5.3, 8.3, and 12, and index: the conditions of each composition rule and the privacy of the encoding. |
+| 11 | Applied | Index and report, Sections 8.12 and 8.13: the hypotheses of the four `BCZ` theorems and the two cases of `BCZ.simulation_step`. |
+| 12 | Applied | Report, Sections 6 and 10.3: a table with the theorem for each decision. This file: the checks for `refreshMasks` without a theorem. |
+| 13 | Applied | Report, Section 9.3: a table with the evidence for the source of each cost function. The comparison for each step has the label D. |
+| 14 | Applied | Report, Section 11 and the references, and this file: the exact scope of each source. The statement that notes 02 and 03 do not agree was removed. |
+| 15 | Applied | Report, Section 6: the statements, the output equations, and the programs that were missing. Sections 8.6 and 8.10: the final XOR gate and `ISW.PairSpec`. Index: the selection rule. All added blocks passed the copy check. |
+| 16 | Applied | Index and report, Sections 1.2, 3, 4.3, 9.2, 9.4, 11.1, and 12: the hypotheses and conclusions that were missing. |
+| 17 | Applied | Report, Section 13: the rows 14 to 26. No source file, README file, or research note was changed. |
+| 18 | Applied | Report, Appendix A: `#guard` in place of `#eval`. The proof of `domAnd_fanout_not_isNI` stays. |
+| 19 | Applied | Report, start and Appendix A: the scope of the namespace rule and of the copy rule. |
+| 20 | Applied | Index, Section 15: a file column. The program now compares the file of each row. |
+| Improvement 1 | Applied in part | Report, Section 14.2: location, instance, and nearest boundary for 11 main theorems. The table does not repeat the statements with their section assumptions. New proofs in Appendix A show that the SNI orders are the largest possible orders. |
+| Improvement 2 | Applied | Report, Section 5.3 and Appendix A: the example from SNI to probing security. |
+| Improvement 3 | Applied | Report, Sections 4 to 9 and 11: comparisons with the labels of the research notes. Section 11.5 has a table. No statement with the label M was added. |
+
+### Build and audit after the corrections
+
+This direction has no test module. The last lines of `lake build Masking MaskingTest audit`:
+
+```text
+Build completed successfully (3868 jobs).
+```
+
+The output of `lake exe audit`:
+
+```text
+declarations examined: 841
+declarations that use sorry: 0
+declarations that use other axioms: 0
+result: the library obeys the trust policy
+```
+
+### Notes for the coordinator
+
+- The items 1 to 23 of "Differences between texts and Lean statements" need a change of a doc comment, of the README file, or of a research note. This direction did not change these files.
+- `not_isSNI_of_implements` and `domAnd_fanout_not_isNI` are possible additions to the library. The first one is a general theorem about `Implements` and `IsSNI`.
