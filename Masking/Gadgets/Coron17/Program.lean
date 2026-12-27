@@ -27,7 +27,8 @@ The function `C n` has `n` Boolean shares as input and `n` arithmetic shares as 
 * `Masking.coronCM`: the function `C n` as a program.
 * `Masking.coronB2A n k`: the conversion circuit for `n` shares on `k`-bit words.
 * `Masking.coronGates`: the gate count of `Masking.coronCM` in the gate basis of this library.
-* `Masking.coronSelect`: the operations of the paper that select `z₁` and have no gate here.
+* `Masking.coronSelect`: the difference between the operation count `Masking.coronOps` and the
+  gates and random values of `Masking.coronCM`.
 
 ## Implementation notes
 
@@ -71,14 +72,16 @@ def goubinSNIM (base : ℕ) (x₁ x₂ : WireId) :
   let A₁ ← Word.xor u q
   pure [A₁, a₂]
 
-/-- Replace the last two shares by their XOR. -/
+/-- Replace the last two shares by their XOR. The list must have at least two entries. For a shorter
+list the two indices are not different, and the result has no meaning. -/
 def compressM (ys : List WireId) : BuildM (wordSignature k) inputCount (List WireId) := do
   let a ← getWire ys (ys.length - 2)
   let b ← getWire ys (ys.length - 1)
   let c ← Word.xor a b
   pure (ys.take (ys.length - 2) ++ [c])
 
-/-- The shares of `Ψ(a, y₁ ⊕ … ⊕ y_n)`. For an even `n`, the first share has the term `a`. -/
+/-- The shares of `Ψ(a, y₁ ⊕ … ⊕ y_n)`. For an even `n`, the first share has the term `a`.
+The list `ys` must not be empty. -/
 def psiSharesM (a : WireId) (ys : List WireId) :
     BuildM (wordSignature k) inputCount (List WireId) := do
   let ps ← ys.mapM fun y => Word.psi a y
@@ -87,7 +90,7 @@ def psiSharesM (a : WireId) (ys : List WireId) :
   pure (z :: ps.drop 1)
 
 /-- The additive grouping of two lists with the same length. All elements but the last ones
-are added in pairs. The two last elements stay. -/
+are added in pairs. The two last elements stay. The two lists must not be empty. -/
 def groupM (as bs : List WireId) : BuildM (wordSignature k) inputCount (List WireId) := do
   let sums ← (as.dropLast.zip bs.dropLast).mapM fun p => Word.add p.1 p.2
   let a ← getWire as (as.length - 1)
@@ -127,10 +130,14 @@ def coronGates : ℕ → ℕ
   | 2 => 9
   | n + 3 => 2 * coronGates (n + 2) + 9 * (n + 3) - 4 + (if (n + 3) % 2 = 0 then 1 else 0)
 
-/-- The operations of the paper for the selection of the first share `z₁` that have no gate in
-this library. The paper counts 5 operations for `z₁`: `Ψ` has two, and the selection with the
-parity of `n` has three. The circuit knows the parity. Thus it needs one XOR gate for an even
-`n` and no gate for an odd `n`. -/
+/-- The difference between the operation count `coronOps` and the gates and random values of
+`coronCM`. For `n ≥ 3`, one level of the recursion adds two operations for an even `n` and three
+operations for an odd `n`.
+
+The interpretation of this difference is a derivation of this project. It is not a statement of a
+paper: the difference agrees with a count of five operations for the first share `z₁`, two for `Ψ`
+and three for a selection with the parity of `n`. The circuit knows the parity. Thus it needs one
+XOR gate for an even `n` and no gate for an odd `n`. -/
 def coronSelect : ℕ → ℕ
   | 0 => 0
   | 1 => 0

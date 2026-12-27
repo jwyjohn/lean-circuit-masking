@@ -5,6 +5,7 @@ Released under the MIT license as described in the file LICENSE.
 module
 
 public import Masking.Gadgets.BCZSimulation
+public import Masking.Gadgets.Mult
 
 /-!
 # The conversion of Coron (CHES 2017): matching of the random values
@@ -38,27 +39,6 @@ open BCZ
 variable {k n m : ℕ}
 
 private theorem xor_zero_word (a : BitVec k) : a ^^^ 0 = a := by simp
-
-private theorem xorSum_const_zero (n : ℕ) : xorSum (fun _ : Fin n => (0 : BitVec k)) = 0 := by
-  induction n with
-  | zero => rfl
-  | succ n ih =>
-    rw [xorSum_succ, ih]
-    simp
-
-private theorem xorSum_single (j : Fin n) (v : BitVec k) :
-    xorSum (fun i => if i = j then v else 0) = v := by
-  induction n with
-  | zero => exact Fin.elim0 j
-  | succ n ih =>
-    rw [xorSum_succ]
-    cases j using Fin.cases with
-    | zero =>
-      simp only [Fin.succ_ne_zero, ↓reduceIte, xorSum_const_zero]
-      simp
-    | succ j =>
-      simp only [(Fin.succ_ne_zero j).symm, ↓reduceIte, Fin.succ_inj, ih]
-      simp
 
 /-- Add a fixed vector to the random values. -/
 def shift (δ : Words n k) : Equiv.Perm (Words n k) :=
@@ -148,7 +128,7 @@ private theorem match_refresh (a b : Words (m + 2) k) (j : Fin m) :
     have e : xorSum δ = xorSum (fun i : Fin m => z i.castSucc.castSucc) ^^^ v := by
       rw [xorSum_castSucc, hδ']
       simp only [hδ, δ₀]
-      rw [xorSum_xor, xorSum_single]
+      rw [xorSum_xor, ISW.xorSum_single]
       simp
     have e' : v = xorSum (fun i : Fin m => z i.castSucc.castSucc) ^^^
         z (Fin.last m).castSucc ^^^ z (Fin.last (m + 1)) := by

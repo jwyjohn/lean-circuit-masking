@@ -104,17 +104,23 @@ theorem run_xorShares (s : Word.State k N) (xs ys : List WireId) (hx : Valid s x
     refine (val x i _).trans (Eq.trans ?_ (val y i _).symm)
     rw [h₁, h₂]
 
-/-- Run the share-wise shift. -/
-theorem run_shlShares (s : Word.State k N) (xs : List WireId) (hx : Valid s xs)
+/-- The program `f` emits one gate with one input. The gate computes the function `g`, and it is
+XOR-affine. -/
+def Unary (f : WireId → BuildM (wordSignature k) N WireId) (g : BitVec k → BitVec k) : Prop :=
+  ∀ (u : Word.State k N) a, a < N + u.size → ∃ t, f a u = (N + u.size, t) ∧ Step u t 1 0 0 ∧
+    ∀ x, valAt t x (N + u.size) = g (valAt u x a)
+
+/-- Run one gate with one input for each share. -/
+theorem run_unary {f : WireId → BuildM (wordSignature k) N WireId} {g : BitVec k → BitVec k}
+    (hf : Unary f g) (s : Word.State k N) (xs : List WireId) (hx : Valid s xs)
     (lx : xs.length = n) :
-    ∃ zs t, shlSharesM xs s = (zs, t) ∧ Step s t n 0 0 ∧ Valid t zs ∧ zs.length = n ∧
-      (∀ x (i : Fin n), BCZ.read t zs x i = BCZ.read s xs x i <<< 1) ∧
+    ∃ zs t, xs.mapM f s = (zs, t) ∧ Step s t n 0 0 ∧ Valid t zs ∧ zs.length = n ∧
+      (∀ x (i : Fin n), BCZ.read t zs x i = g (BCZ.read s xs x i)) ∧
       ∀ w, N + s.size ≤ w → w < N + t.size → ∃ i : Fin n, ∀ x y,
         BCZ.read s xs x i = BCZ.read s xs y i → valAt t x w = valAt t y w := by
-  obtain ⟨zs, t, et, ht, hz, lz, vz, wz⟩ := run_layer s xs lx
-    (fun a => Word.shl a 1) (fun x a => valAt s x a <<< 1) (by
+  obtain ⟨zs, t, et, ht, hz, lz, vz, wz⟩ := run_layer s xs lx f (fun x a => g (valAt s x a)) (by
       intro a ha u i j hu
-      obtain ⟨t, et, ht, vt⟩ := run_shl u (hu.valid (hx a ha)) 1
+      obtain ⟨t, et, ht, vt⟩ := hf u a (hu.valid (hx a ha))
       exact ⟨t, et, ht, fun x => by rw [vt, hu.old _ _ (hx a ha)]⟩)
   refine ⟨zs, t, et, ht, hz, lz, fun x i => ?_, fun w hw hw' => ?_⟩
   · have hi := i.isLt.trans_eq lx.symm
@@ -124,6 +130,20 @@ theorem run_shlShares (s : Word.State k N) (xs : List WireId) (hx : Valid s xs)
     have hi := i.isLt.trans_eq lx.symm
     rw [read_get s xs x i hi, read_get s xs y i hi] at h₁
     rw [h₁]
+
+/-- A shift to the left is one gate with one input. -/
+theorem unary_shl (j : ℕ) :
+    Unary (k := k) (N := N) (fun a => Word.shl a j) (fun v => v <<< j) :=
+  fun u _ ha => run_shl u ha j
+
+/-- Run the share-wise shift. -/
+theorem run_shlShares (s : Word.State k N) (xs : List WireId) (hx : Valid s xs)
+    (lx : xs.length = n) :
+    ∃ zs t, shlSharesM xs s = (zs, t) ∧ Step s t n 0 0 ∧ Valid t zs ∧ zs.length = n ∧
+      (∀ x (i : Fin n), BCZ.read t zs x i = BCZ.read s xs x i <<< 1) ∧
+      ∀ w, N + s.size ≤ w → w < N + t.size → ∃ i : Fin n, ∀ x y,
+        BCZ.read s xs x i = BCZ.read s xs y i → valAt t x w = valAt t y w :=
+  run_unary (unary_shl 1) s xs hx lx
 
 /-- The shift of each share shifts the secret. -/
 theorem xorSum_shl (a : Words n k) : xorSum (fun i => a i <<< 1) = xorSum a <<< 1 := by
@@ -186,7 +206,7 @@ theorem run_carry (m : ℕ) (s : Word.State k N) (us as ws : List WireId) (hu : 
     rw [e₁, e₂, total_isw lu la lp (vp x), total_keep hp hw, h₁, h₂, h₃]
     rfl
 
-/-- The number of AND gates of the secure addition. -/
+/-- The number of operations of the secure addition that are not XOR-affine. -/
 def secAddAnds (n k : ℕ) : ℕ := n * n + (k - 1) * (n * n)
 
 /-- The secure addition from the runs of its parts. -/

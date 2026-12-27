@@ -5,6 +5,7 @@ Released under the MIT license as described in the file LICENSE.
 module
 
 public import Masking.Gadgets.Coron17.Simulation
+public import Masking.Gadgets.Coron17.Uniform
 
 /-!
 # The high-order conversion of Coron (CHES 2017)
@@ -14,19 +15,25 @@ The circuit `Masking.coronB2A n k` changes `n` Boolean shares into `n` arithmeti
 
 ## Main statements
 
-* `Masking.coronB2A_buildOk`: the program gives a correct circuit description.
+* `Masking.coronB2A_buildOk`: the program gives a well-formed circuit description.
 * `Masking.coronB2A_size`, `Masking.coronB2A_randCount`: the costs of the circuit.
-* `Masking.coronGates_add_coronRand`: the relation between the gate count of this library and
-  the number of operations in the paper.
+* `Masking.coronGates_add_coronRand`: the relation between the gate count of the program
+  `Masking.coronCM` and the operation count `Masking.coronOps`.
+* `Masking.coronB2A_size_add_coronRand`: the same relation for the full circuit.
 * `Masking.coronB2A_implements`: the conversion keeps the secret.
 * `Masking.coronB2A_isSNI`: the conversion is `(n - 1)`-SNI for each `n` and each `k`.
+* `Masking.coronB2A_isUniform_output`: for each fixed input sharing, uniform random values give a
+  uniform output sharing of the secret.
 
 ## Implementation notes
 
-The paper counts the generation of a random value as one operation. The gate count of this
-library does not include the random values. The paper counts five operations for the first share
-`z₁` of the right branch. The circuit of this library uses two or three gates for it, because the
-circuit knows the parity of `n`. The function `Masking.coronSelect` counts the difference.
+The function `Masking.coronOps` counts the generation of a random value as one operation. The gate
+count of this library does not include the random values. One more difference stays. It is two
+operations for an even `n ≥ 3` and three operations for an odd `n ≥ 3`, at each level of the
+recursion. The function `Masking.coronSelect` counts this difference. Its documentation gives an
+interpretation, which is a derivation of this project.
+
+The full circuit has one more gate than the program `Masking.coronCM`: the constant zero.
 
 ## References
 
@@ -43,7 +50,7 @@ open Cslib.Circuits
 
 /-! ### Costs -/
 
-/-- The program gives a correct circuit description. -/
+/-- The program gives a well-formed circuit description. -/
 theorem coronB2A_buildOk (n k : ℕ) :
     MaskedCircuit.buildOk 1 n n 1 (coronRand n) (coronB2ABody n k) = true := by
   obtain ⟨ds, t, d, et, ht, hd, ld, _⟩ := Coron.run_body n k
@@ -54,11 +61,12 @@ theorem coronB2A_size (n k : ℕ) : (coronB2A n k).size = coronGates n + 1 := by
   obtain ⟨ds, t, d, et, ht, _⟩ := Coron.run_body n k
   simp [coronB2A, MaskedCircuit.build, et, ht.size, BuildState.empty]
 
-/-- The number of random values is the number in the paper. -/
+/-- The number of random values is `coronRand n`. -/
 theorem coronB2A_randCount (n k : ℕ) : (coronB2A n k).randCount = coronRand n := rfl
 
-/-- The relation between the two cost models. The number of operations in the paper is the sum of
-the gates, the random values, and the operations for the selection of `z₁`. -/
+/-- The relation between the two cost models for the program `coronCM`. The operation count
+`coronOps` is the sum of the gates of `coronCM`, the random values, and `coronSelect`. The constant
+gate of the full circuit is not in `coronGates` (see `coronB2A_size_add_coronRand`). -/
 theorem coronGates_add_coronRand (n : ℕ) :
     coronGates n + coronRand n + coronSelect n = coronOps n := by
   match n with
@@ -70,12 +78,21 @@ theorem coronGates_add_coronRand (n : ℕ) :
     rw [coronGates, coronRand, coronSelect, coronOps]
     split <;> omega
 
-/-- The gate count of this library is at most the number of operations in the paper. -/
+/-- The relation between the two cost models for the full circuit. The circuit has one more gate than
+the program `coronCM`: the constant zero. -/
+theorem coronB2A_size_add_coronRand (n k : ℕ) :
+    (coronB2A n k).size + coronRand n + coronSelect n = coronOps n + 1 := by
+  have h := coronGates_add_coronRand n
+  rw [coronB2A_size]
+  omega
+
+/-- The gate count of the program `coronCM` is at most the operation count `coronOps`. The full
+circuit has one more gate. -/
 theorem coronGates_le_coronOps (n : ℕ) : coronGates n ≤ coronOps n := by
   have h := coronGates_add_coronRand n
   omega
 
-/-- A lower bound for the gate count. -/
+/-- A lower bound for the gate count of the program `coronCM`. -/
 theorem two_pow_le_coronGates (n : ℕ) (hn : 2 ≤ n) : 2 ^ n ≤ coronGates n := by
   induction n, hn using Nat.le_induction with
   | base => decide
@@ -84,7 +101,7 @@ theorem two_pow_le_coronGates (n : ℕ) (hn : 2 ≤ n) : 2 ^ n ≤ coronGates n 
     rw [coronGates, pow_succ]
     omega
 
-/-- The gate count is of the order `2 ^ n`. -/
+/-- The gate count of the program `coronCM` is of the order `2 ^ n`. -/
 theorem coronGates_isTheta : IsThetaAtTop coronGates fun n => 2 ^ n := by
   refine (isThetaAtTop_iff _ _).mpr
     ⟨(isBigOAtTop_of_le coronGates_le_coronOps).trans coronOps_isTheta.1, ?_⟩
@@ -163,10 +180,9 @@ private theorem secure_ids (hn : 1 ≤ n) (t : Word.State k (inputSize n)) (ds :
   have output (x : Fin 1 → Words n k) (ρ : Words (coronRand n) k) (p : Fin 1 × Fin n) :
       G.wire (G.out p.1 p.2) x ρ = valAt t (inputs x ρ) (out p) := by
     have hi : p.2.val < ds.length := hl.symm ▸ p.2.isLt
-    have h := congrArg (fun l => l[p.2.val]?) (output_list he hl x ρ p.1)
-    simp only [List.getElem?_ofFn, p.2.isLt, ↓reduceDIte, Fin.eta,
-      List.getElem?_map, List.getElem?_eq_getElem hi, Option.map_some] at h
-    exact Option.some.inj h
+    refine (output_read he hl x ρ p.1 p.2).trans ?_
+    unfold BCZ.read
+    rw [← List.getElem_eq_getD (h := hi)]
   intro P O hp
   have hp' : (P.image wid).card + (O.image out).card < n :=
     Nat.lt_of_le_of_lt (Nat.add_le_add Finset.card_image_le Finset.card_image_le) (by omega)
@@ -292,5 +308,17 @@ theorem coronB2A_isSNI (n k : ℕ) :
 theorem coronB2A_isNI (n k : ℕ) :
     IsNI ((coronB2A n k).toGadget (wordInterp k)) (n - 1) :=
   (coronB2A_isSNI n k).isNI
+
+/-- For each fixed input sharing `x`, uniform random values give a uniform output sharing: each
+arithmetic sharing of the secret has the same probability. -/
+theorem coronB2A_isUniform_output (n k : ℕ) (hn : 0 < n) (x : Fin 1 → Fin n → BitVec k) :
+    IsUniform fun ρ : Fin (coronB2A n k).randCount → BitVec k =>
+      (⟨((coronB2A n k).toGadget (wordInterp k)).output x ρ 0, coronB2A_implements n k x ρ 0⟩ :
+        (addEncoding n (BitVec k)).Sharing (xorSum (x 0))) :=
+  (coronB2A_isSNI n k).isUniform_output (coronB2A_implements n k)
+    (addEncoding_isCancellative n (BitVec k)) 0 hn (fun s => by
+      obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' hn
+      obtain ⟨y, hy⟩ := xorEncoding_isSurjective m k s
+      exact ⟨fun _ => y, hy⟩) x
 
 end Masking

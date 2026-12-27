@@ -10,7 +10,8 @@ public import Masking.Gadgets.Coron17.Program
 # Values of lists of wires
 
 The lemmas give the XOR of the values of a list of wires. The proofs about the conversion of
-Coron (CHES 2017) use them.
+Coron (CHES 2017) use them. The lemma `Masking.Coron.output_read` gives the value of one output
+share of a circuit.
 -/
 
 @[expose] public section
@@ -64,5 +65,20 @@ theorem keep_ports {s t : Word.State k N} {g r d : ℕ} {xs : List WireId}
     ports n t xs x = ports n s xs x := by
   apply List.ofFn_injective
   rw [ports_list _ _ hl, ports_list _ _ hl, h.map hx]
+
+/-- The value of one output share of a circuit is the value of its wire in the program. This is
+`Masking.Word.output_list` for one index. -/
+theorem output_read {m o r : ℕ} {body : BuildM (wordSignature k) (m * n + r) (List (List WireId))}
+    {ds : List WireId} {t : Word.State k (m * n + r)} (e : body.run' = ([ds], t))
+    (hl : ds.length = o) (x : Fin m → Words n k) (ρ : Words r k) (p : Fin 1) (i : Fin o) :
+    ((MaskedCircuit.build m n o 1 r body).toGadget (wordInterp k)).output x ρ p i =
+      BCZ.read t ds (inputs x ρ) i := by
+  have hi : i.val < ds.length := i.isLt.trans_eq hl.symm
+  have h := congrArg (fun l => l[i.val]?) (output_list e hl x ρ p)
+  simp only [List.getElem?_ofFn, i.isLt, ↓reduceDIte, Fin.eta, List.getElem?_map,
+    List.getElem?_eq_getElem hi, Option.map_some] at h
+  refine (Option.some.inj h).trans ?_
+  unfold BCZ.read
+  rw [← List.getElem_eq_getD (h := hi)]
 
 end Masking.Coron

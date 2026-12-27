@@ -13,13 +13,19 @@ public import Masking.Gadgets.Mult
 ## The secure addition
 
 The inputs are `n` Boolean shares of `x` and `n` Boolean shares of `y`. The output is `n` Boolean
-shares of `x + y`. The algorithm uses the carry recursion of Goubin (`Masking.goubinU`) on shares:
+shares of `x + y`. This is Algorithm 2 (`SecAddGoubin`) on the slides of the authors. It works on
+whole words. It uses the carry recursion of Goubin (`Masking.goubinU`) on shares:
 
 1. `w = SecAnd(x, y)`, `u = 0`, `a = x ⊕ y`.
 2. For `k - 1` times: `u = 2 (SecAnd(u, a) ⊕ w)`.
 3. The result is `a ⊕ u`.
 
-`SecAnd` is the multiplication of Ishai, Sahai and Wagner (`Masking.iswMulM`).
+`SecAnd` is the multiplication of Ishai, Sahai and Wagner (`Masking.iswMulM`). The first step calls it
+one time, and each step of the loop calls it one time. The slides compute `x ⊕ y ⊕ u` in the last
+step. The program uses the wires of `a` again.
+
+Algorithm 1 (`SecAdd`) on the slides computes the carry one bit at a time. The module
+`Masking.Gadgets.CGV14.Ripple` has a circuit for it.
 
 ## The conversion from arithmetic masking to Boolean masking
 
@@ -61,7 +67,8 @@ section Program
 
 variable {k inputCount : ℕ}
 
-/-- The share-wise XOR of two lists of wires. -/
+/-- The share-wise XOR of two lists of wires. The two lists must have the same length. For different
+lengths, `List.zip` removes the last entries of the longer list. -/
 def xorSharesM (xs ys : List WireId) : BuildM (wordSignature k) inputCount (List WireId) :=
   (xs.zip ys).mapM fun p => Word.xor p.1 p.2
 
@@ -87,7 +94,8 @@ def secAddM (base : ℕ) (z : WireId) (xs ys : List WireId) :
   let us ← secCarryM base as ws (k - 1) (List.replicate xs.length z)
   xorSharesM as us
 
-/-- Share the wire `a` into `n` Boolean shares. This is a refresh of the shares `0, …, 0, a`. -/
+/-- Share the wire `a` into `n` Boolean shares, for `1 ≤ n`. This is a refresh of the shares
+`0, …, 0, a`. For `n = 0` the result is the list `[a]`, because `0 - 1 = 0`. -/
 def reshareM (base : ℕ) (z : WireId) (n : ℕ) (a : WireId) :
     BuildM (wordSignature k) inputCount (List WireId) :=
   refreshLastM base (List.replicate (n - 1) z ++ [a])
@@ -101,7 +109,8 @@ def addAllM (base : ℕ) (z : WireId) (n : ℕ) :
       let acc ← secAddM base z acc ys
       addAllM base z n rest acc
 
-/-- The conversion from arithmetic shares to Boolean shares as a program. -/
+/-- The conversion from arithmetic shares to Boolean shares as a program. The number of output shares
+is the number of input shares. An empty list gives an empty list. -/
 def cgvA2BM (base : ℕ) (z : WireId) :
     List WireId → BuildM (wordSignature k) inputCount (List WireId)
   | [] => pure []

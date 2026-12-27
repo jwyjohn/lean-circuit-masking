@@ -104,14 +104,8 @@ theorem secure_top (body : BuildM (wordSignature k) (m * n + r) (List (List Wire
     rw [resolve_toId] at h
     exact h.trans (by change valAt body.run'.2 _ (wid (some w)) = _; rw [he])
   have output (x : Fin m → Words n k) (ρ : Words r k) (p : Fin 1 × Fin n) :
-      G.wire (G.out p.1 p.2) x ρ = valAt t (inputs x ρ) (out p) := by
-    have hi : p.2.val < ds.length := hl.symm ▸ p.2.isLt
-    have h := congrArg (fun l => l[p.2.val]?) (output_list he hl x ρ p.1)
-    simp only [List.getElem?_ofFn, p.2.isLt, ↓reduceDIte, Fin.eta,
-      List.getElem?_map, List.getElem?_eq_getElem hi, Option.map_some] at h
-    refine (Option.some.inj h).trans ?_
-    change _ = BCZ.read t ds (inputs x ρ) p.2
-    rw [read_get _ _ _ _ hi]
+      G.wire (G.out p.1 p.2) x ρ = valAt t (inputs x ρ) (out p) :=
+    output_read he hl x ρ p.1 p.2
   let ids := P.image wid
   let raw := ids.filter (· < m * n)
   let Q := (ids.filter (fun i => ¬ i < m * n)).erase (m * n + r)
@@ -185,5 +179,41 @@ theorem card_sharesIn (n i : ℕ) (A : Finset WireId) : (sharesIn n i A).card �
     (fun j hj => (Finset.mem_filter.mp hj).2) ?_
   intro a _ b _ h
   exact Fin.ext (Nat.add_left_cancel h)
+
+/-- A program for two input sharings is `(n - 1)`-NI if each set of less than `n` probes in the part
+from `u` to `t` has a simulator with at most as many shares of each input as probes. -/
+theorem isNI_of_transfer (hn : 0 < n)
+    (body : BuildM (wordSignature k) (2 * n + r) (List (List WireId)))
+    (u t : Word.State k (2 * n + r)) (ds : List WireId) (he : body.run' = ([ds], t))
+    (hl : ds.length = n) (us : u.size = 1) (ur : u.nextRand = 0)
+    (vu : ∀ x, valAt u x (2 * n + r) = 0) {g d : ℕ} (ht : Step u t g r d)
+    (sim : ∀ P : Finset WireId, (∀ j ∈ P, Region (randId 2 n 0) u t j) → P.card < n →
+      ∃ X Y : Finset (Fin n), X.card ≤ P.card ∧ Y.card ≤ P.card ∧
+        Transfer (randId 2 n 0) u t r (pick (shareIds n 0) X ∪ pick (shareIds n 1) Y) P) :
+    IsNI ((MaskedCircuit.build 2 n n 1 r body).toGadget (wordInterp k)) (n - 1) := by
+  intro P hP
+  obtain ⟨raw, Q, hc, hQ, top⟩ := secure_top body u t ds he hl us ur vu ht P
+  replace hc : raw.card + Q.card ≤ P.card := hc
+  obtain ⟨X, Y, cX, cY, h⟩ := sim Q hQ (by omega)
+  refine ⟨fun i => sharesIn n i raw ∪ if i = 0 then X else Y, fun i => ?_, ?_⟩
+  · have h₁ := Finset.card_union_le (sharesIn n i raw) (if i = 0 then X else Y)
+    have h₂ := card_sharesIn n i raw
+    have h₃ : (if i = 0 then X else Y).card ≤ Q.card := by split <;> omega
+    exact h₁.trans (by omega)
+  have full : Simulatable (((MaskedCircuit.build 2 n n 1 r body).toGadget (wordInterp k)).obs
+      (P ∪ ((MaskedCircuit.build 2 n n 1 r body).toGadget (wordInterp k)).outWires ∅))
+      fun i => sharesIn n i raw ∪ if i = 0 then X else Y := by
+    intro x y hxy
+    refine top ∅ _ (h.mono Finset.Subset.rfl (by simp [pick])) x y (fun i j hj => ?_)
+      fun j hj => ?_
+    · exact hxy i j (Finset.mem_union_left _ (Finset.mem_filter.mpr ⟨Finset.mem_univ _, hj⟩))
+    · rcases Finset.mem_union.mp hj with hj | hj
+      · obtain ⟨i, hi, rfl⟩ := Finset.mem_image.mp hj
+        exact (read_shares u x _ 0 i).trans ((hxy 0 i (Finset.mem_union_right _
+          (by simpa using hi))).trans (read_shares u y _ 0 i).symm)
+      · obtain ⟨i, hi, rfl⟩ := Finset.mem_image.mp hj
+        exact (read_shares u x _ 1 i).trans ((hxy 1 i (Finset.mem_union_right _
+          (by simpa using hi))).trans (read_shares u y _ 1 i).symm)
+  exact full.restrict_obs Finset.subset_union_left
 
 end Masking.CGV

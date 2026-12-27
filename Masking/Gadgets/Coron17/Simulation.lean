@@ -10,8 +10,10 @@ public import Masking.Gadgets.Coron17.Coupling
 /-!
 # The conversion of Coron (CHES 2017): simulation of the program
 
-`Masking.Coron.simulate_cm` is the main statement. It gives a simulator for each set of probes in
-a call of `C n` and each set of output shares. The proof is an induction on `n`.
+`Masking.Coron.simulate_cm` is the main statement. It gives a simulator for each set `P` of probes
+in a call of `C n` with `n ≥ 2` and each set `O` of output shares. The simulator needs at most
+`|P|` input shares if `|P| + |O| < n`. For a larger number of observations, `Masking.Coron.Secure`
+gives no bound for the number of input shares. The proof is an induction on `n`.
 
 * `Masking.Coron.simulate_two`: the call for two shares.
 * `Masking.Coron.simulate_branch`: one branch of the recursion, thus a refresh, a compression
@@ -194,7 +196,8 @@ private theorem outPerm (a b c d : BitVec k) :
   generalize a ^^^ y = z
   rw [sub_add_eq_sub_sub, sub_sub_cancel]
 
-/-- One gate of the conversion of two shares does not depend on the inputs. -/
+/-- The distribution of the wire value of one gate of the conversion of two shares does not depend on
+the inputs. The permutation `d` can depend on the two inputs `a` and `b`. -/
 private theorem two_match (i : Fin 9) (a b : Words 2 k) :
     ∃ d : Equiv.Perm (Words 2 k), ∀ ρ, twoVal a ρ i = twoVal b (d ρ) i := by
   have fst (a b r : BitVec k) : b ^^^ (r ^^^ (a ^^^ b)) = a ^^^ r := by
@@ -264,7 +267,8 @@ private theorem two_match (i : Fin 9) (a b : Words 2 k) :
     rw [out, out]
     exact (he (ρ 0)).symm
 
-/-- The call for two shares. One observation does not depend on the inputs. -/
+/-- The call for two shares. For one observation, the distribution of the wire value does not depend on
+the inputs. The permutation of the random values can depend on the two inputs. -/
 theorem simulate_two (s t : Word.State k N) (z : WireId) (xs ds : List WireId)
     (hx : Valid s xs) (hl : xs.length = 2) (hr : base + s.nextRand + 2 ≤ N)
     (e : coronCM base z 2 xs s = (ds, t)) (P O : Finset WireId)

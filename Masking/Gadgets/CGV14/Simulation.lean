@@ -12,12 +12,13 @@ public import Masking.Gadgets.CGV14.Transfer
 Each lemma `sim_*` runs one part of a program and gives a simulator for it. The set `P` has the
 probes in the part. The set `O` has the indices of the output shares that a later part uses.
 
-* `Masking.CGV.sim_isw`: the ISW multiplication. The simulator needs at most `P.card` shares of
-  each input.
+* `Masking.CGV.sim_isw`: the ISW multiplication for `n` shares. If `|P| + |O| < n`, then the
+  simulator needs at most `|P|` shares of each input.
 * `Masking.CGV.sim_xorShares`, `Masking.CGV.sim_shlShares`: the linear layers. The simulator needs
-  the shares in `O` and at most `P.card` other shares.
-* `Masking.CGV.sim_reshare`: the sharing of one wire. The simulator needs the wire only if there
-  is a probe.
+  the shares in `O` and at most `|P|` other shares. There is no condition for `|P| + |O|`.
+* `Masking.CGV.sim_reshare`: the sharing of one wire into `n + 1` shares. If `|P| + |O| < n + 1`,
+  then the simulator needs the wire only if there is a probe in the part. The condition is
+  necessary: the XOR of all the output shares is the value of the wire.
 -/
 
 @[expose] public section
@@ -231,7 +232,7 @@ theorem sim_xorShares (s : Word.State k N) (xs ys : List WireId) (hx : Known bas
   choose idx card hidx using classify
   refine ⟨P.biUnion idx, ?_, ?_⟩
   · exact (Finset.card_biUnion_le_card_mul P idx 1 fun j _ => card j).trans_eq (Nat.mul_one _)
-  refine Transfer.linear ht hr (xs := xs ++ ys) ?_ ?_ ?_ ?_
+  refine Transfer.deterministic ht hr (xs := xs ++ ys) ?_ ?_ ?_ ?_
   · intro j hj
     exact (List.mem_append.mp hj).elim (hx j) (hy j)
   · intro j hj
@@ -256,14 +257,15 @@ theorem sim_xorShares (s : Word.State k N) (xs ys : List WireId) (hx : Known bas
       change BCZ.read t zs x i = BCZ.read t zs y i
       rw [vz, vz, hs.1, hs.2]
 
-/-- The share-wise shift and its simulator. -/
-theorem sim_shlShares (s : Word.State k N) (xs : List WireId) (hx : Known base s xs)
+/-- One gate with one input for each share, and its simulator. -/
+theorem sim_unary {f : WireId → BuildM (wordSignature k) N WireId} {g : BitVec k → BitVec k}
+    (hf : Unary f g) (s : Word.State k N) (xs : List WireId) (hx : Known base s xs)
     (lx : xs.length = n) (hr : base + s.nextRand ≤ N) :
-    ∃ zs t, shlSharesM xs s = (zs, t) ∧ Step s t n 0 0 ∧ Known base t zs ∧ zs.length = n ∧
+    ∃ zs t, xs.mapM f s = (zs, t) ∧ Step s t n 0 0 ∧ Known base t zs ∧ zs.length = n ∧
       ∀ (P : Finset WireId) (O : Finset (Fin n)), (∀ j ∈ P, Region base s t j) →
         ∃ L : Finset (Fin n), L.card ≤ P.card ∧
           Transfer base s t 0 (pick xs (O ∪ L)) (P ∪ pick zs O) := by
-  obtain ⟨zs, t, et, ht, hz, lz, vz, gate⟩ := run_shlShares s xs hx.valid lx
+  obtain ⟨zs, t, et, ht, hz, lz, vz, gate⟩ := run_unary hf s xs hx.valid lx
   have room : base + t.nextRand ≤ N := by rw [ht.rand]; exact hr
   refine ⟨zs, t, et, ht, known_of_read hz lz fun x y hxy i => ?_, lz, fun P O hp => ?_⟩
   · rw [vz, vz, hx.read lx (hxy.mono ht)]
@@ -278,7 +280,7 @@ theorem sim_shlShares (s : Word.State k N) (xs : List WireId) (hx : Known base s
   choose idx card hidx using classify
   refine ⟨P.biUnion idx, ?_, ?_⟩
   · exact (Finset.card_biUnion_le_card_mul P idx 1 fun j _ => card j).trans_eq (Nat.mul_one _)
-  refine Transfer.linear ht hr hx (fun j hj => pick_mem lx hj) ?_ ?_
+  refine Transfer.deterministic ht hr hx (fun j hj => pick_mem lx hj) ?_ ?_
   · intro j hj
     rcases Finset.mem_union.mp hj with hj | hj
     · exact region_bound (hp j hj) room
@@ -293,6 +295,15 @@ theorem sim_shlShares (s : Word.State k N) (xs : List WireId) (hx : Known base s
       have hs : BCZ.read s xs x i = BCZ.read s xs y i :=
         hxy _ (mem_pick (Finset.mem_union_left _ hi))
       rw [vz, vz, hs]
+
+/-- The share-wise shift and its simulator. -/
+theorem sim_shlShares (s : Word.State k N) (xs : List WireId) (hx : Known base s xs)
+    (lx : xs.length = n) (hr : base + s.nextRand ≤ N) :
+    ∃ zs t, shlSharesM xs s = (zs, t) ∧ Step s t n 0 0 ∧ Known base t zs ∧ zs.length = n ∧
+      ∀ (P : Finset WireId) (O : Finset (Fin n)), (∀ j ∈ P, Region base s t j) →
+        ∃ L : Finset (Fin n), L.card ≤ P.card ∧
+          Transfer base s t 0 (pick xs (O ∪ L)) (P ∪ pick zs O) :=
+  sim_unary (unary_shl 1) s xs hx lx hr
 
 /-! ### The sharing of one wire -/
 

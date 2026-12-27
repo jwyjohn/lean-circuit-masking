@@ -7,9 +7,9 @@ import MaskingTest.Util
 /-!
 # Checks with one probe for circuits with two shares
 
-These functions look at all the inputs and all the random values of a circuit with two shares
-and 2-bit words. They do not use the `Decidable` instances of `IsNI` and `IsSNI`, because these
-instances compare each pair of inputs. The function `local1` compares each input with one
+These functions are for a circuit with two shares and 2-bit words. The checks range over all inputs
+and masks. They can stop when the result is determined. They do not use the `Decidable` instances of
+`IsNI` and `IsSNI`, because these instances compare each pair of inputs. The function `local1` compares each input with one
 representative: the input with the value zero at each share outside the set `S`. This is the same
 condition, because the equality of distributions is transitive.
 -/
@@ -34,7 +34,7 @@ def counts {m : Nat} (c : MaskedCircuit (wordSignature 2) (Fin m) (Fin 1) 2 2)
     ((gadget 2 c).wire w x fun q => BitVec.ofNat 2 (r / 4 ^ q.val)).toNat
   (List.range 4).map vs.count
 
-/-- The wire `w` depends on the shares in `S` only. -/
+/-- The distribution of the wire value of `w` depends on the shares in `S` only. -/
 def local1 {m : Nat} (c : MaskedCircuit (wordSignature 2) (Fin m) (Fin 1) 2 2)
     (w : Option (Wire c.inputCount c.size)) (S : List (Nat × Nat)) : Bool :=
   (List.range (4 ^ (2 * m))).all fun x =>
@@ -51,11 +51,13 @@ def wires {m : Nat} (c : MaskedCircuit (wordSignature 2) (Fin m) (Fin 1) 2 2) :
   (List.finRange c.inputCount).map (fun i => some (.input i)) ++
     (List.finRange c.size).map fun j => some (.gate j)
 
-/-- Each wire depends on at most one share of each input. This is 1-NI. -/
+/-- For each wire, the distribution of the wire value depends on at most one share of each input. This
+is 1-NI. -/
 def ni1 {m : Nat} (c : MaskedCircuit (wordSignature 2) (Fin m) (Fin 1) 2 2) : Bool :=
   (wires c).all fun w => (small m).any (local1 c w)
 
-/-- No output share depends on the inputs. Together with `ni1`, this is 1-SNI. -/
+/-- For each output share, the distribution of the wire value does not depend on the inputs. Together
+with `ni1`, this is 1-SNI. -/
 def outputs1 {m : Nat} (c : MaskedCircuit (wordSignature 2) (Fin m) (Fin 1) 2 2) : Bool :=
   (List.finRange 2).all fun j => local1 c (c.out 0 j) []
 

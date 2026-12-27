@@ -12,12 +12,16 @@ public import Masking.Gadgets.CGV14.Simulation
 The proofs start at the last part of a program and go to the first part. Each step collects the
 shares that the later parts need.
 
-* `Masking.CGV.sim_carry`: the loop of the secure addition.
-* `Masking.CGV.sim_secAdd`: the secure addition. With `p` probes and `o` output shares, the
-  simulator needs at most `p + o` shares of each input.
-* `Masking.CGV.sim_addAll`: the chain of secure additions.
-* `Masking.CGV.sim_a2b`: the conversion. With `p` probes and `o` output shares, the simulator
-  needs at most `p` input shares.
+The set `P` has the probes in the part, and the set `O` has the indices of the output shares.
+
+* `Masking.CGV.sim_carry`: the loop of the secure addition for `n` shares, if `|P| + |O| < n`.
+* `Masking.CGV.sim_secAdd`: the secure addition for `n` shares. If `|P| + |O| < n`, then the
+  simulator needs at most `|P| + |O|` shares of each input.
+* `Masking.CGV.sim_addAll`: the chain of secure additions for `n + 1` shares, if
+  `|P| + |O| < n + 1`.
+* `Masking.CGV.sim_a2b`: the conversion for `n + 1` shares. If `|P| + |O| < n + 1`, then the
+  simulator needs at most `|P|` input shares. The probes in `P` are in the part. The theorem
+  `Masking.cgvA2B_isSNI` adds the direct probes on the input shares.
 -/
 
 @[expose] public section
@@ -36,7 +40,7 @@ theorem pick_union (xs : List WireId) (S T : Finset (Fin n)) :
 theorem Transfer.refl {s : Word.State k N} {xs : List WireId} (hx : Known base s xs)
     (hr : base + s.nextRand ≤ N) {A : Finset WireId} (hA : ∀ j ∈ A, j ∈ xs) :
     Transfer base s s 0 A A :=
-  Transfer.linear (Step.refl s) hr hx hA (fun j hj => (hx j (hA j hj)).1) fun _ _ h => h
+  Transfer.deterministic (Step.refl s) hr hx hA (fun j hj => (hx j (hA j hj)).1) fun _ _ h => h
 
 /-- Write the number of random values in a different form. -/
 theorem Transfer.cast {s t : Word.State k N} {r r' : ℕ} {A B : Finset WireId}
@@ -115,15 +119,15 @@ theorem sim_carry (m : ℕ) (s : Word.State k N) (us as ws : List WireId) (hu : 
     have g₃ := f₃.seq t₄ (by
       intro j hj
       simp only [K, Finset.mem_union] at hj ⊢
-      tauto)
+      grind)
     have g₂ := f₂.seq g₃ (by
       intro j hj
       simp only [K, Finset.mem_union] at hj ⊢
-      tauto)
+      grind)
     have g₁ := f₁.seq g₂ (by
       intro j hj
       simp only [K, Finset.mem_union] at hj ⊢
-      tauto)
+      grind)
     refine ⟨S, A ∪ T, W ∪ (U ∪ L₃ ∪ L₂), ?_, ?_, (g₁.mono ?_ ?_).cast
       (by rw [Nat.succ_mul m]; omega)⟩
     · have := Finset.card_union_le A T
@@ -131,7 +135,7 @@ theorem sim_carry (m : ℕ) (s : Word.State k N) (us as ws : List WireId) (hu : 
     · have sub : S ∪ (W ∪ (U ∪ L₃ ∪ L₂)) ⊆ S ∪ (U ∪ W) ∪ L₃ ∪ L₂ := by
         intro j hj
         simp only [Finset.mem_union] at hj ⊢
-        tauto
+        grind
       have e₁ := Finset.card_le_card sub
       have e₂ := Finset.card_union_le (S ∪ (U ∪ W) ∪ L₃) L₂
       have e₃ := Finset.card_union_le (S ∪ (U ∪ W)) L₃
@@ -140,16 +144,16 @@ theorem sim_carry (m : ℕ) (s : Word.State k N) (us as ws : List WireId) (hu : 
     · intro j hj
       rw [pick_union as, pick_union ws]
       simp only [K, Finset.mem_union] at hj ⊢
-      tauto
+      grind
     · intro j hj
       rcases Finset.mem_union.mp hj with h | h
       · have := m₁ j h
         have := m₂ j
         have := m₃ j
         simp only [Finset.mem_union]
-        tauto
+        grind
       · simp only [Finset.mem_union]
-        tauto
+        grind
 
 /-! ### The secure addition -/
 
@@ -215,16 +219,16 @@ theorem sim_secAdd (s : Word.State k N) (xs ys : List WireId) (hz : z < N + s.si
   have g₃ := f₃.seq t₄ (by
     intro j hj
     simp only [Finset.mem_union] at hj ⊢
-    tauto)
+    grind)
   have g₂ := f₂.seq g₃ (by
     intro j hj
     rw [pick_union as (O ∪ L₄) A]
     simp only [Finset.mem_union] at hj ⊢
-    tauto)
+    grind)
   have g₁ := f₁.seq g₂ (by
     intro j hj
     simp only [Finset.mem_union] at hj ⊢
-    tauto)
+    grind)
   refine ⟨O ∪ L₄ ∪ A ∪ L₂ ∪ S, O ∪ L₄ ∪ A ∪ L₂ ∪ T, ?_, ?_, (g₁.mono ?_ ?_).cast ?_⟩
   · have := Finset.card_union_le (O ∪ L₄ ∪ A ∪ L₂) S
     omega
@@ -233,16 +237,16 @@ theorem sim_secAdd (s : Word.State k N) (xs ys : List WireId) (hz : z < N + s.si
   · intro j hj
     rw [pick_union xs _ S, pick_union ys _ T]
     simp only [Finset.mem_union] at hj ⊢
-    tauto
+    grind
   · intro j hj
     rcases Finset.mem_union.mp hj with h | h
     · have := m₁ j h
       have := m₂ j
       have := m₃ j
       simp only [Finset.mem_union]
-      tauto
+      grind
     · simp only [Finset.mem_union]
-      tauto
+      grind
   · unfold secAddRand
     omega
 
@@ -316,11 +320,11 @@ theorem sim_addAll (s : Word.State k N) (rest acc : List WireId) (hz : z < N + s
     have g₂ := f₂.seq t₃ (by
       intro j hj
       simp only [Finset.mem_union] at hj ⊢
-      tauto)
+      grind)
     have g₁ := f₁.seq g₂ (by
       intro j hj
       simp only [Finset.mem_union] at hj ⊢
-      tauto)
+      grind)
     refine ⟨X, D ∪ (if P₁ = ∅ then ∅ else {a}), by omega, ?_, ?_, (g₁.mono ?_ ?_).cast ?_⟩
     · have e₁ := Finset.card_union_le D (if P₁ = ∅ then ∅ else {a})
       have e₂ := card_probe P₁ a
@@ -331,15 +335,15 @@ theorem sim_addAll (s : Word.State k N) (rest acc : List WireId) (hz : z < N + s
       · exact (mem_probe h).symm ▸ List.mem_cons_self
     · intro j hj
       simp only [Finset.mem_union] at hj ⊢
-      tauto
+      grind
     · intro j hj
       rcases Finset.mem_union.mp hj with h | h
       · have := m₁ j h
         have := m₂ j
         simp only [Finset.mem_union]
-        tauto
+        grind
       · simp only [Finset.mem_union]
-        tauto
+        grind
     · rw [List.length_cons, Nat.succ_mul rest.length]
       omega
 
@@ -386,7 +390,7 @@ theorem sim_a2b (s : Word.State k N) (a : WireId) (rest : List WireId) (hl : res
   have g₁ := f₁.seq t₂ (by
     intro j hj
     simp only [Finset.mem_union] at hj ⊢
-    tauto)
+    grind)
   refine ⟨(if P₁ = ∅ then ∅ else {a}) ∪ D, ?_, ?_, (g₁.mono (fun _ h => h) ?_).cast ?_⟩
   · have e₁ := Finset.card_union_le (if P₁ = ∅ then ∅ else {a}) D
     have e₂ := card_probe P₁ a
@@ -399,9 +403,9 @@ theorem sim_a2b (s : Word.State k N) (a : WireId) (rest : List WireId) (hl : res
     rcases Finset.mem_union.mp hj with h | h
     · have := m₁ j h
       simp only [Finset.mem_union]
-      tauto
+      grind
     · simp only [Finset.mem_union]
-      tauto
+      grind
   · rw [cgvA2BRand, Nat.add_sub_cancel]
 
 end Masking.CGV

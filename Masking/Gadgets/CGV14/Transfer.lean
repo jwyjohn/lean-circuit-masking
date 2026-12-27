@@ -18,7 +18,10 @@ sufficient to simulate the wires in `B`.
 
 * `Masking.CGV.Transfer.seq`: two parts one after the other.
 * `Masking.CGV.Transfer.frame`: a part does not change the old wires.
-* `Masking.CGV.Transfer.sameDist`: the result for a complete circuit.
+* `Masking.CGV.Transfer.deterministic`: a part with no random values.
+
+The theorem `Masking.CGV.secure_top` in the module `Masking.Gadgets.CGV14.Circuit` gives the result
+for a complete circuit.
 -/
 
 @[expose] public section
@@ -242,8 +245,9 @@ theorem seq {r₁ r₂ : ℕ} (h₁ : Transfer base s u r₁ A B) (h₂ : Transf
     rw [← m₁]
     exact past b y hy
 
-/-- A part with no random values. The old wires in `A` give the values of the wires in `B`. -/
-theorem linear {g d : ℕ} (st : Step s t g 0 d) (hr : base + s.nextRand ≤ N) {xs : List WireId}
+/-- A part with no random values. The old wires in `A` give the values of the wires in `B`. The gates
+of the part can be linear or not linear. -/
+theorem deterministic {g d : ℕ} (st : Step s t g 0 d) (hr : base + s.nextRand ≤ N) {xs : List WireId}
     (hx : Known base s xs) (hA : ∀ j ∈ A, j ∈ xs) (hB : ∀ j ∈ B, j < N + t.size)
     (h : ∀ x y : Words N k, (∀ j ∈ A, valAt s x j = valAt s y j) →
       ∀ j ∈ B, valAt t x j = valAt t y j) : Transfer base s t 0 A B where

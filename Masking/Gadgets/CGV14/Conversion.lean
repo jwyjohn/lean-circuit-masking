@@ -5,6 +5,7 @@ Released under the MIT license as described in the file LICENSE.
 module
 
 public import Masking.Gadgets.CGV14.Circuit
+public import Masking.Gadgets.Coron17.Uniform
 
 /-!
 # The secure addition and the conversion of Coron, Großschädl and Vadnala (CHES 2014)
@@ -13,15 +14,21 @@ This file has the statements about the circuits `Masking.secAdd n k` and `Maskin
 
 ## Main statements
 
-* `Masking.secAdd_buildOk`, `Masking.cgvA2B_buildOk`: the programs give correct circuits.
+* `Masking.secAdd_buildOk`, `Masking.cgvA2B_buildOk`: checks that the circuit descriptions are
+  well-formed. They say nothing about the values.
 * `Masking.secAdd_size`, `Masking.secAddGates_eq`: the secure addition has `3 * n ^ 2 * k + 1`
   gates for `1 ≤ k`.
+* `Masking.secAdd_xorNonlinearCount_eq`: the secure addition has `n ^ 2 * k` gates that are not
+  XOR-affine, for `1 ≤ k`.
 * `Masking.cgvA2B_size`, `Masking.cgvA2BGates_le`: the conversion has at most
   `5 * n ^ 3 * k + 1` gates for `1 ≤ k`.
-* `Masking.secAdd_implements`: the secure addition adds the secrets modulo `2 ^ k`.
-* `Masking.cgvA2B_implements`: the conversion keeps the secret.
+* `Masking.secAdd_implements`: functional correctness. The secure addition adds the secrets modulo
+  `2 ^ k`.
+* `Masking.cgvA2B_implements`: functional correctness. The conversion keeps the secret.
 * `Masking.secAdd_isNI`: the secure addition is `(n - 1)`-NI.
 * `Masking.cgvA2B_isSNI`: the conversion is `(n - 1)`-SNI.
+* `Masking.cgvA2B_isUniform_output`: for each fixed input sharing, uniform random values give a
+  uniform output sharing of the secret.
 
 ## Implementation notes
 
@@ -61,7 +68,7 @@ theorem secAddRand_eq (n k : ℕ) (hk : 1 ≤ k) : secAddRand n k = k * (n * (n 
   obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' hk
   rw [secAddRand, Nat.add_sub_cancel, Nat.succ_mul, Nat.add_comm]
 
-/-- The number of AND gates of the secure addition. -/
+/-- A formula for the number `secAddAnds` of the operations that are not XOR-affine. -/
 theorem secAddAnds_eq (n k : ℕ) (hk : 1 ≤ k) : CGV.secAddAnds n k = n ^ 2 * k := by
   obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' hk
   rw [CGV.secAddAnds, Nat.add_sub_cancel, Nat.mul_succ, Nat.mul_comm m, pow_two, Nat.add_comm]
@@ -198,7 +205,7 @@ end CGV
 
 /-! ### Build flags and costs -/
 
-/-- The program of the secure addition gives a correct circuit description. -/
+/-- The program of the secure addition gives a well-formed circuit description. -/
 theorem secAdd_buildOk (n k : ℕ) :
     MaskedCircuit.buildOk 2 n n 1 (secAddRand n k) (secAddBody n k) = true := by
   obtain ⟨_, t, ds, _, _, _, et, ht, _, hd, ld, _⟩ := CGV.top_add n k
@@ -212,7 +219,9 @@ theorem secAdd_size (n k : ℕ) : (secAdd n k).size = secAddGates n k + 1 := by
 /-- The number of random values of the secure addition circuit. -/
 theorem secAdd_randCount (n k : ℕ) : (secAdd n k).randCount = secAddRand n k := rfl
 
-/-- The gates of the secure addition that are not XOR-affine are its AND gates. -/
+/-- The number of gates of the secure addition that are not XOR-affine. The predicate
+`WordOp.IsXorAffine` is false for `.and`, and also for `.neg`, `.or`, `.add` and `.sub`. The program
+emits only `.and` from these operations. This is an inspection of the program, not a theorem. -/
 theorem secAdd_xorNonlinearCount (n k : ℕ) :
     (secAdd n k).xorNonlinearCount = CGV.secAddAnds n k := by
   obtain ⟨_, t, ds, _, _, _, et, ht, _⟩ := CGV.top_add n k
@@ -220,7 +229,12 @@ theorem secAdd_xorNonlinearCount (n k : ℕ) :
     countOps s.program (fun op => !op.IsXorAffine)) (congrArg Prod.snd et)
   exact h.trans (ht.cost.trans (Nat.zero_add _))
 
-/-- The program of the conversion gives a correct circuit description. -/
+/-- The secure addition has `n ^ 2 * k` gates that are not XOR-affine, for `1 ≤ k`. -/
+theorem secAdd_xorNonlinearCount_eq (n k : ℕ) (hk : 1 ≤ k) :
+    (secAdd n k).xorNonlinearCount = n ^ 2 * k :=
+  (secAdd_xorNonlinearCount n k).trans (secAddAnds_eq n k hk)
+
+/-- The program of the conversion gives a well-formed circuit description. -/
 theorem cgvA2B_buildOk (n k : ℕ) :
     MaskedCircuit.buildOk 1 n n 1 (cgvA2BRand n k) (cgvA2BBody n k) = true := by
   obtain ⟨ds, t, et, ht, hd, ld, _⟩ := CGV.run_a2b n k
@@ -264,30 +278,9 @@ theorem secAdd_isNI (n k : ℕ) : IsNI ((secAdd n k).toGadget (wordInterp k)) (n
   · rw [show n - 1 = 0 by omega]
     exact isNI_zero _
   obtain ⟨u, t, ds, us, ur, vu, et, _, ht, _, ld, _, sim⟩ := CGV.top_add n k
-  intro P hP
-  obtain ⟨raw, Q, hc, hQ, top⟩ := CGV.secure_top (secAddBody n k) u t ds et ld us ur vu ht P
-  replace hc : raw.card + Q.card ≤ P.card := hc
-  obtain ⟨X, Y, cX, cY, h⟩ := sim Q ∅ hQ (by rw [Finset.card_empty]; omega)
-  rw [Finset.card_empty] at cX cY
-  refine ⟨fun i => CGV.sharesIn n i raw ∪ if i = 0 then X else Y, fun i => ?_, ?_⟩
-  · have h₁ := Finset.card_union_le (CGV.sharesIn n i raw) (if i = 0 then X else Y)
-    have h₂ := CGV.card_sharesIn n i raw
-    have h₃ : (if i = 0 then X else Y).card ≤ Q.card := by split <;> omega
-    exact h₁.trans (by omega)
-  have full : Simulatable (((secAdd n k).toGadget (wordInterp k)).obs
-      (P ∪ ((secAdd n k).toGadget (wordInterp k)).outWires ∅))
-      fun i => CGV.sharesIn n i raw ∪ if i = 0 then X else Y := by
-    intro x y hxy
-    refine top ∅ _ (by simpa using h) x y (fun i j hj => ?_) fun j hj => ?_
-    · exact hxy i j (Finset.mem_union_left _ (Finset.mem_filter.mpr ⟨Finset.mem_univ _, hj⟩))
-    · rcases Finset.mem_union.mp hj with hj | hj
-      · obtain ⟨i, hi, rfl⟩ := Finset.mem_image.mp hj
-        exact (CGV.read_shares u x _ 0 i).trans ((hxy 0 i (Finset.mem_union_right _
-          (by simpa using hi))).trans (CGV.read_shares u y _ 0 i).symm)
-      · obtain ⟨i, hi, rfl⟩ := Finset.mem_image.mp hj
-        exact (CGV.read_shares u x _ 1 i).trans ((hxy 1 i (Finset.mem_union_right _
-          (by simpa using hi))).trans (CGV.read_shares u y _ 1 i).symm)
-  exact full.restrict_obs Finset.subset_union_left
+  refine CGV.isNI_of_transfer (Nat.pos_of_ne_zero hn) _ u t ds et ld us ur vu ht fun P hP hc => ?_
+  obtain ⟨X, Y, cX, cY, h⟩ := sim P ∅ hP (by rw [Finset.card_empty]; omega)
+  exact ⟨X, Y, cX, cY, h.mono Finset.Subset.rfl Finset.subset_union_left⟩
 
 /-- The secure addition with `n + 1` shares is secure for `n` probes. -/
 theorem secAdd_isProbingSecure (n k : ℕ) :
@@ -327,5 +320,17 @@ theorem cgvA2B_isProbingSecure (n k : ℕ) :
     IsProbingSecure ((cgvA2B (n + 1) k).toGadget (wordInterp k))
       (addEncoding (n + 1) (BitVec k)) n :=
   (cgvA2B_isSNI (n + 1) k).isProbingSecure (addEncoding_isPrivate n (BitVec k))
+
+/-- For each fixed input sharing `x`, uniform random values give a uniform output sharing: each
+Boolean sharing of the secret has the same probability. -/
+theorem cgvA2B_isUniform_output (n k : ℕ) (hn : 0 < n) (x : Fin 1 → Fin n → BitVec k) :
+    IsUniform fun ρ : Fin (cgvA2B n k).randCount → BitVec k =>
+      (⟨((cgvA2B n k).toGadget (wordInterp k)).output x ρ 0, cgvA2B_implements n k x ρ 0⟩ :
+        (xorEncoding n k).Sharing (∑ j, x 0 j)) :=
+  (cgvA2B_isSNI n k).isUniform_output (cgvA2B_implements n k) (xorEncoding_isCancellative n k) 0 hn
+    (fun s => by
+      obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' hn
+      obtain ⟨y, hy⟩ := addEncoding_isSurjective m (BitVec k) s
+      exact ⟨fun _ => y, hy⟩) x
 
 end Masking

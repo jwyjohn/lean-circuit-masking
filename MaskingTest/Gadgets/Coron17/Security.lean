@@ -8,7 +8,8 @@ import Masking.Gadgets.Coron17.Program
 /-!
 # Checks of the security notions of the conversion of Coron (CHES 2017) for two shares
 
-The words have two bits. Each check looks at all the inputs and all the random values.
+The words have two bits. The checks range over all inputs and masks. They can stop when the result is
+determined.
 -/
 
 namespace MaskingTest.Coron17

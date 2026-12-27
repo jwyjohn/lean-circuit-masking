@@ -22,8 +22,12 @@ open Masking Cslib.Circuits
   MaskedCircuit.buildOk 1 n n 1 (coronRand n) (coronB2ABody n 4) &&
     (coronB2A n 4).size == coronGates n + 1 && (coronB2A n 4).randCount == coronRand n
 
--- The relation between the gate count and the number of operations in the paper.
+-- The relation between the gate count of the program `coronCM` and the operation count.
 #guard (List.range 12).all fun n => coronGates n + coronRand n + coronSelect n == coronOps n
+
+-- The same relation for the full circuit, which has one more gate.
+#guard (List.range 8).all fun n =>
+  (coronB2A n 4).size + coronRand n + coronSelect n == coronOps n + 1
 
 -- The operation counts and the random counts of Tables 2 and 3 of Bettale, Coron and Zeitoun.
 #guard [3, 4, 5, 6, 7, 9, 11, 13].map coronOps =

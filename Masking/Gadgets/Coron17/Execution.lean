@@ -75,8 +75,9 @@ theorem coronCM_run {s u v w q t : Word.State k N} {a : WireId} {xs ys zs as bs 
     ((bind_run (BuildM.getWire_eq u (a :: ys) 0 (by simp))).trans
       ((bind_run ev).trans ((bind_run ew).trans ((bind_run eq).trans et)))))
 
-/-- A call on `n` shares returns `n` valid wires and has the given costs.
-The sum of the outputs equals the XOR of the inputs. -/
+/-- A call takes `l` valid input wires, returns `n` valid output wires, and has the given costs.
+The sum of the outputs equals the XOR of the inputs. The function `C n` has `l = n`. A branch of
+the recursion has one more input than outputs. -/
 def Runs (k N base : ℕ) (z : WireId) (n g r : ℕ) (l : ℕ)
     (f : List WireId → BuildM (wordSignature k) N (List WireId)) : Prop :=
   ∀ (s : Word.State k N) (xs : List WireId), z < N + s.size → (∀ x, valAt s x z = 0) →
