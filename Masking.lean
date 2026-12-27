@@ -26,6 +26,13 @@ public import Masking.Gadgets.Mult
 public import Masking.Gadgets.Goubin
 public import Masking.Gadgets.BCZSimulation
 public import Masking.Gadgets.HighOrderB2A
+public import Masking.LowerBounds.AndCount.Degree
+public import Masking.LowerBounds.AndCount.Addition
+public import Masking.LowerBounds.AndCount.Synthesis
+public import Masking.LowerBounds.AndCount.Transfer
+public import Masking.LowerBounds.AndCount.Words
+public import Masking.LowerBounds.AndCount.Conversion
+public import Masking.LowerBounds.AndCount.TrivialB2A
 
 /-!
 # Masking
