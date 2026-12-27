@@ -9,11 +9,21 @@ public import Masking.Composition.Network
 /-!
 # A PINI multiplication from two SNI gadgets
 
-A two-input `t`-SNI gadget is not PINI in general (see `Masking.iswMul_not_isPINI`).
-After a `t`-SNI refresh of its first input, it is `t`-PINI.
-This is Proposition 5 of Cassiers and Standaert (the "double-SNI" multiplication).
-The result is a PINI cell that is not share-wise. Thus the PINI composition theorem applies to
-networks with multiplications.
+A two-input `t`-SNI gadget can fail PINI (see `Masking.iswMul_not_isPINI`). After a `t`-SNI
+refresh of its first input, it is `t`-PINI. The refresh itself is `t`-PINI
+(`Masking.IsSNI.isPINI`). The statement has the form of Proposition 5 of Cassiers and Standaert
+(the "double-SNI" multiplication).
+
+The theorem gives a PINI multiplication. Thus the PINI composition theorem applies to networks
+with multiplications.
+
+## The scope of the theorem
+
+* The refresh is on the first input of the two-input gadget.
+* The outputs are the outputs of the two-input gadget only. There is at most one output sharing
+  (`Subsingleton κ`).
+* The theorem has no hypothesis on the functions of the two gadgets. For the function of an
+  instance, see `Masking.piniMulCell_implements`.
 
 ## Main statements
 
@@ -41,8 +51,9 @@ def refreshMul (Rf : Gadget (Fin 1) (Fin 1) n n V R₁ W₁) (M : Gadget (Fin 2)
   (Network.nil.snoc ⟨Fin 1, Fin 1, R₁, W₁, Rf⟩ fun _ => 0).snoc ⟨Fin 2, κ, R₂, W₂, M⟩
     fun a => if a = 0 then .inr 0 else .inl 1
 
-/-- A two-input `t`-SNI gadget with one output, after a `t`-SNI refresh of its first input, is
-`t`-PINI. This is Proposition 5 of the source. The two cells are not PINI in general. -/
+/-- A two-input `t`-SNI gadget with at most one output, after a `t`-SNI refresh of its first input,
+is `t`-PINI. The statement has the form of Proposition 5 of the source. The two-input gadget itself
+can fail PINI (`Masking.iswMul_not_isPINI`). -/
 theorem IsSNI.refresh_mul_isPINI [DecidableEq V] [Subsingleton κ]
     {Rf : Gadget (Fin 1) (Fin 1) n n V R₁ W₁}
     {M : Gadget (Fin 2) κ n n V R₂ W₂} {t : ℕ} (hR : IsSNI Rf t) (hM : IsSNI M t) :

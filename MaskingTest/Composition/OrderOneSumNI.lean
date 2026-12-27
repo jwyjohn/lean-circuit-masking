@@ -9,6 +9,9 @@ import MaskingTest.Composition.OrderOne
 
 This file is not a part of the default build.
 Use `lake build MaskingTest.Composition.OrderOneSumNI`.
+
+The file has one positive check: `NI1` for `sumProduct`, with two shares of one bit. It has no
+negative check and no check of PINI.
 -/
 
 namespace MaskingTest.Composition

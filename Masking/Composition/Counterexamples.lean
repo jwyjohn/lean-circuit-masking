@@ -9,24 +9,26 @@ public import Masking.Composition.CircuitCell
 public import Masking.Gadgets.Mult
 
 /-!
-# No condition of the NI composition theorem can be removed
+# Counterexamples to dropping either graph hypothesis
 
-The theorem `Masking.Network.isNI` has a condition on the uses of each sharing and a condition on
-the number of outputs of each cell. This file gives one network for each condition. In each
-network, all other hypotheses hold and the conclusion is false. Thus the theorem is false without
-the condition. (A network without the condition `SingleUse` can be NI. See
-`Masking.sumProduct_isNI`.)
+The theorem `Masking.Network.isNI` has two hypotheses on the graph: the condition `SingleUse` on
+the uses of each sharing, and at most one output for each cell. This file gives one network for
+each of the two hypotheses. In each network, the other hypotheses hold for the order one and the
+conclusion is false for the order one. Thus the theorem is false without the hypothesis. (A network
+without the condition `SingleUse` can be NI. See `Masking.sumProduct_isNI`.)
 
-* `Masking.squareIsw`: the ISW multiplication of a sharing with itself. The cell is SNI. The
-  sharing has two uses. The network is not NI for the order one. With two shares, it is not
-  probing secure for the order one.
+* `Masking.squareIsw`: the ISW multiplication of a sharing with itself, with `n` shares of `k` bits.
+  The sharing has two uses. The cell is `(n - 1)`-SNI. Thus it is 1-NI for `2 ≤ n`
+  (`IsSNI.isNI`, `IsNI.mono`). The network is not 1-NI for `2 ≤ n` and `1 ≤ k`. It is not 1-probing
+  secure for `n = 2` and `1 ≤ k`.
 * `Masking.swapXor`: a cell with two outputs (a copy of the input, and the input with its two
-  shares exchanged), and then the share-wise XOR of the two outputs. Each sharing has one use.
-  The network is not NI for the order one: an output share is the secret.
+  shares exchanged), and then the share-wise XOR of the two outputs. The network has two shares of
+  one bit. Each sharing has at most one use. (The final XOR output has no use.) The network is not
+  1-NI: an output share is the secret.
 
 The patterns come from `docs/research/03-security-notions-and-composition.md`, Section 8 (c).
 The second pattern of the note has a copy gadget and an exchange gadget. Here, `swapCell` joins the
-two gadgets in one cell. Thus each sharing has only one use.
+two gadgets in one cell. Thus each sharing has at most one use.
 -/
 
 @[expose] public section
@@ -160,9 +162,9 @@ private theorem iswMul_cross (m k : ℕ) :
   rw [eb]
   exact (ht.old _ _ ha).trans (hv x ρ)
 
-/-- The ISW multiplication of a sharing with itself is not NI for the order one, although its cell
-is SNI for the order `n - 1`. Thus `Masking.Network.isNI` is false without the condition
-`SingleUse`. -/
+/-- With at least two shares of at least one bit, the ISW multiplication of a sharing with itself is
+not NI for the order one. Its cell is SNI for the order `n - 1`, and `1 ≤ n - 1`. Thus
+`Masking.Network.isNI` is false without the condition `SingleUse`. -/
 theorem squareIsw_not_isNI (n k : ℕ) (hn : 2 ≤ n) (hk : 1 ≤ k) :
     ¬ IsNI (squareIsw n k).toGadget 1 := by
   obtain ⟨m, rfl⟩ : ∃ m, n = m + 2 := ⟨n - 2, by omega⟩
@@ -178,9 +180,9 @@ theorem squareIsw_not_isNI (n k : ℕ) (hn : 2 ≤ n) (hk : 1 ≤ k) :
     (j := 0) (j' := 1) (by simp) (· &&& ·) (fun x r => hw (fun _ => x 0) r.2)
     (a := 0) (b := BitVec.allOnes k) (by simpa using hne) (by simpa using hne)
 
-/-- With two shares, the ISW multiplication of a sharing with itself is not probing secure for the
-order one. The wire `x₀ * x₁` can have the value `1…1` if the secret is `0`. It cannot have this
-value if the secret is `1…1`. -/
+/-- With two shares of at least one bit, the ISW multiplication of a sharing with itself is not
+probing secure for the order one. The wire `x₀ * x₁` can have the value `1…1` if the secret is `0`.
+It cannot have this value if the secret is `1…1`. -/
 theorem squareIsw_two_not_isProbingSecure (k : ℕ) (hk : 1 ≤ k) :
     ¬ IsProbingSecure (squareIsw 2 k).toGadget (xorEncoding 2 k) 1 := by
   intro h

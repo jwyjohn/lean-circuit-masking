@@ -13,11 +13,12 @@ Non-interference is not closed under fan-out. Thus a composition theorem needs a
 the graph of the network. This file has two conditions.
 
 * `Masking.Network.SingleUse`: each sharing has at most one use that is not the input of a
-  `t`-SNI refresh. This is the condition of Proposition 1 of Cassiers and Standaert.
+  `t`-SNI refresh. The theorems with this condition also need that each cell has at most one
+  output sharing.
 * `Masking.Network.SinglePath`: from each vertex (a network input or a cell) to each cell there
   is at most one path that does not go through a strong cell. A strong cell is a cell that the
-  user marks and that is `t`-SNI. This is the condition of Proposition 7 of the source, in a form
-  that also permits strong cells with two or more inputs and cells with two or more outputs.
+  user marks. The theorems with this condition need that each marked cell is `t`-SNI. They permit
+  cells with two or more outputs.
 
 For cells with at most one output, the first condition gives the second condition
 (`Masking.Network.SingleUse.singlePath`). The converse is false
@@ -26,15 +27,26 @@ For cells with at most one output, the first condition gives the second conditio
 ## Main statements
 
 * `Masking.Network.simulate`: the propagation of probes through a network.
-* `Masking.Network.isNI_of_singlePath`, `Masking.Network.isNI`: a network of `t`-NI cells is
-  `t`-NI if it has one of the two conditions.
-* `Masking.Network.isSNI_of_singlePath`, `Masking.Network.isSNI`: with the same conditions, the
+* `Masking.Network.isNI`: a network of `t`-NI cells is `t`-NI if each cell has at most one output
+  sharing and the network has the condition `SingleUse`.
+* `Masking.Network.isNI_of_singlePath`: a network of `t`-NI cells is `t`-NI if the network has the
+  condition `SinglePath` and each marked cell is `t`-SNI.
+* `Masking.Network.isSNI`, `Masking.Network.isSNI_of_singlePath`: with the same hypotheses, the
   network is `t`-SNI if each selected output is an output of a `t`-SNI cell.
 
-## Implementation notes
+## Relation to the source
 
-The source counts a connection to a network output as a use. `SingleUse` does not count it.
-Thus the condition here is weaker than the condition of the source.
+`SingleUse`, `Cell.IsRefresh` and `SinglePath` are variants of the conditions in Propositions 1
+and 7 of Cassiers and Standaert. The comparison with the text and the figures of the source was not
+examined in full. No Lean theorem connects these definitions with the graphs of the source. The
+definitions have these properties:
+
+* `SingleUse` counts the input ports of the cells only. It does not count a connection to a network
+  output.
+* `Cell.IsRefresh` means `t`-SNI with at most one input. It permits a cell without an input. It
+  does not say that the cell keeps the secret (see `Masking.Cell.KeepsSecret`).
+* The mark in `SinglePath` is a function of the cell. Thus two equal copies of a cell in one
+  network have the same mark.
 
 ## References
 
@@ -301,7 +313,8 @@ theorem isSNI_of_singlePath [DecidableEq ι] (N : Network V n ι κ) {t : ℕ}
 /-! ### Networks with at most one use -/
 
 /-- Each sharing has at most one use that is not the input of a `t`-SNI refresh: two such uses of
-the same sharing are the same edge. -/
+the same sharing are the same edge. A use is an input port of a cell. A connection to a network
+output is not a use. -/
 def SingleUse (N : Network V n ι κ) (t : ℕ) : Prop :=
   ∀ e e' : N.Edge, N.source e = N.source e' → ¬ (N.target e).IsRefresh t →
     ¬ (N.target e').IsRefresh t → e = e'
@@ -396,24 +409,25 @@ private theorem SingleUse.aux [DecidableEq ι] (strong : Cell V n → Bool) {t :
         · exact (h₂ rfl).elim
         · exact congrArg Sum.inr (hC.elim b b')
 
-/-- At most one use of each sharing gives at most one path, for cells with one output.
+/-- At most one use of each sharing gives at most one path, for cells with at most one output.
 The strong cells are the refresh cells. -/
 theorem SingleUse.singlePath [DecidableEq ι] {N : Network V n ι κ} {t : ℕ} (h : N.SingleUse t)
     (hOut : ∀ C ∈ N.cells, Subsingleton C.Out) (strong : Cell V n → Bool)
     (hs : ∀ C, strong C = true ↔ C.IsRefresh t) : N.SinglePath strong :=
   (SingleUse.aux strong hs N hOut h).1
 
-/-- **NI composition.** A network of `t`-NI cells with at most one output each is `t`-NI if each
-sharing has at most one use that is not the input of a `t`-SNI refresh.
-This is Proposition 1 of the source. -/
+/-- **NI composition.** A network of `t`-NI cells is `t`-NI if each cell has at most one output
+sharing and each sharing has at most one use that is not the input of a `t`-SNI refresh.
+The statement has the form of Proposition 1 of the source, with the definitions of this file. -/
 theorem isNI [DecidableEq ι] (N : Network V n ι κ) {t : ℕ} (hNI : ∀ C ∈ N.cells, C.IsNI t)
     (hOut : ∀ C ∈ N.cells, Subsingleton C.Out) (hN : N.SingleUse t) : IsNI N.toGadget t := by
   classical
   exact N.isNI_of_singlePath (fun C => decide (C.IsRefresh t)) hNI
     (fun C _ h => (of_decide_eq_true h).2) (hN.singlePath hOut _ fun C => decide_eq_true_iff)
 
-/-- **SNI composition.** With the conditions of `Masking.Network.isNI`, the network is `t`-SNI if
-each selected output is an output of a `t`-SNI cell. -/
+/-- **SNI composition.** With the hypotheses of `Masking.Network.isNI` (also at most one output
+sharing for each cell), the network is `t`-SNI if each selected output is an output of a `t`-SNI
+cell. -/
 theorem isSNI [DecidableEq ι] (N : Network V n ι κ) {t : ℕ} (hNI : ∀ C ∈ N.cells, C.IsNI t)
     (hOut : ∀ C ∈ N.cells, Subsingleton C.Out) (hN : N.SingleUse t) (g : μ → κ)
     (hg : ∀ m, ∃ C, N.producer (g m) = some C ∧ C.IsSNI t) : IsSNI (N.select g) t := by

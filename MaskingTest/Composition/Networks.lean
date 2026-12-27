@@ -23,7 +23,7 @@ open Masking Masking.Network
   (xorEncoding 2 1) (fun s _ => (s 0 ^^^ s 1) &&& (s 0 ^^^ s 2)))
 #guard decide (Implements ((sumProductPINI 2 1).select fun _ : Fin 1 => .inr 0) (xorEncoding 2 1)
   (xorEncoding 2 1) (fun s _ => (s 0 ^^^ s 1) &&& (s 0 ^^^ s 2)))
--- The second output of `swapXor` gives the secret in each share.
+-- The final XOR output of `swapXor` gives the secret in each share.
 #guard decide (∀ (x : Fin 1 → Fin 2 → Bool) (j : Fin 2),
   swapXor.toGadget.output x ((PUnit.unit, ()), ()) (.inr 0) j = (x 0 0 ^^ x 0 1))
 

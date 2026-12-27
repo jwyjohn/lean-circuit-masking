@@ -13,9 +13,10 @@ A network is a finite sequence of gadget instances in a topological order.
 Each input sharing of an instance is a sharing of the network inputs or an output sharing of an
 earlier instance. One sharing can go to any number of inputs (fan-out).
 
-This is the gadget composition of Cassiers and Standaert (Definition 1): a directed acyclic graph
-of gadgets that all have the same number of shares. The list of the instances in the sequence is
-a topological order of the graph.
+The type follows the gadget composition of Cassiers and Standaert (Definition 1): a directed
+acyclic graph of gadgets that all have the same number of shares. The list of the instances in the
+sequence is a topological order of the graph. No Lean theorem connects the type with a separate
+type of graphs.
 
 ## Main definitions
 
@@ -38,6 +39,13 @@ a topological order of the graph.
 The operation `Masking.Gadget.append` adds one gadget to a gadget and keeps all output sharings.
 Its wires are the wires of `Masking.Gadget.comp` after `Masking.Gadget.mapInputs`
 (see `Masking.Gadget.append_comapOutputs_inr`).
+
+The type of the randomness of a cell must be finite. It can be empty. If it is empty for one cell,
+it is empty for the network. Then all counts are zero, and each security notion and each
+correctness statement holds for an empty reason. Thus the reading as probabilities needs a sample
+space that is not empty. `Masking.Network.nonempty_rand` gives this property of a network from the
+same property of each cell. Each cell from a masked circuit has the property if the value type is
+not empty.
 
 ## References
 
@@ -291,6 +299,17 @@ theorem cells_snoc (N : Network V n ι κ) (C : Cell V n) (f : C.In → κ) :
 theorem forall_cells_snoc {p : Cell V n → Prop} {N : Network V n ι κ} {C : Cell V n}
     {f : C.In → κ} : (∀ D ∈ (N.snoc C f).cells, p D) ↔ (∀ D ∈ N.cells, p D) ∧ p C := by
   simp [or_imp, forall_and]
+
+/-- If the sample space of each cell is not empty, the sample space of the network is not empty.
+Then the counts of the library have their usual reading as probabilities. -/
+theorem nonempty_rand (N : Network V n ι κ) (h : ∀ C ∈ N.cells, Nonempty C.Rand) :
+    Nonempty N.Rand := by
+  induction N with
+  | nil => exact ⟨PUnit.unit⟩
+  | snoc N C f ih =>
+    obtain ⟨hN, ⟨q⟩⟩ := (forall_cells_snoc (p := fun D => Nonempty D.Rand)).mp h
+    obtain ⟨r⟩ := ih hN
+    exact ⟨(r, q)⟩
 
 /-- The network inputs are sharings of the network. -/
 def input : {κ : Type} → Network V n ι κ → ι → κ

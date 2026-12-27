@@ -11,11 +11,12 @@ public import Masking.Composition.Network
 
 Each network of `t`-PINI gadgets is `t`-PINI. The theorem has no condition on the graph:
 fan-out is permitted, and a gadget can have any number of inputs and outputs.
-This is Proposition 3 of Cassiers and Standaert.
+The statement has the form of Proposition 3 of Cassiers and Standaert.
 
 ## Main statements
 
 * `Masking.IsPINI.append`: the step for one more gadget.
+* `Masking.IsSNI.isPINI`: an SNI gadget with at most one input and at most one output is PINI.
 * `Masking.Network.isPINI`: a network of `t`-PINI cells is `t`-PINI.
 * `Masking.Network.isPINI_select`: the same statement for a selection of the outputs.
 
@@ -50,6 +51,23 @@ theorem IsPINI.append {ι κ α β : Type*} {n : ℕ} {V R₁ R₂ W₁ W₂ : T
   · intro _ j hj
     simp only [Finset.mem_union] at hj ⊢
     tauto
+
+/-- An SNI gadget with at most one input and at most one output is PINI for the same order.
+Thus each SNI refresh with one output is a PINI cell. -/
+theorem IsSNI.isPINI {ι κ : Type*} {n : ℕ} {V R W : Type*} [Fintype R] [DecidableEq V]
+    [DecidableEq W] [Subsingleton ι] [Fintype κ] [Subsingleton κ] {G : Gadget ι κ n n V R W}
+    {t : ℕ} (h : IsSNI G t) : IsPINI G t := by
+  intro P A hP
+  have hk : Fintype.card κ ≤ 1 := Fintype.card_le_one_iff_subsingleton.mpr inferInstance
+  have hO : ((Finset.univ : Finset κ) ×ˢ A).card ≤ A.card := by
+    rw [Finset.card_product, Finset.card_univ]
+    exact (Nat.mul_le_mul_right _ hk).trans_eq (Nat.one_mul _)
+  obtain ⟨S, hS, hs⟩ := h P (Finset.univ ×ˢ A) (by omega)
+  rcases isEmpty_or_nonempty ι with hι | ⟨⟨i⟩⟩
+  · exact ⟨∅, Nat.zero_le _, hs.mono fun i => hι.elim i⟩
+  · refine ⟨S i, hS i, hs.mono fun i' => ?_⟩
+    rw [Subsingleton.elim i' i]
+    exact Finset.subset_union_right
 
 namespace Network
 
