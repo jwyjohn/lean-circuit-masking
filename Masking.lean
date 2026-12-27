@@ -26,6 +26,13 @@ public import Masking.Gadgets.Mult
 public import Masking.Gadgets.Goubin
 public import Masking.Gadgets.BCZSimulation
 public import Masking.Gadgets.HighOrderB2A
+public import Masking.Composition.Network
+public import Masking.Composition.PINI
+public import Masking.Composition.RefreshMul
+public import Masking.Composition.NI
+public import Masking.Composition.CircuitCell
+public import Masking.Composition.Instances
+public import Masking.Composition.Counterexamples
 
 /-!
 # Masking
