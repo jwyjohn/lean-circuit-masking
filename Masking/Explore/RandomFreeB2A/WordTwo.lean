@@ -10,16 +10,20 @@ public import Masking.Explore.RandomFreeB2A.Word
 # A word-level conversion with 6 gates for `k = 2`
 
 The conversion `Masking.RandomFreeB2A.wordB2A` has 20 gates for each word size. For `k = 2` a
-smaller conversion exists. The exhaustive search in `MaskingTest/Explore/RandomFreeB2A` found it.
-This file proves its correctness and its security.
+smaller conversion exists. The exhaustive search in `MaskingTest/Explore/RandomFreeB2A` works with sets
+of wire functions. It found the set of the wire functions of this circuit, up to the exchange of
+the two shares. The sequence of the gates, their operations, and the outputs are the program
+`wordB2ATwoBody`. This file proves its correctness and its security.
 
 Let `a` and `r` be the Boolean shares. The conversion computes
 
-`d = 2 * a`, `t = a ⊕ 2 * r`, `u = t ∧ d`, `o = d ∨ a`, `A = u - o`
+`d = 2 * a`, `e = 2 * r`, `t = a ⊕ e`, `u = t ∧ d`, `o = d ∨ a`, `A = u - o`
 
 and the arithmetic shares are `A` and `r`. Modulo 4, `u = 2 * a_0 * (a_1 ⊕ r_0)`. The bit `a_1` is
-the mask of `r_0`. This is the same idea as in the bit-level conversion. The proof is for `k = 2`
-only.
+the mask of `r_0`. This is the same idea as in the bit-level conversion.
+
+The program is for `k = 2` only. The same six operations are not correct for `k = 3`: the shares
+`a = 1` and `r = 0` give `A = 5`, but a correct conversion with the second share `r` gives `A = 1`.
 
 The search found no solution with 5 gates or fewer. That result is an evaluation and not a
 theorem.
@@ -89,6 +93,13 @@ theorem wordB2ATwo_run (x : Fin 1 → Fin 2 → BitVec 2) :
   simp only [BuildM.run', wordB2ATwoBody, BuildM.bind_apply, BuildM.pure_apply, i₀, i₁, e₁, e₂, e₃,
     e₄, e₅, e₆]
 
+/-- The value of each wire. -/
+theorem wordB2ATwo_values (x : Fin 1 → Fin 2 → BitVec 2) :
+    Values wordB2ATwoBody.run'.2 (wordInputs x) (wordTwoFns.map fun f => f (x 0 0) (x 0 1)) := by
+  obtain ⟨t, e, h⟩ := wordB2ATwo_run x
+  rw [e]
+  exact h
+
 /-- The last wire is the first arithmetic share of Goubin's conversion. -/
 theorem wordTwo_eq_goubinPhi : ∀ a r : BitVec 2,
     ((a ^^^ r <<< 1) &&& a <<< 1) - (a <<< 1 ||| a) = goubinPhi a r := by
@@ -152,27 +163,8 @@ theorem wordTwoFns_safe : ∀ f ∈ wordTwoFns, SafeWord f := by
 /-- The conversion for words of 2 bits is first-order probing secure. A probe reads a full
 word. -/
 theorem wordB2ATwo_isProbingSecure :
-    IsProbingSecure (wordB2ATwo.toGadget (wordInterp 2)) (xorEncoding 2 2) 1 := by
-  apply isProbingSecure_one_of_equiv _ _ wordSamples
-  intro w s s'
-  rcases wire_build_cases (o := 2) (l := 1) (wordInterp 2) wordB2ATwoBody w with h | ⟨i, hi, h⟩
-  · have e (s : Fin 1 → BitVec 2) : (fun z => (wordB2ATwo.toGadget (wordInterp 2)).wire w
-        (fun i => ((wordSamples s z).1 i).1) (wordSamples s z).2) = fun _ => default :=
-      funext fun z => h _ _
-    rw [e, e]
-  · have hl : i < wordTwoFns.length := hi
-    have e (s : Fin 1 → BitVec 2) : (fun z => (wordB2ATwo.toGadget (wordInterp 2)).wire w
-        (fun i => ((wordSamples s z).1 i).1) (wordSamples s z).2) =
-        fun a => wordTwoFns[i] a (a ^^^ s 0) := by
-      funext a
-      obtain ⟨t, et, ht⟩ := wordB2ATwo_run fun i => ((wordSamples s a).1 i).1
-      have v := ht.get i (wordTwoFns[i] a (a ^^^ s 0))
-        (by rw [List.getElem?_map, List.getElem?_eq_getElem hl]; rfl)
-      have h' := h (fun i => ((wordSamples s a).1 i).1) (wordSamples s a).2
-      rw [et] at h'
-      exact h'.trans v
-    rw [e, e]
-    exact wordTwoFns_safe _ (List.getElem_mem hl) (s 0) (s' 0)
+    IsProbingSecure (wordB2ATwo.toGadget (wordInterp 2)) (xorEncoding 2 2) 1 :=
+  isProbingSecure_of_values _ _ wordB2ATwo_values wordTwoFns_safe
 
 /-- **A word-level conversion with 6 gates and without randomness exists for `k = 2`.** -/
 theorem wordB2ATwo_isRandomFree : IsRandomFreeB2A wordB2ATwo :=

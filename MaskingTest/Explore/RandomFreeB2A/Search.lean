@@ -26,7 +26,9 @@ of each wire is the same for each secret.
   shifts give no new function in fewer gates. A wire is a table with 16 entries of 2 bits.
 
 A gate with two equal arguments gives a constant, the same wire, or `shl 1` of the wire. The other
-gates give these functions also. Thus the search uses two different wires for a binary gate.
+gates give these functions also. Thus `Problem.next` uses two different wires for a binary gate.
+The function `wordLastGateSet` also examines the subtraction of a wire from itself. The result is the
+constant 0, which is in the list of the constants. This has no effect on the result.
 
 A state of the search is the set of the functions of the wires. Two programs with the same set are
 equal for the search. A gate that computes an existing function is not useful, and the search
@@ -200,6 +202,7 @@ def wordLastGateSet (s : UInt64) (ws : List UInt64) : Option (List UInt64) := Id
       if hit f then return some (f :: ws)
     for v in ws do
       -- The subtraction uses each sequence of the arguments. The other gates are commutative.
+      -- For `v = u` the subtraction gives the constant 0 again.
       if hit (addTable v nu) then return some (addTable v nu :: ws)
       if u < v then
         if hit (u ^^^ v) then return some ((u ^^^ v) :: ws)
@@ -227,22 +230,28 @@ def swapTable (x : UInt64) : UInt64 :=
 
 The inputs, the gates, the security condition, and the goal are symmetric in the two shares. Thus,
 if a set `ws` has a solution after some more gates, then the image of `ws` also has a solution.
-It is sufficient to examine one of the two sets. -/
+It is sufficient to examine one representative of each orbit. An orbit has two sets, or it has one set
+that is equal to its image. The filter keeps a set that is equal to its image. -/
 def isCanonical (ws : List UInt64) : Bool :=
   let image := (ws.map swapTable).foldr insertSorted []
   !(decide (image < ws))
 
-/-- The sets with 4 gates at the word level, one for each pair of symmetric sets. -/
+/-- The sets with 4 gates at the word level, one representative for each orbit of the exchange of the
+two shares. The filter works at the depth 4 only. -/
 def wordFour : Array (List UInt64) := (wordProblem.level 4).filter isCanonical
 
-/-- The first word-level program with 6 gates that the search finds. The search uses the sets with 5
-gates, up to the exchange of the two shares. The run time is approximately 25 seconds. Thus the
-check is in the file `SearchSix.lean`. -/
+/-- The wire functions of the first word-level program with 6 gates that the search finds. The search
+adds each fifth gate to the sets of `wordFour` and then examines each sixth gate. It does not
+apply the filter to the sets with 5 gates. The result is a set of functions. It has no
+information about the operations, the arguments, or the sequence of the gates.
+
+The run time is approximately 25 to 45 seconds. Thus the check is in the file `SearchSix.lean`. -/
 def wordSix : Option (List UInt64) :=
   wordLastGate (wordProblem.step wordFour)
 
-/-- The tables of the wires of the circuit `wordB2ATwo`. The theorem `wordB2ATwo_isRandomFree`
-gives the correctness and the security of this circuit. -/
+/-- The tables of the wire functions of the circuit `wordB2ATwo`. The program `wordB2ATwoBody` gives the
+gates and the outputs, and the theorem `wordB2ATwo_run` connects the program with these functions.
+The theorem `wordB2ATwo_isRandomFree` gives the correctness and the security of the circuit. -/
 def sixTables : List UInt64 :=
   Masking.RandomFreeB2A.wordTwoFns.map fun f =>
     wordTable fun a r => (f (BitVec.ofNat 2 a) (BitVec.ofNat 2 r)).toNat
@@ -289,8 +298,15 @@ def sixTables : List UInt64 :=
 -- For 0 to 4 gates: the number of sets, and the number of sets that satisfy the goal.
 #guard wordProblem.run 4 == [(1, 0), (12, 0), (142, 0), (1957, 0), (30857, 0)]
 
--- No solution with 5 gates exists. The circuit `wordB2ATwo` has 6 gates. Thus 6 is the smallest
--- number of gates in this search space.
+-- No solution with 5 gates exists. This check uses all 30857 sets with 4 gates, without the filter
+-- `isCanonical`. The circuit `wordB2ATwo` has 6 gates. Thus 6 is the smallest number of gates in this
+-- search space.
 #guard (wordLastGate (wordProblem.level 4)).isNone
+
+-- The filter keeps 15473 of the 30857 sets. Exactly 89 sets are equal to their image, and
+-- `(30857 + 89) / 2 = 15473`.
+#guard wordFour.size == 15473
+#guard ((wordProblem.level 4).filter fun ws =>
+  (ws.map swapTable).foldr insertSorted [] == ws).size == 89
 
 end MaskingTest.RandomFreeB2A.Search

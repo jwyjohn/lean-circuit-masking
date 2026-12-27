@@ -12,15 +12,26 @@ public import Masking.Explore.RandomFreeB2A.Word
 
 The circuits `bitB2A` and `wordB2A` are first-order probing secure without randomness.
 This file shows that no conversion from Boolean masking to arithmetic masking modulo `2 ^ k` with
-`2 ≤ k` and without randomness is 1-non-interfering. The statement holds for each gadget. It does
-not depend on the gates or on the number of gates.
+`2 ≤ k` and without randomness is 1-non-interfering. The word model has two or more input shares, and
+the bit model has two. The statements hold for each gadget. They do not depend on the gates or on
+the number of gates. For `k = 1` such a conversion exists.
 
 ## The reason
 
-Without randomness, a probe has one value for each input. If one share of each input is
+Without randomness, a probe has one value for each input. If one share of each input sharing is
 sufficient for the simulation of a probe, then the probed wire uses at most one share of each
-input. Thus each output share uses at most one share of the secret. A sum of such functions `F`
-obeys `F(0, 0) + F(1, 1) = F(0, 1) + F(1, 0)`. But the secret `u ⊕ v` gives `0 = 2`.
+input sharing.
+
+* **Word model.** The word has one input sharing. Thus each output share uses at most one share of the
+  word. Vary two shares `u` and `v`. A sum of such functions `F` obeys
+  `F(0, 0) + F(1, 1) = F(0, 1) + F(1, 0)`. But the secret `u ⊕ v` gives `0 = 2`, which is false for
+  `2 ≤ k`.
+* **Bit model.** Each input bit has its own sharing. Thus the simulator of one probe can use one share
+  for each input bit, and the sum argument for words does not apply directly. The proof varies the
+  two shares of the input bit 0 only, and all other shares are 0. Then each output bit uses at
+  most one of the two variables. The XOR of the two output bits at the position 1 is the carry
+  from the position 0. The four values of a carry have the XOR 1 (`carry_mixed`), but the four values
+  of each output bit have the XOR 0.
 
 ## Main statements
 
@@ -28,7 +39,9 @@ obeys `F(0, 0) + F(1, 1) = F(0, 1) + F(1, 0)`. But the secret `u ⊕ v` gives `0
   shares (two or more) and each number of output shares.
 * `Masking.RandomFreeB2A.not_isNI_bits_of_subsingleton`: the bit model with two shares.
 * `Masking.RandomFreeB2A.one_le_niComplexity_randCount`: a 1-NI conversion of a `k`-bit word with
-  `2 ≤ k` needs one random word or more. `niComplexity_randCount_le_two` gives the upper bound 2.
+  `2 ≤ k` needs one random word or more. `niComplexity_randCount_le_two` gives the upper bound 2 for
+  circuits. For gadgets one random word is sufficient (`wordB2A_refresh_isSNI` in
+  `Masking.Explore.RandomFreeB2A.Composition`).
 * `Masking.RandomFreeB2A.wiring_one_implements`: the bound `2 ≤ k` is necessary. For `k = 1` the
   two encodings are equal, and a gadget without gates is a conversion.
 -/
@@ -160,7 +173,9 @@ theorem one_le_niComplexity_randCount {σ : Signature.{0}} (I : Interpretation �
     exact not_isNI_of_subsingleton _ hc.2.1 hk le_rfl hc.2.2
   exact_mod_cast Nat.one_le_iff_ne_zero.mpr h
 
-/-- Two random words are sufficient for a 1-NI conversion: the circuit `goubinSNI`. -/
+/-- Two random words are sufficient for a 1-NI conversion: the circuit `goubinSNI`. This bound is not
+the smallest number: the gadget of `wordB2A_refresh_isSNI` has one random word. That theorem is for a
+composition of two gadgets, and `niComplexity` needs one circuit. -/
 theorem niComplexity_randCount_le_two (k : ℕ) :
     niComplexity (wordInterp k) (xorEncoding 2 k) (addEncoding 2 (BitVec k)) (fun s => s) 1
       (fun c : MaskedCircuit (wordSignature k) (Fin 1) (Fin 1) 2 2 => c.randCount) ≤ 2 :=

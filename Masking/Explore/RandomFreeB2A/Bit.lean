@@ -33,7 +33,8 @@ one gate less. For `k = 2` this is the five-gate construction of the research no
 
 The bit `x_(i+1)` is uniform. It is independent of `x_i`, of `r_i`, and of `A_i`, because these
 three values use the bit positions `0, …, i` only. Thus `x_(i+1)` is a mask for the step `i`.
-The next step uses the mask `x_(i+2)`. No step needs a new random bit.
+The input wire of `x_(i+1)` exists from the start, but the steps before the step `i` do not use
+it. The next step uses the mask `x_(i+2)`. No step needs a new random bit.
 
 ## Main statements
 
@@ -61,7 +62,8 @@ def bitMux {N : ℕ} (x u v : WireId) : BuildM boolSignature N WireId := do
   Bit.xor p q
 
 /-- The step from `A_i` to `A_(i+1)`. The argument `a` is the wire of `A_i`.
-The wire of `x_(i+1)` is the mask. -/
+The wire of `x_(i+1)` is the mask. The selector is the wire of the Boolean share bit `x_i`. The wire
+of `A_i` is an argument of the branch for `x_i = 0` only. -/
 def bitB2AStep {N : ℕ} (i : ℕ) (a : WireId) : BuildM boolSignature N WireId := do
   let u ← Bit.xor (shareId 2 (i + 1) 0) (shareId 2 i 1)
   let v ← if i = 0 then pure (shareId 2 (i + 1) 0) else Bit.xor (shareId 2 (i + 1) 0) a

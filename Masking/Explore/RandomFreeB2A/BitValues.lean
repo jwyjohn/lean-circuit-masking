@@ -15,13 +15,14 @@ This file has no circuit. It gives the functions that the wires of the circuit
 
 ## Main definitions
 
-* `Masking.RandomFreeB2A.arithBit`: bit `i` of the arithmetic share `A = (x ⊕ r) - r`.
+* `Masking.RandomFreeB2A.arithBit`: for `i < k`, bit `i` of the arithmetic share `A = (x ⊕ r) - r`.
 * `Masking.RandomFreeB2A.SafeBit`: the distribution of a value does not depend on the secret.
 
 ## Main statements
 
 * `Masking.RandomFreeB2A.arithBit_succ`: the recursion of the circuit.
-* `Masking.RandomFreeB2A.packBits_arithBit`: the bits `A_i` are the bits of Goubin's function.
+* `Masking.RandomFreeB2A.packBits_arithBit`: the bits `A_i` with `i < k` are the bits of Goubin's
+  function.
 * `Masking.RandomFreeB2A.safeBit_of_mask`: the mask lemma.
 -/
 
@@ -42,7 +43,10 @@ def borrowBit (x : Fin k → Fin 2 → Bool) : ℕ → Bool
   | 0 => false
   | i + 1 => if shareBit x 0 i then shareBit x 1 i else borrowBit x i
 
-/-- Bit `i` of the arithmetic share `A`. -/
+/-- For `i < k`, this is bit `i` of the arithmetic share `A` (`packBits_arithBit`).
+
+For `i ≥ k` the value is not a bit of the word `A`: the recursion continues with the borrow out of the
+word. For example, `k = 1` and `x = r = 1` give the value `true` for `i = 1`. -/
 def arithBit (x : Fin k → Fin 2 → Bool) (i : ℕ) : Bool := shareBit x 0 i ^^ borrowBit x i
 
 theorem shareBit_eq (x : Fin k → Fin 2 → Bool) (j : Fin 2) (i : ℕ) :
@@ -51,8 +55,9 @@ theorem shareBit_eq (x : Fin k → Fin 2 → Bool) (j : Fin 2) (i : ℕ) :
   · rw [packShares, getLsbD_packBits _ i h, shareBit, dite_eq_left h]
   · rw [BitVec.getLsbD_of_ge _ _ (Nat.le_of_not_lt h), shareBit, dite_eq_right h]
 
-/-- The recursion of the circuit. The bit `x_i` selects between `x_(i+1) ⊕ r_i` and
-`x_(i+1) ⊕ A_i`. -/
+/-- The recursion of the circuit. The selector is the bit `x_i` of the first Boolean share. It selects
+`x_(i+1) ⊕ r_i` if it is 1, and `x_(i+1) ⊕ A_i` if it is 0. The arithmetic bit `A_i` is not the
+selector: for `i > 0` it can be different from `x_i`. -/
 theorem arithBit_succ (x : Fin k → Fin 2 → Bool) (i : ℕ) :
     arithBit x (i + 1) = ((shareBit x 0 i && (shareBit x 0 (i + 1) ^^ shareBit x 1 i)) ^^
       (!shareBit x 0 i && (shareBit x 0 (i + 1) ^^ arithBit x i))) := by
@@ -65,7 +70,7 @@ theorem borrowBit_eq (x : Fin k → Fin 2 → Bool) (i : ℕ) :
   | zero => rfl
   | succ i ih => rw [borrowBit, borrow_xor_self_succ, shareBit_eq, shareBit_eq, ih]
 
-/-- The bits `A_i` are the bits of Goubin's function. -/
+/-- The bits `A_i` with `i < k` are the bits of Goubin's function. -/
 theorem packBits_arithBit (x : Fin k → Fin 2 → Bool) :
     packBits (fun i : Fin k => arithBit x i) = goubinPhi (packShares x 0) (packShares x 1) := by
   apply BitVec.eq_of_getLsbD_eq
@@ -90,8 +95,6 @@ theorem borrowBit_congr {x y : Fin k → Fin 2 → Bool} (i : ℕ)
     rw [borrowBit, borrowBit, e, e, ih fun j hj => h j (Nat.lt_succ_of_lt hj)]
 
 /-! ### Safe values -/
-
-theorem xor_cancel_right : ∀ {a b c : Bool}, (a ^^ c) = (b ^^ c) → a = b := by decide
 
 theorem second_share : ∀ {a b s : Bool}, (a ^^ (b ^^ false)) = s → (a ^^ s) = b := by decide
 
@@ -140,7 +143,7 @@ theorem safeBit_of_mask {F : (Fin k → Fin 2 → Bool) → Bool} (j : Fin k)
     · subst i
       have := congrFun hxy j
       simp only [Function.update_self, he] at this
-      exact xor_cancel_right this
+      exact Bool.xor_left_inj.mp this
     · exact other i hi
 
 /-- The mask lemma for the step `i`: the mask is `x_(i+1)`. -/
@@ -170,7 +173,7 @@ theorem safeBit_share (i : ℕ) (hi : i < k) (j : Fin 2) :
     apply safeBit_of_injective (fun s x i => x i ^^ s i) _ (fun y => y ⟨i, hi⟩)
     · intro s x
       simp [shareBit, hi, bitSharing]
-    · exact fun s x y hxy => funext fun i => xor_cancel_right (congrFun hxy i)
+    · exact fun s x y hxy => funext fun i => Bool.xor_left_inj.mp (congrFun hxy i)
 
 /-- One sample space for the sharings of all secrets: the first share. -/
 def bitSamples (s : Fin k → Bool) :

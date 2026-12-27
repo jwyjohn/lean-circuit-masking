@@ -28,9 +28,10 @@ Each wire is one bit. A probe reads one bit. The gates are the gates of `boolSig
 * **Input.** A Boolean sharing of a `k`-bit word is the same as `k` independent Boolean sharings
   of one bit. Thus the circuit has the input sharings `Fin k`, each with the encoding
   `boolEncoding 2`. The existing notion `IsProbingSecure` applies without a change.
-* **Output.** The arithmetic encoding is not a bitwise encoding, because a carry connects the
-  bit positions. Thus no `Encoding 2 Bool` for one output index describes it. The circuit has the
-  output indices `Fin k`: the wire `out i j` is bit `i` of the arithmetic share `j`.
+* **Output.** For `k ≥ 2` the arithmetic encoding is not a bitwise encoding, because a carry connects
+  the bit positions. Thus no family of independent encodings `Encoding 2 Bool`, one for each output
+  index, describes it. (For `k = 1` the sum is the XOR, and `boolEncoding 2` describes it.) The
+  circuit has the output indices `Fin k`: the wire `out i j` is bit `i` of the arithmetic share `j`.
   The predicate `Masking.RandomFreeB2A.ImplementsB2ABits` packs the bits of each share into a word and uses the
   existing encoding `addEncoding 2 (BitVec k)`.
 
@@ -154,8 +155,8 @@ def IsRandomFreeB2ABits (c : MaskedCircuit boolSignature (Fin k) (Fin k) 2 2) : 
 
 /-! ### Decidability -/
 
-instance wellFormedDecidable {σ : Signature.{0}} {ι κ : Type*} {nI nO : ℕ}
-    [Fintype κ] (c : MaskedCircuit σ ι κ nI nO) : Decidable c.WellFormed := by
+instance _root_.Masking.MaskedCircuit.WellFormed.decidable {σ : Signature.{0}} {ι κ : Type*}
+    {nI nO : ℕ} [Fintype κ] (c : MaskedCircuit σ ι κ nI nO) : Decidable c.WellFormed := by
   unfold MaskedCircuit.WellFormed
   infer_instance
 

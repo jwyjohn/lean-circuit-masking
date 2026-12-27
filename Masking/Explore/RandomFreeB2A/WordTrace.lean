@@ -47,8 +47,9 @@ def clearLowM (a r : WireId) : BuildM (wordSignature k) N (WireId × WireId) := 
   let r' ← Word.and r c
   pure (a', r')
 
-/-- Step 2: the conversion of Goubin for the shares `a'` and `r'` with the mask `γ = a <<< 1` in
-place of a random word. The result has bit 0 of `a` added. This step has 8 gates. -/
+/-- Step 2: the steps of Goubin's conversion for the shares `a'` and `r'` with the mask `γ = a <<< 1`
+in place of a random word. The XOR after the first subtraction uses the original share `a` and
+not `a'`. Thus the result has bit 0 of `a`. This step has 8 gates. -/
 def shiftedGoubinM (a a' r' : WireId) : BuildM (wordSignature k) N WireId := do
   let γ ← Word.shl a 1
   let t ← Word.xor a' γ

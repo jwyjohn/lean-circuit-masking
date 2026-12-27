@@ -19,17 +19,20 @@ The conversion uses no random word. It has 20 gates for each `k`.
 Let `a` and `r` be the two Boolean shares. The arithmetic shares are `A = (a ⊕ r) - r` and `r`.
 
 1. Set bit 0 of the two shares to 0: `a' = a ∧ ¬1`, `r' = r ∧ ¬1`.
-2. Do the conversion of Goubin for `a'` and `r'` with the mask `γ = a <<< 1` in place of a random
-   word. The result, with bit 0 of `a` added, is `W = a - 2 * (a ∧ r')`.
+2. Do the steps of Goubin's conversion for `a'` and `r'` with the mask `γ = a <<< 1` in place of a
+   random word, with one change. After the first subtraction, the conversion of Goubin has an XOR with
+   its input, here `a'`. This circuit has an XOR with the original share `a` at that position. Thus
+   the result has bit 0 of `a`. The result is `W = a - 2 * (a ∧ r')`. With `a'` in place of `a`,
+   bit 0 of the result is 0.
 3. Bit 0 needs the correction `-2 * (a_0 ∧ r_0)`. Compute `V = W - 2 * r_0`. Then select `V` if
    bit 0 of `a` is 1, and `W` if bit 0 of `a` is 0.
 
 ## The reason for the security
 
-* The wire `γ ⊕ r'` has the bits `r_i ⊕ a_(i-1)`. The wire `a' ⊕ γ ⊕ r'` has the bits
-  `s_i ⊕ a_(i-1)`, where `s` is the secret. The two words are uniform on the words with bit 0
-  equal to 0. This is the reason for step 1: without it, bit 0 of the second word is the secret
-  bit `s_0`.
+* For `0 < i < k`, bit `i` of the wire `γ ⊕ r'` is `r_i ⊕ a_(i-1)`, and bit `i` of the wire
+  `a' ⊕ γ ⊕ r'` is `s_i ⊕ a_(i-1)`, where `s` is the secret. For `0 < k`, bit 0 of these two wires
+  and of their difference is 0. The two words are uniform on the words with bit 0 equal to 0.
+  This is the reason for step 1: without it, bit 0 of the second word is the secret bit `s_0`.
 * The borrow into the position `i` uses the positions below `i` only. Thus the bit `a_i` masks
   bit `i` of the subtraction, of `W`, and of the result.
 * The selector of step 3 is bit 0 of `V` and bit 0 of `W`. Thus each selected branch is a function
@@ -66,8 +69,12 @@ theorem wordB2A_size (k : ℕ) : (wordB2A k).size = 20 := by
 theorem wordB2A_randCount (k : ℕ) : (wordB2A k).randCount = 0 := by
   rfl
 
-/-- The circuit has 8 gates that are not affine over `GF(2)`: four AND gates, three subtractions,
-and one negation. Two of the AND gates have a constant argument. -/
+/-- The cost measure `xorNonlinearCount` counts four AND gates, three subtractions, and one negation,
+for a total of eight.
+
+The measure counts operation symbols with `WordOp.IsXorAffine`. It does not examine the functions of
+the wires. For example, the two AND gates of `clearLowM` have a constant argument, and thus they are
+linear in the data. For `k = 1`, a subtraction is an XOR and a negation is the identity. -/
 theorem wordB2A_xorNonlinearCount (k : ℕ) : (wordB2A k).xorNonlinearCount = 8 := by
   rfl
 
@@ -149,27 +156,44 @@ def wordSamples (s : Fin 1 → BitVec k) :
     | 0 => rfl
     | 1 => exact (congrArg ((p.1 0).1 0 ^^^ ·) h.symm).trans (xor_xor_cancel_left _ _)
 
+/-- First-order probing security from a trace. The wires of the program have the values of the
+functions `fns`, and each of these functions is safe. The program has one input sharing with two
+shares and no random word. -/
+theorem isProbingSecure_of_values (body : BuildM (wordSignature k) (1 * 2 + 0) (List (List WireId)))
+    (fns : List (BitVec k → BitVec k → BitVec k))
+    (hv : ∀ x : Fin 1 → Fin 2 → BitVec k,
+      Values body.run'.2 (wordInputs x) (fns.map fun f => f (x 0 0) (x 0 1)))
+    (hs : ∀ f ∈ fns, SafeWord f) :
+    IsProbingSecure ((MaskedCircuit.build 1 2 2 1 0 body).toGadget (wordInterp k))
+      (xorEncoding 2 k) 1 := by
+  apply isProbingSecure_one_of_equiv _ _ wordSamples
+  intro w s s'
+  rcases wire_build_cases (o := 2) (l := 1) (wordInterp k) body w with h | ⟨i, hi, h⟩
+  · have e (s : Fin 1 → BitVec k) :
+        (fun z => ((MaskedCircuit.build 1 2 2 1 0 body).toGadget (wordInterp k)).wire w
+          (fun i => ((wordSamples s z).1 i).1) (wordSamples s z).2) = fun _ => default :=
+      funext fun z => h _ _
+    rw [e, e]
+  · have hl : i < fns.length := by
+      have := (hv fun _ _ => 0).len
+      rw [List.length_map] at this
+      exact this ▸ hi
+    have e (s : Fin 1 → BitVec k) :
+        (fun z => ((MaskedCircuit.build 1 2 2 1 0 body).toGadget (wordInterp k)).wire w
+          (fun i => ((wordSamples s z).1 i).1) (wordSamples s z).2) =
+        fun a => fns[i] a (a ^^^ s 0) := by
+      funext a
+      have v := (hv fun i => ((wordSamples s a).1 i).1).get i
+        (fns[i] a (a ^^^ s 0)) (by rw [List.getElem?_map, List.getElem?_eq_getElem hl]; rfl)
+      exact (h _ _).trans v
+    rw [e, e]
+    exact hs _ (List.getElem_mem hl) (s 0) (s' 0)
+
 /-- **Security of the word-level conversion.** The conversion is first-order probing secure for
 each word size. A probe reads a full word. -/
 theorem wordB2A_isProbingSecure (k : ℕ) :
-    IsProbingSecure ((wordB2A k).toGadget (wordInterp k)) (xorEncoding 2 k) 1 := by
-  apply isProbingSecure_one_of_equiv _ _ wordSamples
-  intro w s s'
-  rcases wire_build_cases (o := 2) (l := 1) (wordInterp k) (wordB2ABody k) w with h | ⟨i, hi, h⟩
-  · have e (s : Fin 1 → BitVec k) : (fun z => ((wordB2A k).toGadget (wordInterp k)).wire w
-        (fun i => ((wordSamples s z).1 i).1) (wordSamples s z).2) = fun _ => default :=
-      funext fun z => h _ _
-    rw [e, e]
-  · have hl : i < (wordFns k).length := hi
-    have e (s : Fin 1 → BitVec k) : (fun z => ((wordB2A k).toGadget (wordInterp k)).wire w
-        (fun i => ((wordSamples s z).1 i).1) (wordSamples s z).2) =
-        fun a => (wordFns k)[i] a (a ^^^ s 0) := by
-      funext a
-      have v := (wordB2A_values fun i => ((wordSamples s a).1 i).1).get i
-        ((wordFns k)[i] a (a ^^^ s 0)) (by rw [List.getElem?_map, List.getElem?_eq_getElem hl]; rfl)
-      exact (h _ _).trans v
-    rw [e, e]
-    exact wordFns_safe k _ (List.getElem_mem hl) (s 0) (s' 0)
+    IsProbingSecure ((wordB2A k).toGadget (wordInterp k)) (xorEncoding 2 k) 1 :=
+  isProbingSecure_of_values _ _ wordB2A_values (wordFns_safe k)
 
 /-- **A word-level conversion without randomness exists for each `k`.** -/
 theorem wordB2A_isRandomFree (k : ℕ) : IsRandomFreeB2A (wordB2A k) :=
