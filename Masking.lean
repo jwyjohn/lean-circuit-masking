@@ -26,6 +26,15 @@ public import Masking.Gadgets.Mult
 public import Masking.Gadgets.Goubin
 public import Masking.Gadgets.BCZSimulation
 public import Masking.Gadgets.HighOrderB2A
+public import Masking.Explore.New.Trace
+public import Masking.Explore.New.OneWord
+public import Masking.Explore.New.OutputLaw
+public import Masking.Explore.New.Randomness
+public import Masking.Explore.New.Conversions
+public import Masking.Explore.New.Reduction
+public import Masking.Explore.New.ShortMask
+public import Masking.Explore.New.Reuse
+public import Masking.Explore.New.Rounds
 
 /-!
 # Masking
