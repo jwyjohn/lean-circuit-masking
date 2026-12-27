@@ -16,6 +16,13 @@ public import Masking.Security.Simulatable
 public import Masking.Security.Notions
 public import Masking.Security.Relations
 public import Masking.Security.Composition
+public import Masking.Security.Folklore.XorSum
+public import Masking.Security.Folklore.Intersection
+public import Masking.Security.Folklore.LooseNI
+public import Masking.Security.Folklore.Order
+public import Masking.Security.Folklore.Separations
+public import Masking.Security.Folklore.FanOut
+public import Masking.Security.Folklore.FanOutInstances
 public import Masking.Complexity.Measures
 public import Masking.Circuit.Execution
 public import Masking.Complexity.Asymptotics
