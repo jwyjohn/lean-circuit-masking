@@ -6,6 +6,7 @@ module
 
 public import Mathlib.Data.BitVec
 public import Mathlib.Data.FinEnum
+import Mathlib.Data.Fintype.Card
 
 /-!
 # XOR-affine functions on bit vectors
@@ -71,136 +72,257 @@ instance IsXorAffine.decidable (f : BitVec k → BitVec m) : Decidable (IsXorAff
 
 theorem isXorAffine_iff_xorDefect_eq_zero (f : BitVec k → BitVec m) :
     IsXorAffine f ↔ ∀ a b, xorDefect f a b = 0 := by
-  sorry
+  simp [IsXorAffine, xorDefect, BitVec.xor_assoc, BitVec.xor_eq_zero_iff]
 
 /-- An XOR-linear function maps zero to zero. -/
 theorem IsXorLinear.map_zero {f : BitVec k → BitVec m} (hf : IsXorLinear f) : f 0 = 0 := by
-  sorry
+  simpa using hf 0 0
 
 theorem IsXorLinear.isXorAffine {f : BitVec k → BitVec m} (hf : IsXorLinear f) :
     IsXorAffine f := by
-  sorry
+  intro a b
+  rw [hf a b, hf.map_zero]
+  simp
 
 /-- A function is XOR-affine exactly when it is XOR-linear after the removal of its constant. -/
 theorem isXorAffine_iff_isXorLinear_xor_const (f : BitVec k → BitVec m) :
     IsXorAffine f ↔ IsXorLinear (fun x => f x ^^^ f 0) := by
-  sorry
+  have cancel (a b c : BitVec m) : a ^^^ c ^^^ (b ^^^ c) = a ^^^ b := by
+    rw [show a ^^^ c ^^^ (b ^^^ c) = a ^^^ b ^^^ (c ^^^ c) by ac_rfl]
+    simp
+  constructor
+  · intro h a b
+    simp [h a b, cancel, BitVec.xor_assoc]
+  · intro h a b
+    apply (BitVec.xor_left_inj (f 0)).mp
+    have he := h a b
+    simp only [cancel] at he
+    rw [he]
+    simp [BitVec.xor_assoc]
 
 /-- A function is XOR-linear exactly when it is XOR-affine and maps zero to zero. -/
 theorem isXorLinear_iff_isXorAffine_and_map_zero (f : BitVec k → BitVec m) :
     IsXorLinear f ↔ IsXorAffine f ∧ f 0 = 0 := by
-  sorry
+  refine ⟨fun h => ⟨h.isXorAffine, h.map_zero⟩, ?_⟩
+  rintro ⟨h, h₀⟩ a b
+  rw [h a b, h₀]
+  simp
 
 /-- A function is XOR-affine exactly when all its second derivatives are zero. -/
 theorem isXorAffine_iff_second_deriv_eq_zero (f : BitVec k → BitVec m) :
     IsXorAffine f ↔ ∀ a b x, xorDeriv a (xorDeriv b f) x = 0 := by
-  sorry
+  constructor
+  · intro h a b x
+    have const (y : BitVec k) : xorDeriv b f y = f b ^^^ f 0 := by
+      rw [xorDeriv, h y b, BitVec.xor_comm _ (f y)]
+      simp [← BitVec.xor_assoc]
+    change xorDeriv b f (x ^^^ a) ^^^ xorDeriv b f x = 0
+    simp [const]
+  · intro h
+    apply (isXorAffine_iff_xorDefect_eq_zero f).mpr
+    intro a b
+    simpa [xorDefect, xorDeriv, BitVec.xor_assoc] using h a b 0
 
 /-- XOR-affine means algebraic degree at most one. -/
 theorem isXorAffine_iff_hasXorDegreeLE_one (f : BitVec k → BitVec m) :
     IsXorAffine f ↔ HasXorDegreeLE 1 f := by
-  sorry
+  rw [isXorAffine_iff_second_deriv_eq_zero]
+  constructor
+  · intro h as ha
+    match as with
+    | [a, b] => exact h a b
+    | [] | [_] | _ :: _ :: _ :: _ => simp at ha
+  · exact fun h a b => h [a, b] rfl
 
 /-- Degree at most zero means that the function is constant. -/
 theorem hasXorDegreeLE_zero_iff (f : BitVec k → BitVec m) :
     HasXorDegreeLE 0 f ↔ ∀ x, f x = f 0 := by
-  sorry
+  constructor
+  · intro h x
+    simpa [xorDerivs, xorDeriv, BitVec.xor_eq_zero_iff] using h [x] rfl 0
+  · intro h as ha x
+    match as with
+    | [a] => simp [xorDerivs, xorDeriv, h (x ^^^ a), h x]
+    | [] | _ :: _ :: _ => simp at ha
 
 theorem HasXorDegreeLE.mono {d e : ℕ} {f : BitVec k → BitVec m} (hf : HasXorDegreeLE d f)
     (hde : d ≤ e) : HasXorDegreeLE e f := by
-  sorry
+  induction hde with
+  | refl => exact hf
+  | step _ ih =>
+    intro as ha x
+    cases as with
+    | nil => simp at ha
+    | cons a as =>
+      have h := ih as (Nat.succ.inj ha)
+      change xorDerivs as f (x ^^^ a) ^^^ xorDerivs as f x = 0
+      simp [h]
 
 /-- A derivative decreases the degree bound by one. -/
 theorem HasXorDegreeLE.xorDeriv {d : ℕ} {f : BitVec k → BitVec m} (hf : HasXorDegreeLE (d + 1) f)
     (a : BitVec k) : HasXorDegreeLE d (xorDeriv a f) := by
-  sorry
+  intro as ha x
+  simpa [xorDerivs] using hf (as ++ [a]) (by simp [ha]) x
+
+/-- A nonzero iterated derivative has at least twice as many periods at each step. -/
+private theorem xorDerivs_periods (f : BitVec k → BitVec m) (as : List (BitVec k))
+    (hne : ∃ x, xorDerivs as f x ≠ 0) :
+    ∃ s : Finset (BitVec k), s.card = 2 ^ as.length ∧
+      ∀ b ∈ s, ∀ x, xorDerivs as f (x ^^^ b) = xorDerivs as f x := by
+  induction as with
+  | nil => exact ⟨{0}, by simp, by simp⟩
+  | cons a as ih =>
+    let g := xorDerivs as f
+    obtain ⟨x, hx⟩ := hne
+    change g (x ^^^ a) ^^^ g x ≠ 0 at hx
+    have hne : ∃ y, g y ≠ 0 := by
+      by_contra! hz
+      exact hx (by simp [hz])
+    obtain ⟨s, hs, hp⟩ := ih hne
+    change ∀ b ∈ s, ∀ y, g (y ^^^ b) = g y at hp
+    have hd : Disjoint s (s.image (a ^^^ ·)) := by
+      refine Finset.disjoint_left.mpr ?_
+      intro b hb hb'
+      obtain ⟨c, hc, rfl⟩ := Finset.mem_image.mp hb'
+      apply hx
+      rw [← hp _ hb x, ← BitVec.xor_assoc x a c, hp c hc]
+      simp
+    refine ⟨s ∪ s.image (a ^^^ ·), ?_, ?_⟩
+    · rw [Finset.card_union_of_disjoint hd, Finset.card_image_of_injective _ (by
+        exact fun _ _ h => (BitVec.xor_right_inj a).mp h), hs,
+        List.length_cons, pow_succ, Nat.mul_two]
+    · intro b hb y
+      change xorDeriv a g (y ^^^ b) = xorDeriv a g y
+      have period (c) (hc : c ∈ s) (z) : xorDeriv a g (z ^^^ c) = xorDeriv a g z := by
+        unfold xorDeriv
+        rw [show z ^^^ c ^^^ a = z ^^^ a ^^^ c by ac_rfl, hp c hc, hp c hc]
+      rcases Finset.mem_union.mp hb with hb | hb
+      · exact period b hb y
+      · obtain ⟨c, hc, rfl⟩ := Finset.mem_image.mp hb
+        rw [← BitVec.xor_assoc, period c hc]
+        simp [xorDeriv, BitVec.xor_assoc]
+        exact BitVec.xor_comm _ _
 
 /-- Each function on `k` bits has algebraic degree at most `k`. -/
 theorem hasXorDegreeLE_width (f : BitVec k → BitVec m) : HasXorDegreeLE k f := by
-  sorry
+  intro as ha x
+  by_contra hx
+  obtain ⟨s, hs, _⟩ := xorDerivs_periods f as ⟨x, hx⟩
+  have h := s.card_le_univ
+  rw [hs, ha, Fintype.card_congr BitVec.equivFin.toEquiv, Fintype.card_fin] at h
+  exact (Nat.pow_lt_pow_right (by decide : 1 < 2) (Nat.lt_succ_self k)).not_ge h
 
 /-! ### Algebra of the defect and of the derivative -/
 
 theorem xorDefect_xor (f g : BitVec k → BitVec m) (a b : BitVec k) :
     xorDefect (fun x => f x ^^^ g x) a b = xorDefect f a b ^^^ xorDefect g a b := by
-  sorry
+  simp only [xorDefect]
+  ac_rfl
 
 theorem xorDeriv_xor (a : BitVec k) (f g : BitVec k → BitVec m) (x : BitVec k) :
     xorDeriv a (fun y => f y ^^^ g y) x = xorDeriv a f x ^^^ xorDeriv a g x := by
-  sorry
+  simp only [xorDeriv]
+  ac_rfl
 
 /-- Derivatives in two directions commute. -/
 theorem xorDeriv_comm (a b : BitVec k) (f : BitVec k → BitVec m) :
     xorDeriv a (xorDeriv b f) = xorDeriv b (xorDeriv a f) := by
-  sorry
+  funext x
+  unfold xorDeriv
+  rw [show x ^^^ a ^^^ b = x ^^^ b ^^^ a by ac_rfl]
+  ac_rfl
 
 /-- The derivative in the same direction two times is zero. -/
 theorem xorDeriv_self (a : BitVec k) (f : BitVec k → BitVec m) (x : BitVec k) :
     xorDeriv a (xorDeriv a f) x = 0 := by
-  sorry
+  simp only [xorDeriv, BitVec.xor_assoc x, BitVec.xor_self, BitVec.xor_zero]
+  rw [BitVec.xor_comm (f x)]
+  simp
 
 /-! ### Closure properties -/
 
 theorem isXorAffine_const (c : BitVec m) : IsXorAffine (fun _ : BitVec k => c) := by
-  sorry
+  intro a b
+  simp
 
 theorem isXorLinear_id : IsXorLinear (fun x : BitVec k => x) := by
-  sorry
+  exact fun _ _ => rfl
 
 theorem isXorAffine_xor_const (c : BitVec k) : IsXorAffine (fun x : BitVec k => x ^^^ c) := by
-  sorry
+  rw [isXorAffine_iff_isXorLinear_xor_const]
+  simpa [BitVec.xor_assoc] using (isXorLinear_id (k := k))
 
 theorem isXorAffine_not : IsXorAffine (fun x : BitVec k => ~~~x) := by
-  sorry
+  simpa using isXorAffine_xor_const (BitVec.allOnes k)
 
 theorem IsXorLinear.xor {f g : BitVec k → BitVec m} (hf : IsXorLinear f) (hg : IsXorLinear g) :
     IsXorLinear (fun x => f x ^^^ g x) := by
-  sorry
+  intro a b
+  simp only [hf a b, hg a b]
+  ac_rfl
 
 theorem IsXorAffine.xor {f g : BitVec k → BitVec m} (hf : IsXorAffine f) (hg : IsXorAffine g) :
     IsXorAffine (fun x => f x ^^^ g x) := by
-  sorry
+  intro a b
+  simp only [hf a b, hg a b]
+  ac_rfl
 
 theorem IsXorLinear.comp {f : BitVec m → BitVec n} {g : BitVec k → BitVec m}
     (hf : IsXorLinear f) (hg : IsXorLinear g) : IsXorLinear (f ∘ g) := by
-  sorry
+  intro a b
+  simp only [Function.comp_apply, hg a b, hf (g a) (g b)]
 
 theorem IsXorAffine.comp {f : BitVec m → BitVec n} {g : BitVec k → BitVec m}
     (hf : IsXorAffine f) (hg : IsXorAffine g) : IsXorAffine (f ∘ g) := by
-  sorry
+  intro a b
+  simp only [Function.comp_apply, hg a b, hf (g a ^^^ g b) (g 0), hf (g a) (g b)]
+  rw [BitVec.xor_assoc _ (f 0), BitVec.xor_comm (f 0)]
+  simp [BitVec.xor_assoc]
 
 /-- AND with a constant is XOR-linear. -/
 theorem isXorLinear_and_const (c : BitVec k) : IsXorLinear (fun x : BitVec k => x &&& c) := by
-  sorry
+  intro a b
+  ext i hi
+  simp only [BitVec.getElem_and, BitVec.getElem_xor]
+  cases c[i] <;> simp
 
 /-- A left shift is XOR-linear. -/
 theorem isXorLinear_shiftLeft (s : ℕ) : IsXorLinear (fun x : BitVec k => x <<< s) := by
-  sorry
+  exact fun x y => BitVec.shiftLeft_xor_distrib x y s
 
 /-- A logical right shift is XOR-linear. -/
 theorem isXorLinear_ushiftRight (s : ℕ) : IsXorLinear (fun x : BitVec k => x >>> s) := by
-  sorry
+  exact fun x y => BitVec.ushiftRight_xor_distrib x y s
 
 /-- A change of the width (truncation or zero extension) is XOR-linear. -/
 theorem isXorLinear_setWidth : IsXorLinear (fun x : BitVec k => x.setWidth m) := by
-  sorry
+  exact fun _ _ => BitVec.setWidth_xor
 
 /-- A function is XOR-affine exactly when each output bit is XOR-affine. -/
 theorem isXorAffine_iff_bits (f : BitVec k → BitVec m) :
     IsXorAffine f ↔
       ∀ i, i < m → ∀ a b, (f (a ^^^ b)).getLsbD i =
         ((f a).getLsbD i ^^ (f b).getLsbD i ^^ (f 0).getLsbD i) := by
-  sorry
+  constructor
+  · intro h i _ a b
+    simp only [h a b, BitVec.getLsbD_xor]
+  · intro h a b
+    apply BitVec.eq_of_getLsbD_eq
+    intro i hi
+    simp only [h i hi a b, BitVec.getLsbD_xor]
 
 /-! ### Addition is not XOR-affine -/
 
 /-- For a width of one or two bits, the addition of a constant is XOR-affine. -/
 theorem isXorAffine_add_const_of_le_two (hk : k ≤ 2) (c : BitVec k) :
     IsXorAffine (fun x : BitVec k => x + c) := by
-  sorry
+  have : k = 0 ∨ k = 1 ∨ k = 2 := by omega
+  rcases this with rfl | rfl | rfl <;> revert c <;> decide
 
 /-- For a width of three or more bits, the increment is not XOR-affine. -/
 theorem not_isXorAffine_add_one (hk : 3 ≤ k) : ¬ IsXorAffine (fun x : BitVec k => x + 1) := by
-  sorry
+  intro h
+  have h' := congrArg (BitVec.setWidth 3) (h (BitVec.ofNat k 1) (BitVec.ofNat k 2))
+  simp [BitVec.setWidth_add _ _ hk, BitVec.setWidth_ofNat_of_le hk] at h'
 
 end Masking

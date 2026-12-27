@@ -6,6 +6,7 @@ module
 
 public import Masking.Circuit.Masked
 public import Cslib.Algorithms.Lean.TimeM
+public import Cslib.Computability.Circuit.Depth
 public import Mathlib.Data.Finset.Option
 public import Mathlib.Data.Finset.Lattice.Fold
 
@@ -116,7 +117,8 @@ theorem countOps_empty (pred : σ.Op → Bool) : countOps (.empty : Program σ n
 
 theorem countOps_gate (q : Program σ n g) (line : Line σ n g) (pred : σ.Op → Bool) :
     countOps (q.gate line) pred = countOps q pred + if pred line.op then 1 else 0 := by
-  sorry
+  simp only [countOps, Program.foldl_gate]
+  split <;> rfl
 
 @[simp]
 theorem weightedSize_empty (cost : σ.Op → ℕ) : weightedSize (.empty : Program σ n 0) cost = 0 :=
@@ -126,64 +128,118 @@ theorem weightedSize_gate (q : Program σ n g) (line : Line σ n g) (cost : σ.O
     weightedSize (q.gate line) cost = weightedSize q cost + cost line.op := rfl
 
 theorem countOps_le (p : Program σ n g) (pred : σ.Op → Bool) : countOps p pred ≤ g := by
-  sorry
+  induction p with
+  | empty => exact le_rfl
+  | gate q line ih =>
+    rw [countOps_gate]
+    exact Nat.add_le_add ih (by split <;> decide)
 
 /-- A predicate and its complement count all gates. -/
 theorem countOps_add_countOps_not (p : Program σ n g) (pred : σ.Op → Bool) :
     countOps p pred + countOps p (fun op => !pred op) = g := by
-  sorry
+  induction p with
+  | empty => rfl
+  | gate q line ih =>
+    rw [countOps_gate, countOps_gate]
+    cases pred line.op <;> simp <;> omega
 
 /-- With the cost one for each gate, the weighted size is the gate count. -/
 theorem weightedSize_one (p : Program σ n g) : weightedSize p (fun _ => 1) = g := by
-  sorry
+  induction p with
+  | empty => rfl
+  | gate q line ih => rw [weightedSize_gate, ih]
 
 theorem weightedSize_indicator (p : Program σ n g) (pred : σ.Op → Bool) :
     weightedSize p (fun op => if pred op then 1 else 0) = countOps p pred := by
-  sorry
+  induction p with
+  | empty => rfl
+  | gate q line ih => rw [weightedSize_gate, countOps_gate, ih]
 
 theorem weightedSize_mono (p : Program σ n g) {cost cost' : σ.Op → ℕ}
     (h : ∀ op, cost op ≤ cost' op) : weightedSize p cost ≤ weightedSize p cost' := by
-  sorry
+  induction p with
+  | empty => exact le_rfl
+  | gate q line ih =>
+    rw [weightedSize_gate, weightedSize_gate]
+    exact Nat.add_le_add ih (h _)
 
 /-- The parallel time is at most the sequential time. -/
 theorem weightedDepth_le_weightedSize (p : Program σ n g) (cost : σ.Op → ℕ) :
     weightedDepth p cost ≤ weightedSize p cost := by
-  sorry
+  simp only [weightedDepth, Finset.sup_le_iff, Finset.mem_univ, forall_const]
+  induction p with
+  | empty => exact fun i => Fin.elim0 i
+  | gate q line ih =>
+    intro i
+    rw [weightedSize_gate]
+    induction i using Fin.lastCases with
+    | cast j =>
+      rw [gateDepths, Program.eval_gate_castSucc]
+      exact (ih j).trans (Nat.le_add_right _ _)
+    | last =>
+      let d := Wire.elim (fun _ : Fin n => 0) (gateDepths q cost)
+      have hd : ∀ w, d w ≤ weightedSize q cost := by
+        intro w
+        cases w with
+        | input _ => exact Nat.zero_le _
+        | gate j => exact ih j
+      have h := (line.depth_le_add_one_iff d).mpr (fun j => hd (line.wires j))
+      rw [gateDepths, Program.eval_gate_last]
+      exact Nat.add_le_add_right (Nat.le_of_succ_le_succ h) _
 
 /-- The timed evaluation gives the value of each gate. -/
 theorem evalTimed_ret {U : Type} (I : Interpretation σ U) (cost : σ.Op → ℕ) (x : Fin n → U)
     (p : Program σ n g) : (evalTimed I cost x p).ret = p.eval I x := by
-  sorry
+  induction p with
+  | empty => funext i; exact Fin.elim0 i
+  | gate q line ih =>
+    simp only [evalTimed, TimeM.ret_bind, TimeM.ret_pure, ih]
+    funext i
+    induction i using Fin.lastCases <;> simp
 
 /-- The time of the timed evaluation is the weighted size. -/
 theorem evalTimed_time {U : Type} (I : Interpretation σ U) (cost : σ.Op → ℕ) (x : Fin n → U)
     (p : Program σ n g) : (evalTimed I cost x p).time = weightedSize p cost := by
-  sorry
+  induction p with
+  | empty => rfl
+  | gate q line ih => simp [evalTimed, weightedSize_gate, ih]
 
 /-! ### Statements about space -/
 
 theorem liveCount_le (p : Program σ n g) (outs : Finset (Wire n g)) (t : ℕ) :
     liveCount p outs t ≤ n + g := by
-  sorry
+  simpa [liveCount] using Finset.card_filter_le (Finset.univ : Finset (Wire n g)) (IsLiveAt p outs t)
 
 /-- The width is at most the number of wires. -/
 theorem width_le (p : Program σ n g) (outs : Finset (Wire n g)) : width p outs ≤ n + g := by
-  sorry
+  exact Finset.sup_le fun t _ => liveCount_le p outs t
 
 /-- After the last step, the live wires are the outputs. -/
 theorem liveCount_last (p : Program σ n g) (outs : Finset (Wire n g)) :
     liveCount p outs g = outs.card := by
-  sorry
+  unfold liveCount
+  congr 1
+  ext w
+  have ha : IsAvailableAt g w := by
+    cases w with
+    | input _ => trivial
+    | gate j => exact j.isLt
+  simp [IsLiveAt, ha, show ∀ j : Fin g, ¬ g ≤ j.val from fun j => Nat.not_le.mpr j.isLt]
 
 /-- The width is at least the number of output wires. -/
 theorem card_le_width (p : Program σ n g) (outs : Finset (Wire n g)) :
     outs.card ≤ width p outs := by
-  sorry
+  rw [← liveCount_last p outs]
+  exact Finset.le_sup (f := liveCount p outs) (Finset.mem_range.mpr (Nat.lt_succ_self g))
 
 /-- More outputs do not decrease the width. -/
 theorem width_mono (p : Program σ n g) {outs outs' : Finset (Wire n g)} (h : outs ⊆ outs') :
     width p outs ≤ width p outs' := by
-  sorry
+  refine Finset.sup_le fun t ht => le_trans ?_ (Finset.le_sup (f := liveCount p outs') ht)
+  apply Finset.card_le_card
+  intro w hw
+  obtain ⟨hw', ha, hu⟩ := Finset.mem_filter.mp hw
+  exact Finset.mem_filter.mpr ⟨hw', ha, hu.imp_left (fun hmem => h hmem)⟩
 
 end Program
 
@@ -215,11 +271,11 @@ def width [Fintype κ] (c : MaskedCircuit σ ι κ nI nO) : ℕ :=
 
 theorem countOps_le_size (c : MaskedCircuit σ ι κ nI nO) (pred : σ.Op → Bool) :
     c.countOps pred ≤ c.size := by
-  sorry
+  exact Masking.countOps_le c.program pred
 
 theorem width_le [Fintype κ] (c : MaskedCircuit σ ι κ nI nO) :
     c.width ≤ c.inputCount + c.size := by
-  sorry
+  exact Masking.width_le c.program c.outSet
 
 end MaskedCircuit
 

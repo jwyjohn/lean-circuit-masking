@@ -17,12 +17,14 @@ public import Masking.Security.Notions
 public import Masking.Security.Relations
 public import Masking.Security.Composition
 public import Masking.Complexity.Measures
+public import Masking.Circuit.Execution
 public import Masking.Complexity.Asymptotics
 public import Masking.Complexity.Recurrence
 public import Masking.Complexity.LowerBound
 public import Masking.Gadgets.Linear
 public import Masking.Gadgets.Mult
 public import Masking.Gadgets.Goubin
+public import Masking.Gadgets.BCZSimulation
 public import Masking.Gadgets.HighOrderB2A
 
 /-!

@@ -44,29 +44,36 @@ noncomputable def minCost (good : α → Prop) (cost : α → ℕ) : ℕ∞ :=
 
 theorem le_minCost_iff {good : α → Prop} {cost : α → ℕ} {b : ℕ∞} :
     b ≤ minCost good cost ↔ ∀ a, good a → b ≤ cost a := by
-  sorry
+  simp only [minCost, le_iInf_iff]
 
 theorem minCost_le {good : α → Prop} {cost : α → ℕ} {a : α} (h : good a) :
     minCost good cost ≤ cost a := by
-  sorry
+  exact (le_minCost_iff.mp le_rfl) a h
 
 theorem minCost_eq_top_iff {good : α → Prop} {cost : α → ℕ} :
     minCost good cost = ⊤ ↔ ∀ a, ¬ good a := by
-  sorry
+  rw [← top_le_iff, le_minCost_iff]
+  simp [ENat.natCast_ne_top]
 
 /-- A stronger property has a larger smallest cost. -/
 theorem minCost_mono {good good' : α → Prop} {cost : α → ℕ} (h : ∀ a, good a → good' a) :
     minCost good' cost ≤ minCost good cost := by
-  sorry
+  exact le_minCost_iff.mpr fun a ha => minCost_le (h a ha)
 
 theorem minCost_mono_cost {good : α → Prop} {cost cost' : α → ℕ}
     (h : ∀ a, good a → cost a ≤ cost' a) : minCost good cost ≤ minCost good cost' := by
-  sorry
+  exact le_minCost_iff.mpr fun a ha => (minCost_le ha).trans (by exact_mod_cast h a ha)
 
 /-- If an object satisfies `good`, then one such object has the smallest cost. -/
 theorem exists_cost_eq_minCost {good : α → Prop} {cost : α → ℕ} (h : ∃ a, good a) :
     ∃ a, good a ∧ (cost a : ℕ∞) = minCost good cost := by
-  sorry
+  classical
+  obtain ⟨a, ha⟩ := h
+  have hex : ∃ n, ∃ x, good x ∧ cost x = n := ⟨_, a, ha, rfl⟩
+  obtain ⟨x, hx, heq⟩ := Nat.find_spec hex
+  refine ⟨x, hx, le_antisymm (le_minCost_iff.mpr fun y hy => ?_) (minCost_le hx)⟩
+  rw [heq]
+  exact_mod_cast Nat.find_min' hex ⟨y, hy, rfl⟩
 
 end MinCost
 
@@ -112,35 +119,55 @@ noncomputable def sniComplexity (I : Interpretation σ V) (encIn : Encoding nI V
 variable (I : Interpretation σ V) (encIn : Encoding nI V) (encOut : Encoding nO V)
   (f : (ι → V) → κ → V) (cost : MaskedCircuit σ ι κ nI nO → ℕ)
 
+private theorem complexity_bounds (t : ℕ) :
+    (encIn.IsPrivate t →
+      probingComplexity I encIn encOut f t cost ≤ niComplexity I encIn encOut f t cost) ∧
+    niComplexity I encIn encOut f t cost ≤ sniComplexity I encIn encOut f t cost ∧
+    (∀ c, IsSNIImpl I encIn encOut f t c → sniComplexity I encIn encOut f t cost ≤ cost c) := by
+  refine ⟨fun henc => ?_, ?_, fun _ hc => minCost_le hc⟩
+  · apply minCost_mono
+    exact fun _ hc => ⟨hc.1, hc.2.1, hc.2.2.isProbingSecure henc⟩
+  · apply minCost_mono
+    exact fun _ hc => ⟨hc.1, hc.2.1, hc.2.2.isNI⟩
+
 /-- The NI complexity is at most the SNI complexity. -/
 theorem niComplexity_le_sniComplexity (t : ℕ) :
     niComplexity I encIn encOut f t cost ≤ sniComplexity I encIn encOut f t cost := by
-  sorry
+  exact (complexity_bounds I encIn encOut f cost t).2.1
 
 /-- For a private encoding, the probing complexity is at most the NI complexity. -/
 theorem probingComplexity_le_niComplexity (t : ℕ) (henc : encIn.IsPrivate t) :
     probingComplexity I encIn encOut f t cost ≤ niComplexity I encIn encOut f t cost := by
-  sorry
+  exact (complexity_bounds I encIn encOut f cost t).1 henc
+
+private theorem complexity_mono {t t' : ℕ} (h : t ≤ t') :
+    niComplexity I encIn encOut f t cost ≤ niComplexity I encIn encOut f t' cost ∧
+    sniComplexity I encIn encOut f t cost ≤ sniComplexity I encIn encOut f t' cost ∧
+    probingComplexity I encIn encOut f t cost ≤ probingComplexity I encIn encOut f t' cost := by
+  refine ⟨?_, ?_, ?_⟩
+  all_goals
+    apply minCost_mono
+    exact fun _ hc => ⟨hc.1, hc.2.1, hc.2.2.mono h⟩
 
 /-- The NI complexity does not decrease when the order increases. -/
 theorem niComplexity_mono {t t' : ℕ} (h : t ≤ t') :
     niComplexity I encIn encOut f t cost ≤ niComplexity I encIn encOut f t' cost := by
-  sorry
+  exact (complexity_mono I encIn encOut f cost h).1
 
 /-- The SNI complexity does not decrease when the order increases. -/
 theorem sniComplexity_mono {t t' : ℕ} (h : t ≤ t') :
     sniComplexity I encIn encOut f t cost ≤ sniComplexity I encIn encOut f t' cost := by
-  sorry
+  exact (complexity_mono I encIn encOut f cost h).2.1
 
 /-- The probing complexity does not decrease when the order increases. -/
 theorem probingComplexity_mono {t t' : ℕ} (h : t ≤ t') :
     probingComplexity I encIn encOut f t cost ≤ probingComplexity I encIn encOut f t' cost := by
-  sorry
+  exact (complexity_mono I encIn encOut f cost h).2.2
 
 /-- An SNI circuit gives an upper bound for the SNI complexity. -/
 theorem sniComplexity_le {t : ℕ} {c : MaskedCircuit σ ι κ nI nO}
     (h : IsSNIImpl I encIn encOut f t c) : sniComplexity I encIn encOut f t cost ≤ cost c := by
-  sorry
+  exact (complexity_bounds I encIn encOut f cost t).2.2 c h
 
 end Secure
 
