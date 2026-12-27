@@ -4,6 +4,8 @@ Released under the MIT license as described in the file LICENSE.
 -/
 module
 
+public import Masking.Gadgets.KoggeStone.OutputSharing
+public import Masking.Gadgets.TableA2B.Cost
 public import Masking.Gadgets.TableA2B.Debraize
 public import Masking.Gadgets.TableA2B.Steps
 import Mathlib.Tactic.Ring
@@ -12,13 +14,14 @@ import Mathlib.Tactic.LinearCombination
 /-!
 # The "new method" of Debraize is correct
 
-The file `Masking.Gadgets.TableA2B.Debraize` shows that the circuit `Masking.debraizeA2B c n` is not
-first-order secure. This file shows that the circuit is a correct conversion. Thus the flaw is a
-flaw of the masks only.
+For `c ≥ 1` and `n ≥ 2`, the file `Masking.Gadgets.TableA2B.Debraize` shows that the circuit
+`Masking.debraizeA2B c n` is not first-order probing secure. For the same parameters, this file
+shows that the circuit is a correct conversion.
 
-The results need `c ≥ 1` and `n ≥ 2`. For `n = 1` a word has `c` bits. The address of the table has
-`c + 1` bits, and the word cannot hold it. Thus the circuit is not correct for `n = 1`.
-This limit comes from the model with one word size. It does not come from the source.
+For one chunk with `c ≥ 1` bits, a word has `c` bits. The address of the table has `c + 1` bits, and
+the word cannot hold it. This limit comes from the model with one word size. It does not come from
+the source. The file `MaskingTest/Gadgets/TableA2B/Eval.lean` evaluates the case `c = 1` and
+`n = 1`: the result is not correct. There is no theorem for one chunk.
 
 The loop invariant before the step `i`, with `m` chunks that remain, uses the carry `κ`:
 
@@ -29,8 +32,11 @@ The loop invariant before the step `i`, with `m` chunks that remain, uses the ca
 ## Main statements
 
 * `Masking.debraizeA2B_buildOk`, `Masking.debraizeA2B_size`: the cost is
-  `6 * 2 ^ (c + 1) + 17 * n + 9` gates.
+  `6 * 2 ^ (c + 1) + 17 * n + 9` gates, for `c ≥ 1` and `n ≥ 2`.
+* `Masking.debraizeA2B_weightedSize`: the cost when a lookup has the price `L`.
 * `Masking.debraizeA2B_implements`: correctness for `c ≥ 1` and `n ≥ 2`.
+* `Masking.debraizeA2B_outputSharing_isUniform`: a uniform arithmetic sharing of a secret gives a
+  uniform Boolean sharing of the secret, for `c ≥ 1` and `n ≥ 2`.
 -/
 
 @[expose] public section
@@ -38,6 +44,7 @@ The loop invariant before the step `i`, with `m` chunks that remain, uses the ca
 namespace Masking
 
 open Cslib.Circuits
+open BuildM (bind_eq)
 
 /-! ### Arithmetic of one step -/
 
@@ -275,6 +282,24 @@ theorem debraizeA2B_size (c n : ℕ) (hc : 1 ≤ c) (hn : 2 ≤ n) :
   obtain ⟨o, z, e, h, _⟩ := Tab.run_debraizeOutput c n hc hn
   exact (Tab.size_build e).trans h
 
+/-- The conversion uses two random words. -/
+theorem debraizeA2B_randCount (c n : ℕ) : (debraizeA2B c n).randCount = 2 := rfl
+
+/-- The conversion has one lookup for each chunk. -/
+theorem debraizeA2B_lookupCount (c n : ℕ) (hc : 1 ≤ c) (hn : 2 ≤ n) :
+    (debraizeA2B c n).countOps (fun op => op.isLookup) = n := by
+  obtain ⟨o, z, e, _, ok, _⟩ := Tab.run_debraizeOutput c n hc hn
+  exact (Tab.opCount_debraizeBody c n).build (by rw [e]; exact ok)
+
+/-- The cost when a lookup has the price `L` and each other gate has the price 1. The cost includes
+the computation of the table: `6 * 2 ^ (c + 1)` gates. -/
+theorem debraizeA2B_weightedSize (c n L : ℕ) (hc : 1 ≤ c) (hn : 2 ≤ n) :
+    (debraizeA2B c n).weightedSize (tableCost L) = 6 * 2 ^ (c + 1) + (16 + L) * n + 9 := by
+  have h := weightedSize_tableCost (debraizeA2B c n) (debraizeA2B_lookupCount c n hc hn) L
+  rw [debraizeA2B_size c n hc hn] at h
+  rw [Nat.add_mul]
+  omega
+
 /-- The value of the output shares. The random words have no effect on them. -/
 theorem debraizeA2B_output (c n : ℕ) (hc : 1 ≤ c) (hn : 2 ≤ n)
     (x : Fin 1 → Fin 2 → BitVec (c * n)) (ρ : Fin 2 → BitVec (c * n)) :
@@ -284,13 +309,23 @@ theorem debraizeA2B_output (c n : ℕ) (hc : 1 ≤ c) (hn : 2 ≤ n)
   refine (Tab.output_two e x ρ).trans ?_
   exact congrArg₂ (fun u v => ![u, v]) (ho.val (x, ρ)) (hb.val (x, ρ))
 
-/-- **The "new method" of Debraize is correct** for two or more chunks: the conversion keeps the
-secret. It is not first-order secure. See `Masking.debraizeA2B_not_isProbingSecure`. -/
+/-- **The "new method" of Debraize is correct** for `c ≥ 1` and `n ≥ 2`: the conversion keeps the
+secret. For the same parameters it is not first-order probing secure. See
+`Masking.debraizeA2B_not_isProbingSecure`. -/
 theorem debraizeA2B_implements (c n : ℕ) (hc : 1 ≤ c) (hn : 2 ≤ n) :
     Implements ((debraizeA2B c n).toGadget (tableInterp (c * n) (c + 1)))
       (addEncoding 2 (BitVec (c * n))) (xorEncoding 2 (c * n)) (fun s => s) := by
   intro x ρ i
   rw [Subsingleton.elim i 0, debraizeA2B_output c n hc hn x ρ]
   simp [addEncoding, xorEncoding, xorSum_two, Fin.sum_univ_two, BitVec.xor_assoc]
+
+/-- For each secret, a uniform arithmetic sharing of the secret and uniform random words give a
+uniform Boolean sharing of the secret. This is a statement about the output shares only. The circuit
+is not first-order probing secure. See `Masking.debraizeA2B_not_isProbingSecure`. -/
+theorem debraizeA2B_outputSharing_isUniform (c n : ℕ) (hc : 1 ≤ c) (hn : 2 ≤ n)
+    (s : Fin 1 → BitVec (c * n)) :
+    IsUniform ((debraizeA2B_implements c n hc hn).outputSharing s 0) :=
+  isUniform_a2b_outputSharing (debraizeA2B_implements c n hc hn)
+    (fun x ρ => congrFun (debraizeA2B_output c n hc hn x ρ) 1) s
 
 end Masking

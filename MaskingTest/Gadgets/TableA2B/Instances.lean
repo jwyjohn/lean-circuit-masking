@@ -19,7 +19,16 @@ open Masking
 example : IsProbingSecure ((ksA2B 32).toGadget (wordInterp 32)) (addEncoding 2 (BitVec 32)) 1 :=
   ksA2B_isProbingSecure 32
 
-/-- The corrected method of Coron and Tchulkine for 32 bits, with 8 chunks of 4 bits. -/
+/-- For 32 bits, a uniform arithmetic sharing gives a uniform Boolean sharing. -/
+example (s : Fin 1 → BitVec 32) : IsUniform ((ksA2B_implements 32).outputSharing s 0) :=
+  ksA2B_outputSharing_isUniform 32 s
+
+/-- The cost of the one-table version for 32 bits, when a lookup has the price `L`. -/
+example (L : ℕ) : (ctA2B 4 8).weightedSize (tableCost L) = 197 + 8 * L :=
+  (ctA2B_weightedSize 4 8 L (by decide)).trans (by omega)
+
+/-- The one-table version of the method of Coron and Tchulkine for 32 bits, with 8 chunks of
+4 bits. -/
 example : IsProbingSecure ((ctA2B 4 8).toGadget (tableInterp (4 * 8) 4))
     (addEncoding 2 (BitVec (4 * 8))) 1 :=
   ctA2B_isProbingSecure 4 8
@@ -39,18 +48,52 @@ example : Implements ((debraizeA2B 4 8).toGadget (tableInterp (4 * 8) (4 + 1)))
     (addEncoding 2 (BitVec (4 * 8))) (xorEncoding 2 (4 * 8)) (fun s => s) :=
   debraizeA2B_implements 4 8 (by decide) (by decide)
 
-/-- info: 'Masking.ksA2B_isProbingSecure' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms ksA2B_isProbingSecure
+/-- When a word has no bits, the circuit is correct for a trivial reason: a word has one value.
+The theorem `debraizeA2B_implements` does not include this case. -/
+example (c n : ℕ) (h : c * n = 0) :
+    Implements ((debraizeA2B c n).toGadget (tableInterp (c * n) (c + 1)))
+      (addEncoding 2 (BitVec (c * n))) (xorEncoding 2 (c * n)) (fun s => s) := by
+  have : Subsingleton (BitVec (c * n)) := by
+    rw [h]
+    infer_instance
+  exact fun x ρ i => Subsingleton.elim _ _
 
-/-- info: 'Masking.ctA2B_isProbingSecure' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms ctA2B_isProbingSecure
+/-! ### The axioms -/
 
 /--
-info: 'Masking.debraizeA2B_not_isProbingSecure' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Masking.ksA2B_isProbingSecure' depends on axioms:
+[propext, Classical.choice, Quot.sound]
 -/
-#guard_msgs in #print axioms debraizeA2B_not_isProbingSecure
+#guard_msgs (whitespace := lax) in #print axioms ksA2B_isProbingSecure
 
-/-- info: 'Masking.debraizeA2B_implements' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms debraizeA2B_implements
+/--
+info: 'Masking.ctA2B_isProbingSecure' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in #print axioms ctA2B_isProbingSecure
+
+/--
+info: 'Masking.debraizeA2B_not_isProbingSecure' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in #print axioms debraizeA2B_not_isProbingSecure
+
+/--
+info: 'Masking.debraizeA2B_implements' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in #print axioms debraizeA2B_implements
+
+/--
+info: 'Masking.ctA2B_outputSharing_isUniform' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in #print axioms ctA2B_outputSharing_isUniform
+
+/--
+info: 'Masking.ksA2B_andGateCount' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in #print axioms ksA2B_andGateCount
 
 end MaskingTest.TableA2B

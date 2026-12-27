@@ -39,9 +39,10 @@ def leakingGates (k : ℕ) : List ℕ :=
             for j in [0:st.size] do
               h := h.modify j (·.modify (vs.getD j 0).toNat (· + 1))
     return h
-  let h0 := counts 0
-  (List.range st.size).filter fun j =>
-    (List.range q).any fun x => (counts x).getD j #[] != h0.getD j #[]
+  -- One table of counts for each secret. All gates use the same tables.
+  let cs := (List.range q).map counts
+  let h0 := cs.headD #[]
+  (List.range st.size).filter fun j => cs.any fun h => h.getD j #[] != h0.getD j #[]
 
 /- The builder finds no error. -/
 #guard (fromTo 0 40).all fun k => MaskedCircuit.buildOk 1 2 2 1 3 (ksA2BBody k)
@@ -50,6 +51,13 @@ def leakingGates (k : ℕ) : List ℕ :=
 #guard [8, 16, 32, 64].map (fun k => (ksA2B k).size) == [81, 109, 137, 165]
 #guard [8, 16, 32, 64].map (fun k => (ksA2B k).xorNonlinearCount) == [22, 30, 38, 46]
 #guard [8, 16, 32, 64].map (fun k => (goubinA2B k).size) == [45, 85, 165, 325]
+
+/- The formula `5 * k + 5` for Goubin's conversion does not apply to the word size 0. -/
+#guard (goubinA2B 0).size == 10
+
+/- The number of AND gates is equal to the number of gates that are not XOR-affine. -/
+#guard (fromTo 0 40).all fun k =>
+  (ksA2B k).countOps (fun op => decide (op = WordOp.and)) == (ksA2B k).xorNonlinearCount
 
 /- The conversion gives the correct result on pseudo-random inputs. -/
 #guard (fromTo 0 34).all fun k => check1 (ksA2B k) addL xorL 20

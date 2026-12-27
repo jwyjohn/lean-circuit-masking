@@ -4,15 +4,21 @@ Released under the MIT license as described in the file LICENSE.
 -/
 module
 
+public import Masking.Gadgets.KoggeStone.Build
 public import Masking.Gadgets.KoggeStone.Circuit
 public import Masking.Gadgets.KoggeStone.Track
 
 /-!
 # The parts of the conversion with the Kogge-Stone recursion
 
-Each lemma of this file runs one part of `Masking.ksA2BBody`. It gives the values of the results,
-the cost (the number of gates and the number of AND gates), and the fact that each new wire is
-one-share masked (`Masking.KS.Good`).
+Each lemma of this file runs one part of `Masking.ksA2BBody`. It gives the values of the results and
+the cost: the number of gates, and the number of gates that are not XOR-affine.
+
+The proof maintains `Masking.KS.Good` (each wire is one-share masked) for all gates before the last
+XOR gate. The last XOR gate is different. Its value is `(a + b) ⊕ b`. For two or more bits this
+value depends on the two shares, and it is not one-share masked. `Masking.KS.run_final` gives the
+value of this wire with the output equation. `Masking.KS.isProbingSecure_of_wires` has a separate
+case for it.
 -/
 
 @[expose] public section
@@ -20,6 +26,7 @@ one-share masked (`Masking.KS.Good`).
 namespace Masking.KS
 
 open Cslib.Circuits
+open BuildM (bind_eq)
 
 variable {k : ℕ}
 
@@ -203,7 +210,9 @@ private theorem out_eq (a b g s : BitVec k) (h : a + b = a ^^^ b ^^^ (g <<< 1)) 
     xor_cancel]
 
 /-- The last part. The words `p` and `g` are the words after `n` steps, and `n + 1` steps are
-sufficient. Each wire is one-share masked, but the last wire has the value `(a + b) ⊕ b`. -/
+sufficient. The proof maintains `Good` for all gates before the last XOR gate. The output equation
+gives the value `(a + b) ⊕ b` of the last XOR gate. Thus the statement about the wires is a
+disjunction. -/
 theorem run_final (n : ℕ) (hn : k ≤ 2 ^ (n + 1) + 1) {z : St k} (hz : Good z) {p g : WireId}
     (hp : Has z p (fun a b s _ _ => ksP a b n ^^^ s))
     (hg : Has z g (fun a b s _ _ => ksG a b n ^^^ s)) :

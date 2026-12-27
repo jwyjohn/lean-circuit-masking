@@ -15,25 +15,32 @@ import Mathlib.Tactic.LinearCombination
 The circuit is `Masking.debraizeA2B c n`, for words with `n` chunks of `c` bits.
 The file `Masking.Gadgets.TableA2B.Circuit` gives the circuit and its source.
 
-Van Beirendonck, D'Anvers, and Verbauwhede (TCHES 2021, Section 4.2) found the flaw. The mask `r` is
-the same in each chunk. The conversion subtracts the word `r ‖ … ‖ r` from the arithmetic share in
-one operation. Thus a borrow goes from the first chunk to the second chunk. The address of the
-second lookup is `x₁ - r - [x₀ < r]`, with the chunks `x₀` and `x₁` of the secret. The mask
-`r + [x₀ < r]` is not uniform.
+Van Beirendonck, D'Anvers, and Verbauwhede (TCHES 2021, Section 4.2) describe the flaw. The full
+address of a lookup has two parts: the masked carry, and a chunk with `c` bits. This file uses the
+second part only, and calls it the address without the carry. This part is the value of one wire.
 
-The proof uses the secrets `0` and `2 ^ c`. For `r = 0` the address is `x₁`. For `r ≠ 0` it is
-`x₁ - r - 1`. For the secret `0`, the address `0` occurs. For the secret `2 ^ c`, the address `0`
-does not occur.
+**Explanation (not a theorem of this file).** The mask `r` is the same in each chunk. The conversion
+subtracts the word `r ‖ … ‖ r` from the arithmetic share in one operation. Thus a borrow goes from
+the first chunk to the second chunk. The address of the second lookup without the carry is
+`x₁ - r - [x₀ < r]` modulo `2 ^ c`, with the chunks `x₀` and `x₁` of the secret. For `x₀ = 0` the
+mask `r + [x₀ < r]` is not uniform modulo `2 ^ c`.
+
+**The proof.** It uses the secrets `0` and `2 ^ c`. For the secret `0`, the address without the
+carry can be `0`. For the secret `2 ^ c`, it is never `0`. Thus this wire has different
+distributions for the two secrets.
 
 ## Main definitions
 
-* `Masking.Tab.secondAddress`: the address of the second lookup, as a function of the shares and of
-  the random word.
+* `Masking.Tab.secondAddress`: the address of the second lookup without the carry, as a function of
+  the shares and of the random word.
 
 ## Main statements
 
-* `Masking.Tab.secondAddress_ne_zero`: this address is not zero for the secret `2 ^ c`.
-* `Masking.debraizeA2B_not_isProbingSecure`: the method is not first-order probing secure, for each
+* `Masking.Tab.run_debraizeBody`: the circuit has a wire with the value `Masking.Tab.secondAddress`.
+* `Masking.Tab.secondAddress_zero`: this value is zero for the secret `0`, for one choice of the
+  shares and of the random word.
+* `Masking.Tab.secondAddress_ne_zero`: this value is not zero for the secret `2 ^ c`.
+* `Masking.debraizeA2B_not_isProbingSecure`: the circuit is not first-order probing secure, for each
   chunk size `c ≥ 1` and for each number of chunks `n ≥ 2`.
 -/
 
@@ -42,6 +49,7 @@ does not occur.
 namespace Masking
 
 open Cslib.Circuits
+open BuildM (bind_eq)
 
 namespace Tab
 
@@ -251,7 +259,8 @@ theorem run_debraizeBody (c k : ℕ) :
   exact ⟨1 * 2 + 2 + z₃.size, al, z₄,
     run _ (bind_eq (bind_eq e₁ <| bind_eq e₂ e₃) <| bind_eq e₄ rfl), (hal.mono h₃).mono h₄⟩
 
-/-- For the secret zero, the address zero occurs. -/
+/-- For the secret zero, the address of the second lookup without the carry can be zero. An example
+is: both shares are zero, and the random word is zero. -/
 theorem secondAddress_zero (c n : ℕ) : secondAddress c n 0 0 0 = 0 := by
   have h : rep c (low c (0 : BitVec (c * n))) n = 0 := by
     rw [Chunk.rep_eq_mul]
@@ -289,7 +298,7 @@ private theorem add_low_neg {K c : ℕ} (hK : c ≤ K) {r : BitVec K} (hr : low 
   rw [BitVec.toNat_add, Chunk.toNat_low, BitVec.toNat_neg, e, Nat.add_sub_of_le h1.le,
     BitVec.shiftLeft_eq_mul_twoPow, one_mul, BitVec.toNat_twoPow]
 
-/-- For the secret `2 ^ c`, the address zero does not occur. -/
+/-- For the secret `2 ^ c`, the address of the second lookup without the carry is never zero. -/
 theorem secondAddress_ne_zero (c n : ℕ) (hc : 1 ≤ c) (hn : 2 ≤ n) (a b w : BitVec (c * n))
     (h : a + b = (1 : BitVec (c * n)) <<< c) : secondAddress c n a b w ≠ 0 := by
   obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le' hn
@@ -381,8 +390,11 @@ private theorem not_isProbingSecure_of_wire {K d : ℕ}
   simpa [addEncoding, Fin.sum_univ_two] using (p.1 0).2
 
 /-- **The "new method" of Debraize is not first-order probing secure**, for each chunk size `c ≥ 1`
-and for each number `n ≥ 2` of chunks. One probe on the address of the second lookup is
-sufficient. The distribution of this address is different for the secrets `0` and `2 ^ c`. -/
+and for each number `n ≥ 2` of chunks.
+
+The statement is that some set with at most one probe has different distributions for two secrets.
+The proof uses one probe on the wire with the address of the second lookup without the carry, and
+the secrets `0` and `2 ^ c`. -/
 theorem debraizeA2B_not_isProbingSecure (c n : ℕ) (hc : 1 ≤ c) (hn : 2 ≤ n) :
     ¬ IsProbingSecure ((debraizeA2B c n).toGadget (tableInterp (c * n) (c + 1)))
       (addEncoding 2 (BitVec (c * n))) 1 := by

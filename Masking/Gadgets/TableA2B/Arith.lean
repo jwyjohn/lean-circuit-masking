@@ -23,8 +23,8 @@ This file gives the arithmetic of chunks that the proofs use.
 ## Main statements
 
 * `Masking.Chunk.split`: a word is the sum of its last bits and of its first bits.
-* `Masking.Chunk.sum_eq`, `Masking.Chunk.next_eq`: the effect of one step of the corrected method
-  of Coron and Tchulkine.
+* `Masking.Chunk.sum_eq`, `Masking.Chunk.next_eq`: the effect of one step of the
+  one-table version of the method of Coron and Tchulkine (`Masking.ctA2B`).
 * `Masking.Chunk.injective_sub_mul`, `Masking.Chunk.injective_entry`: the masks are bijective.
 -/
 

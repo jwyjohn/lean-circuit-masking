@@ -124,14 +124,6 @@ theorem OneShare.sameDist {f : Fn k} (h : OneShare f) :
 
 /-! ### Programs -/
 
-/-- Run the first part of a program, then the rest. In contrast to `BuildM.bind_apply`, this form
-does not duplicate the first part. Thus the check of a long sequence stays fast. -/
-theorem bind_eq {σ : Signature.{0}} {N : ℕ} {α β : Type} {f : BuildM σ N α}
-    {g : α → BuildM σ N β} {s t : BuildState σ N} {a : α} {r : β × BuildState σ N}
-    (h : f s = (a, t)) (h' : g a t = r) : (f >>= g) s = r := by
-  rw [BuildM.bind_apply, h]
-  exact h'
-
 /-- The state of the builder for the inputs `a, b, s, t, u`. -/
 abbrev St (k : ℕ) := Word.State k (1 * 2 + 3)
 

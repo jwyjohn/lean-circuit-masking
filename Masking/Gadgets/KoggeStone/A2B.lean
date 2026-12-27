@@ -6,6 +6,7 @@ module
 
 public import Masking.Gadgets.KoggeStone.Blocks
 public import Masking.Gadgets.KoggeStone.NonInterference
+public import Masking.Gadgets.KoggeStone.OutputSharing
 public import Masking.Gadgets.Goubin
 public import Masking.Complexity.Asymptotics
 
@@ -14,12 +15,16 @@ public import Masking.Complexity.Asymptotics
 
 The circuit is `Masking.ksA2B`. The file `Masking.Gadgets.KoggeStone.Circuit` gives the circuit
 and its source. **The circuit is a reconstruction. It was not compared with the paper of Coron,
-Großschädl, Tibouchi, and Vadnala (FSE 2015).**
+Großschädl, Tibouchi, and Vadnala (FSE 2015).** All statements are about the circuit
+`Masking.ksA2B`.
 
 ## Main statements
 
 * `Masking.ksA2B_implements`: correctness for each word size.
+* `Masking.ksA2B_outputSharing_isUniform`: a uniform arithmetic sharing of a secret gives a uniform
+  Boolean sharing of the secret.
 * `Masking.ksA2B_size`: the cost is `28 * ksRounds k - 3` gates.
+* `Masking.ksA2B_andGateCount`: the circuit has `8 * ksRounds k - 2` AND gates.
 * `Masking.ksA2B_size_isBigOAtTop`, `Masking.ksA2B_size_isThetaAtTop`: the cost is `O(log k)`, and
   this order is exact for this circuit.
 * `Masking.ksA2B_size_lt_goubinA2B_size`: fewer gates than Goubin's conversion for `k ≥ 27`.
@@ -33,10 +38,12 @@ Großschädl, Tibouchi, and Vadnala (FSE 2015).**
 namespace Masking
 
 open Cslib.Circuits
+open BuildM (bind_eq)
 
 variable {k : ℕ}
 
-/-- The complete program: outputs, cost, and the values of all wires. -/
+/-- The complete program: outputs, cost, and the values of all wires. Each wire is one-share masked,
+or it has the value `(a + b) ⊕ b` of the last XOR gate. -/
 theorem KS.run_body (k : ℕ) :
     ∃ x z, (ksA2BBody k).run' = ([[x, 1]], z) ∧ z.size = 28 * ksRounds k - 3 ∧
       countOps z.program (fun op => !op.IsXorAffine) = 8 * ksRounds k - 2 ∧
@@ -62,8 +69,7 @@ theorem KS.run_body (k : ℕ) :
   refine ⟨x, z, ?_, ?_, ?_, ha.ok, ha.rand, hx, hw⟩
   · unfold ksA2BBody BuildM.run'
     rw [hn, Nat.add_sub_cancel]
-    exact KS.bind_eq e₁ <| KS.bind_eq e₂ <| KS.bind_eq e₃ <| KS.bind_eq e₄ <| KS.bind_eq e₅ <|
-      KS.bind_eq e rfl
+    exact bind_eq e₁ <| bind_eq e₂ <| bind_eq e₃ <| bind_eq e₄ <| bind_eq e₅ <| bind_eq e rfl
   · have e := ha.size
     rw [show (BuildState.empty (wordSignature k) (1 * 2 + 3)).size = 0 from rfl] at e
     omega
@@ -100,10 +106,87 @@ theorem ksA2B_size (k : ℕ) : (ksA2B k).size = 28 * ksRounds k - 3 := by
   obtain ⟨x, z, e, h, _⟩ := KS.run_body k
   exact (size_eq e).trans h
 
-/-- The number of AND gates is `8 * ksRounds k - 2`. -/
+/-- The number of gates that are not XOR-affine is `8 * ksRounds k - 2`. The predicate
+`WordOp.IsXorAffine` is false for AND, OR, negation, addition, and subtraction. This circuit has
+only AND gates of this kind: see `Masking.ksA2B_andGateCount`. -/
 theorem ksA2B_xorNonlinearCount (k : ℕ) : (ksA2B k).xorNonlinearCount = 8 * ksRounds k - 2 := by
   obtain ⟨x, z, e, _, h, _⟩ := KS.run_body k
   exact (count_eq e).trans h
+
+section AndGates
+
+open BuildM (OpCount)
+
+variable {N : ℕ}
+
+private abbrev isAnd (op : (wordSignature k).Op) : Bool := decide (op = WordOp.and)
+
+private theorem and_and (a b : WireId) :
+    OpCount isAnd (Word.and a b : BuildM (wordSignature k) N WireId) 1 :=
+  (OpCount.emitL (σ := wordSignature k) WordOp.and [a, b]).cast (by simp [isAnd])
+
+private theorem and_xor (a b : WireId) :
+    OpCount isAnd (Word.xor a b : BuildM (wordSignature k) N WireId) 0 :=
+  (OpCount.emitL (σ := wordSignature k) WordOp.xor [a, b]).cast (by simp [isAnd])
+
+private theorem and_shl (a : WireId) (n : ℕ) :
+    OpCount isAnd (Word.shl a n : BuildM (wordSignature k) N WireId) 0 :=
+  (OpCount.emitL (σ := wordSignature k) (WordOp.shl n) [a]).cast (by simp [isAnd])
+
+private theorem and_secShift (x s t : WireId) (j : ℕ) :
+    OpCount isAnd (ksSecShift x s t j : BuildM (wordSignature k) N WireId) 0 :=
+  (and_shl _ _).bind fun _ => (and_xor _ _).bind fun _ => (and_shl _ _).bind fun _ => and_xor _ _
+
+private theorem and_secAnd (x y s t u : WireId) :
+    OpCount isAnd (ksSecAnd x y s t u : BuildM (wordSignature k) N WireId) 4 :=
+  (and_and _ _).bind fun _ => (and_xor _ _).bind fun _ => (and_and _ _).bind fun _ =>
+    (and_xor _ _).bind fun _ => (and_and _ _).bind fun _ => (and_xor _ _).bind fun _ =>
+    (and_and _ _).bind fun _ => and_xor _ _
+
+private theorem and_secXor (x y u : WireId) :
+    OpCount isAnd (ksSecXor x y u : BuildM (wordSignature k) N WireId) 0 :=
+  (and_xor _ _).bind fun _ => and_xor _ _
+
+private theorem and_init (a r s t : WireId) :
+    OpCount isAnd (ksInit a r s t : BuildM (wordSignature k) N (WireId × WireId)) 2 :=
+  (and_xor _ _).bind fun _ => (and_xor _ _).bind fun _ => (and_xor _ _).bind fun _ =>
+    (and_and _ _).bind fun _ => (and_xor _ _).bind fun _ => (and_and _ _).bind fun _ =>
+    (and_xor _ _).bind fun _ => .pure _
+
+private theorem and_step (s t u p g : WireId) (j : ℕ) :
+    OpCount isAnd (ksStep s t u p g j : BuildM (wordSignature k) N (WireId × WireId)) 8 :=
+  (and_secShift _ _ _ _).bind fun _ => (and_secAnd _ _ _ _ _).bind fun _ =>
+    (and_secXor _ _ _).bind fun _ => (and_secShift _ _ _ _).bind fun _ =>
+    (and_secAnd _ _ _ _ _).bind fun _ => (and_xor _ _).bind fun _ => (and_xor _ _).bind fun _ =>
+    .pure _
+
+private theorem and_loop (s t u : WireId) (m i : ℕ) (pg : WireId × WireId) :
+    OpCount isAnd (ksLoop s t u m i pg : BuildM (wordSignature k) N (WireId × WireId)) (8 * m) := by
+  induction m generalizing i pg with
+  | zero => exact .pure pg
+  | succ m ih => exact ((and_step s t u pg.1 pg.2 (2 ^ i)).bind fun _ => ih _ _).cast (by omega)
+
+private theorem and_final (a s t u p g : WireId) (j : ℕ) :
+    OpCount isAnd (ksFinal a s t u p g j : BuildM (wordSignature k) N WireId) 4 :=
+  (and_secShift _ _ _ _).bind fun _ => (and_secAnd _ _ _ _ _).bind fun _ =>
+    (and_secXor _ _ _).bind fun _ => (and_shl _ _).bind fun _ => (and_xor _ _).bind fun _ =>
+    (and_shl _ _).bind fun _ => and_xor _ _
+
+private theorem and_body (k : ℕ) :
+    OpCount isAnd (ksA2BBody k) (2 + (8 * (ksRounds k - 1) + 4)) :=
+  ((OpCount.freshRand _).bind fun _ => (OpCount.freshRand _).bind fun _ =>
+    (OpCount.freshRand _).bind fun _ => (and_init _ _ _ _).bind fun _ =>
+    (and_loop _ _ _ _ _ _).bind fun _ => (and_final _ _ _ _ _ _ _).bind fun _ =>
+    .pure _).cast (by omega)
+
+/-- The number of AND gates is `8 * ksRounds k - 2`. -/
+theorem ksA2B_andGateCount (k : ℕ) :
+    (ksA2B k).countOps (fun op => decide (op = WordOp.and)) = 8 * ksRounds k - 2 := by
+  obtain ⟨x, z, e, _, _, ok, _⟩ := KS.run_body k
+  have h := one_le_ksRounds k
+  exact ((and_body k).build (by rw [e]; exact ok)).trans (by omega)
+
+end AndGates
 
 /-- The cost of the conversion is `O(log k)`. -/
 theorem ksA2B_size_isBigOAtTop :
@@ -165,6 +248,13 @@ theorem ksA2B_implements (k : ℕ) :
   intro x ρ i
   rw [Subsingleton.elim i 0, ksA2B_output k x ρ]
   simp [addEncoding, xorEncoding, xorSum_two, Fin.sum_univ_two, BitVec.xor_assoc]
+
+/-- For each secret, a uniform arithmetic sharing of the secret and uniform random words give a
+uniform Boolean sharing of the secret. -/
+theorem ksA2B_outputSharing_isUniform (k : ℕ) (s : Fin 1 → BitVec k) :
+    IsUniform ((ksA2B_implements k).outputSharing s 0) :=
+  isUniform_a2b_outputSharing (ksA2B_implements k)
+    (fun x ρ => congrFun (ksA2B_output k x ρ) 1) s
 
 /-- The conversion with the Kogge-Stone recursion is first-order probing secure for each word
 size. -/

@@ -5,11 +5,11 @@ Released under the MIT license as described in the file LICENSE.
 module
 
 public import Masking.Gadgets.TableA2B.Safe
-import Mathlib.Tactic.Ring
 
 /-!
-# The steps of the corrected method of Coron and Tchulkine
+# The steps of the one-table version of the method of Coron and Tchulkine
 
+The file `Masking.Gadgets.TableA2B.Circuit` gives the exact version and its source.
 This file runs the parts of the program `Masking.ctA2BBody`. For each part it gives the values of
 the results, the number of gates, and the proof that all new wires are safe.
 
@@ -27,6 +27,7 @@ invariant before the step `i`, with `m` chunks that remain, is `Masking.Tab.CtIn
 namespace Masking.Tab
 
 open Cslib.Circuits
+open BuildM (bind_eq)
 open Chunk (low rep)
 
 variable {c n : ℕ}
@@ -52,8 +53,6 @@ structure CtInv (z : CtState c n) (q : TabState) (m i : ℕ) : Prop where
 /-- An extension of the program keeps the loop invariant. -/
 theorem CtInv.mono {z z' : CtState c n} {g r : ℕ} (h : Step z z' g r) {q : TabState} {m i : ℕ}
     (hq : CtInv z q m i) : CtInv z' q m i := ⟨hq.A.mono h, hq.R.mono h, hq.B.mono h⟩
-
-private theorem sub_swap {K : ℕ} (x y z : BitVec K) : x - y - z = x - z - y := by ring
 
 private theorem ofNat_low_mod {K : ℕ} (c : ℕ) (v : BitVec K) :
     BitVec.ofNat K ((low c v).toNat % 2 ^ c) = low c v := by
@@ -109,7 +108,7 @@ variable {m i : ℕ}
 theorem wordA_eq (m i : ℕ) (p : Smp (c * n)) : wordA c n m i p =
     low (c * (m + 1)) ((p.1 >>> (c * i) - p.2.2 * rep c 1 n) -
       (p.2.1 >>> (c * (i + 1))) <<< c) := by
-  rw [wordA, sub_swap]
+  rw [wordA, sub_right_comm]
 
 /-- A shift by `i` chunks and then by one chunk. -/
 theorem shift_succ (c i : ℕ) (v : BitVec (c * n)) :
@@ -118,7 +117,8 @@ theorem shift_succ (c i : ℕ) (v : BitVec (c * n)) :
 
 private theorem le_chunk (c m : ℕ) : c ≤ c * (m + 1) := Nat.le_mul_of_pos_right c (Nat.succ_pos m)
 
-/-- The address of the table is `x - w` in the chunk `i`. -/
+/-- The address of the table: subtract the low chunk of `w` from the chunk `i` of `x`, modulo
+`2 ^ c`. This is not the chunk `i` of the difference `x - w`. -/
 theorem low_wordA (m i : ℕ) (p : Smp (c * n)) :
     low c (wordA c n m i p) = low c (p.1 >>> (c * i) - p.2.2) :=
   Chunk.addr_eq (Chunk.rep_one_eq c n) (le_chunk c m) _ _ _
@@ -198,7 +198,7 @@ theorem run_ctAddress {m i : ℕ} {z : CtState c n} (hz : Good inp Safe z)
   obtain ⟨z₂, e₂, h₂, v₂⟩ := (hq.A.mono h₁).add v₁
   have g₂ := g₁.step h₂ (.arith hS (fun b u =>
     low (c * (m + 1)) (u - b >>> (c * i)) + low c (b >>> (c * i))) (fun x => x >>> (c * i))
-      fun p => by rw [sub_swap (p.1 >>> (c * i))]) v₂
+      fun p => by rw [sub_right_comm (p.1 >>> (c * i))]) v₂
   obtain ⟨z₃, e₃, h₃, v₃⟩ := run_const (inp := inp) z₂ (lowMask (c * n) (c * (m + 1)))
   have g₃ := g₂.step h₃ (.free (fun _ _ => lowMask (c * n) (c * (m + 1))) fun _ => rfl) v₃
   obtain ⟨z₄, e₄, h₄, v₄⟩ := (v₂.mono h₃).and v₃

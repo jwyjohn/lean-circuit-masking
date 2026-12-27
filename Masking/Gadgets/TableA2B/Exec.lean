@@ -4,7 +4,7 @@ Released under the MIT license as described in the file LICENSE.
 -/
 module
 
-public import Masking.Circuit.Execution
+public import Masking.Gadgets.KoggeStone.Build
 public import Masking.Gadgets.TableA2B.Arith
 
 /-!
@@ -29,6 +29,7 @@ vector of the circuit for each sample point.
 namespace Masking.Tab
 
 open Cslib.Circuits
+open BuildM (bind_eq)
 open Chunk (low rep)
 
 variable {K d N : ℕ}
@@ -76,14 +77,6 @@ theorem Step.lt {s t : State K d N} {g r : ℕ} (h : Step s t g r) {a : WireId}
 theorem Step.last {s t : State K d N} {r : ℕ} (h : Step s t 1 r) : N + s.size < N + t.size := by
   rw [h.size]
   exact Nat.lt_succ_self _
-
-/-- Run the first part of a program, then the rest. This form does not duplicate the first
-part. -/
-theorem bind_eq {σ : Signature.{0}} {α β : Type} {f : BuildM σ N α} {g : α → BuildM σ N β}
-    {s t : BuildState σ N} {a : α} {r : β × BuildState σ N}
-    (h : f s = (a, t)) (h' : g a t = r) : (f >>= g) s = r := by
-  rw [BuildM.bind_apply, h]
-  exact h'
 
 /-- Run the declaration of a random input. -/
 theorem run_rand (s : State K d N) (base : ℕ) :

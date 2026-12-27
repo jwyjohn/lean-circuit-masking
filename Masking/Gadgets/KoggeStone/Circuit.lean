@@ -11,14 +11,19 @@ public import Masking.Gadgets.KoggeStone.Carry
 # The circuit of the arithmetic to Boolean conversion with logarithmic cost
 
 The secret is `x = A + r`. The result is `x'` with `x = x' ⊕ r`.
-Goubin's algorithm computes the carries one after the other. Its cost is `5 * k + 5` gates.
+Goubin's algorithm computes the carries one after the other. The circuit `Masking.goubinA2B k` has
+`5 * k + 5` gates for `k ≥ 1`.
 Coron, Großschädl, Tibouchi, and Vadnala (FSE 2015) compute the carries with the recursion of
-Kogge and Stone on masked words. The cost is logarithmic in the word size `k`.
+Kogge and Stone on masked words. The cost of the circuit `Masking.ksA2B k` of this file is
+logarithmic in the word size `k`.
 
 ## The source of the circuit
 
 **The circuit of this file is a reconstruction. It was not compared with the paper.**
 The full text of the FSE 2015 paper was not available to this project.
+The theorems about cost, correctness, and security are theorems about `Masking.ksA2B`. They are not
+theorems about the algorithm in the paper: the sequence of the gates and the use of the masks can
+be different.
 These parts come from a source that was read (Jungk, Petri, Stöttinger, TCHES 2018): the
 Kogge-Stone recursion, the number of steps `max ⌈log2 (k - 1)⌉ 1`, and the structure "one secure
 shift and one secure AND for each word and for each step".
@@ -41,6 +46,9 @@ the masks `s` and `t`, and an output with the mask `u`.
 
 ## References
 
+* P. M. Kogge, H. S. Stone, *A Parallel Algorithm for the Efficient Solution of a General Class of
+  Recurrence Equations*, IEEE Transactions on Computers 1973.
+* L. Goubin, *A Sound Method for Switching between Boolean and Arithmetic Masking*, CHES 2001.
 * J.-S. Coron, J. Großschädl, M. Tibouchi, P. K. Vadnala, *Conversion from Arithmetic to Boolean
   Masking with Logarithmic Complexity*, FSE 2015.
 * B. Jungk, R. Petri, M. Stöttinger, *Efficient Side-Channel Protections of ARX Ciphers*,

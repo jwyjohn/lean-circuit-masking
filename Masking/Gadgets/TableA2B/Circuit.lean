@@ -14,12 +14,15 @@ The words have `c * n` bits: `n` chunks with `c` bits each.
 The algorithms convert one chunk after the other with a masked table.
 
 The source of the two algorithms is Van Beirendonck, D'Anvers, Verbauwhede, *Analysis and
-Comparison of Table-based Arithmetic to Boolean Masking*, TCHES 2021 ("VB21"). The full text was
-read. VB21 writes `k` for the chunk size. This file writes `c`.
+Comparison of Table-based Arithmetic to Boolean Masking*, TCHES 2021 ("VB21"). The pages 1 to 14 of
+VB21 were read. They contain the Algorithms 3 to 6 and Section 4.2. The papers of Coron and
+Tchulkine (CHES 2003) and of Debraize (CHES 2012) were not read.
+VB21 writes `k` for the chunk size. This file writes `c`.
 
-* `Masking.ctA2B c n`: the method of Coron and Tchulkine in the corrected and improved form of
-  Debraize (VB21, Algorithms 3 and 4). The table entry `A` is `(A + (γ ‖ r)) ⊕ r`. The carry goes
-  to the next chunk through an addition with the arithmetic mask `γ`.
+* `Masking.ctA2B c n`: Debraize's corrected and improved one-table version of the method of Coron
+  and Tchulkine, as presented in VB21, Algorithms 3 and 4. The other files of this directory write
+  "the one-table version" for it. The table entry `A` is `(A + (γ ‖ r)) ⊕ r`. The carry goes to the
+  next chunk through an addition with the arithmetic mask `γ`.
 * `Masking.debraizeA2B c n`: the "new method" of Debraize (VB21, Algorithms 5 and 6). The table has
   two halves. The carry is one bit with the Boolean mask `ρ`, and the carry selects the half.
 
@@ -35,7 +38,9 @@ read. VB21 writes `k` for the chunk size. This file writes `c`.
   The algorithm writes to addresses that use `ρ`. The content is the same.
 * The words `r ‖ … ‖ r` and `Γ` come from a loop with shifts and additions (`Masking.tabRep`).
 * The address and the entries of the table in `debraizeA2B` have `c + 1` bits. All words have
-  `c * n` bits. Thus `debraizeA2B` is a correct conversion for two or more chunks only.
+  `c * n` bits. For one chunk with `c ≥ 1` bits, a word cannot hold them. The theorems about
+  `debraizeA2B` need `c ≥ 1` and `n ≥ 2`. An evaluation for `c = 1` and `n = 1` gives a result that
+  is not correct. When `c * n = 0`, a word has one value only, and each circuit is correct.
 -/
 
 @[expose] public section
@@ -58,7 +63,7 @@ def tabRep (c : ℕ) (v : WireId) : ℕ → WireId → BuildM (tableSignature K 
       let acc ← Tab.add t v
       tabRep c v m acc
 
-/-! ### The corrected method of Coron and Tchulkine -/
+/-! ### The one-table version of the method of Coron and Tchulkine -/
 
 /-- One entry of the table (VB21, Algorithm 3): `(A + w) ⊕ r` with `w = γ ‖ r`. -/
 def ctEntry (w r : WireId) (A : ℕ) : BuildM (tableSignature K c) N WireId := do
@@ -133,9 +138,9 @@ def ctLoop (c : ℕ) (μ : WireId) (ts : List WireId) :
       let q ← ctStep c μ ts (m + 1) i q
       ctLoop c μ ts m (i + 1) q
 
-/-- The program of the corrected method of Coron and Tchulkine (VB21, Algorithms 3 and 4).
-The inputs are the arithmetic shares `A` and `R`. The outputs are the Boolean shares `B`
-and `R`. -/
+/-- The program of Debraize's corrected and improved one-table version of the method of Coron and
+Tchulkine (VB21, Algorithms 3 and 4). The inputs are the arithmetic shares `A` and `R`. The outputs
+are the Boolean shares `B` and `R`. -/
 def ctA2BBody (c n : ℕ) :
     BuildM (tableSignature (c * n) c) (1 * 2 + 1) (List (List WireId)) := do
   let a := shareId 2 0 0
@@ -154,7 +159,8 @@ def ctA2BBody (c n : ℕ) :
   let x ← Tab.xor q.B rr
   pure [[x, b]]
 
-/-- The circuit of the corrected method of Coron and Tchulkine for `n` chunks with `c` bits. -/
+/-- The circuit of the one-table version of the method of Coron and Tchulkine for `n` chunks with
+`c` bits. -/
 def ctA2B (c n : ℕ) : MaskedCircuit (tableSignature (c * n) c) (Fin 1) (Fin 1) 2 2 :=
   MaskedCircuit.build 1 2 2 1 1 (ctA2BBody c n)
 
@@ -200,9 +206,10 @@ def debraizeLoop (c : ℕ) (μ : WireId) (ts : List WireId) :
       let q ← debraizeStep c μ ts (m + 1) i q
       debraizeLoop c μ ts m (i + 1) q
 
-/-- The program of the "new method" of Debraize (VB21, Algorithms 5 and 6). **This method is not
-first-order secure.** See `Masking.debraizeA2B_not_isProbingSecure`. It is correct for two or more
-chunks. See `Masking.debraizeA2B_implements`. -/
+/-- The program of the "new method" of Debraize (VB21, Algorithms 5 and 6). **For `c ≥ 1`
+and `n ≥ 2` this circuit is not first-order probing secure.** See
+`Masking.debraizeA2B_not_isProbingSecure`. For the same parameters it is a correct conversion. See
+`Masking.debraizeA2B_implements`. -/
 def debraizeA2BBody (c n : ℕ) :
     BuildM (tableSignature (c * n) (c + 1)) (1 * 2 + 2) (List (List WireId)) := do
   let a := shareId 2 0 0

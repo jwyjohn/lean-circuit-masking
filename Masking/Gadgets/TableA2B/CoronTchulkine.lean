@@ -4,19 +4,29 @@ Released under the MIT license as described in the file LICENSE.
 -/
 module
 
+public import Masking.Gadgets.TableA2B.Cost
 public import Masking.Gadgets.TableA2B.Steps
 public import Masking.Gadgets.KoggeStone.NonInterference
+public import Masking.Gadgets.KoggeStone.OutputSharing
 
 /-!
-# The corrected method of Coron and Tchulkine: the results
+# The one-table version of the method of Coron and Tchulkine: the results
 
-The circuit is `Masking.ctA2B c n`, for words with `n` chunks of `c` bits.
-The file `Masking.Gadgets.TableA2B.Circuit` gives the circuit and its source.
+The circuit is `Masking.ctA2B c n`, for words with `n` chunks of `c` bits. It is Debraize's
+corrected and improved one-table version of the method of Coron and Tchulkine, as presented by Van
+Beirendonck, D'Anvers, and Verbauwhede (TCHES 2021), Algorithms 3 and 4.
+The file `Masking.Gadgets.TableA2B.Circuit` gives the circuit and the parts of the source that were
+read.
 
 ## Main statements
 
 * `Masking.ctA2B_implements`: correctness for each chunk size and for each number of chunks.
-* `Masking.ctA2B_size`: the cost is `3 * 2 ^ c + 19 * n + 5` gates. A lookup counts as one gate.
+* `Masking.ctA2B_outputSharing_isUniform`: a uniform arithmetic sharing of a secret gives a uniform
+  Boolean sharing of the secret.
+* `Masking.ctA2B_size`: the cost is `3 * 2 ^ c + 19 * n + 5` gates for `n ≥ 1`. A lookup counts as
+  one gate. The circuit for zero chunks has `3 * 2 ^ c + 7` gates (`Masking.ctA2B_size_zero`).
+* `Masking.ctA2B_weightedSize`: the cost is `3 * 2 ^ c + (18 + L) * n + 5` for `n ≥ 1` when a lookup
+  has the price `L`.
 * `Masking.ctA2B_isProbingSecure`: first-order probing security for each chunk size and for each
   number of chunks. The adversary can probe each table entry, each address, and each lookup value.
 * `Masking.ctA2B_not_isNI`: the circuit is not non-interfering for two or more bits.
@@ -27,7 +37,8 @@ The file `Masking.Gadgets.TableA2B.Circuit` gives the circuit and its source.
 namespace Masking
 
 open Cslib.Circuits
-open Tab (Has Good Safe Step valAt inp bind_eq)
+open BuildM (bind_eq)
+open Tab (Has Good Safe Step valAt inp)
 open Chunk (low rep)
 
 /-- The complete program: outputs, cost, and the safety of all wires. -/
@@ -97,6 +108,28 @@ theorem ctA2B_size (c n : ℕ) (hn : 1 ≤ n) : (ctA2B c n).size = 3 * 2 ^ c + 1
   refine (Tab.size_build e).trans (h.trans ?_)
   omega
 
+/-- The cost for zero chunks. The formula of `Masking.ctA2B_size` does not apply. -/
+theorem ctA2B_size_zero (c : ℕ) : (ctA2B c 0).size = 3 * 2 ^ c + 7 := by
+  obtain ⟨o, z, e, h, _⟩ := Tab.run_ctBody c 0
+  exact (Tab.size_build e).trans h
+
+/-- The conversion uses one random word. -/
+theorem ctA2B_randCount (c n : ℕ) : (ctA2B c n).randCount = 1 := rfl
+
+/-- The conversion has one lookup for each chunk. -/
+theorem ctA2B_lookupCount (c n : ℕ) : (ctA2B c n).countOps (fun op => op.isLookup) = n := by
+  obtain ⟨o, z, e, _, ok, _⟩ := Tab.run_ctBody c n
+  exact (Tab.opCount_ctBody c n).build (by rw [e]; exact ok)
+
+/-- The cost for one or more chunks when a lookup has the price `L` and each other gate has the
+price 1. The cost includes the computation of the table: `3 * 2 ^ c` gates. -/
+theorem ctA2B_weightedSize (c n L : ℕ) (hn : 1 ≤ n) :
+    (ctA2B c n).weightedSize (tableCost L) = 3 * 2 ^ c + (18 + L) * n + 5 := by
+  have h := weightedSize_tableCost (ctA2B c n) (ctA2B_lookupCount c n) L
+  rw [ctA2B_size c n hn] at h
+  rw [Nat.add_mul]
+  omega
+
 /-- The value of the output shares. The random word has no effect on them. -/
 theorem ctA2B_output (c n : ℕ) (x : Fin 1 → Fin 2 → BitVec (c * n))
     (ρ : Fin 1 → BitVec (c * n)) :
@@ -122,8 +155,15 @@ theorem ctA2B_implements (c n : ℕ) :
   rw [Subsingleton.elim i 0, ctA2B_output c n x ρ]
   simp [addEncoding, xorEncoding, xorSum_two, Fin.sum_univ_two, BitVec.xor_assoc]
 
-/-- The corrected method of Coron and Tchulkine is first-order probing secure, for each chunk size
-`c` and for each number `n` of chunks. -/
+/-- For each secret, a uniform arithmetic sharing of the secret and a uniform random word give a
+uniform Boolean sharing of the secret. -/
+theorem ctA2B_outputSharing_isUniform (c n : ℕ) (s : Fin 1 → BitVec (c * n)) :
+    IsUniform ((ctA2B_implements c n).outputSharing s 0) :=
+  isUniform_a2b_outputSharing (ctA2B_implements c n)
+    (fun x ρ => congrFun (ctA2B_output c n x ρ) 1) s
+
+/-- The one-table version of the method of Coron and Tchulkine is first-order probing secure, for
+each chunk size `c` and for each number `n` of chunks. -/
 theorem ctA2B_isProbingSecure (c n : ℕ) :
     IsProbingSecure ((ctA2B c n).toGadget (tableInterp (c * n) c))
       (addEncoding 2 (BitVec (c * n))) 1 := by

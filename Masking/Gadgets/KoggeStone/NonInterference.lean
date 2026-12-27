@@ -10,17 +10,29 @@ public import Masking.Security.Notions
 # Conversions with a fixed output are not non-interfering
 
 Many first-order conversions from arithmetic masking to Boolean masking keep the second share `r`.
-Then the first output share is `(A + r) ⊕ r`. This value uses the two input shares, and the random
-values have no effect on it. Thus the conversion is not non-interfering.
+Then the first output share is `(A + r) ⊕ r`. For two or more bits this value depends on the two
+input shares, and the random values have no effect on it. Thus the conversion is not
+non-interfering.
 
-The result is about each gadget with this output. It does not use the circuit.
+The result is about each gadget with this shape:
+
+* one input and one output, with two shares each;
+* the first output share is `(A + r) ⊕ r` for each input and for each random value;
+* the type of the random values is finite and not empty;
+* the words have two or more bits.
+
+It does not use the circuit. The type of the random values must not be empty: for an empty type the
+condition on the output is empty, and the simulation of each observation is trivial. For one bit the
+output share is `A`, and it uses one input share only.
 -/
 
 @[expose] public section
 
 namespace Masking
 
-/-- A gadget with the output share `(A + r) ⊕ r` is not non-interfering for two or more bits. -/
+/-- A gadget with one input, one output, and two shares each, whose first output share is
+`(A + r) ⊕ r`, is not non-interfering at the order one. The statement needs two or more bits and a
+finite type of random values that is not empty. -/
 theorem not_isNI_one_of_a2b_output {k : ℕ} {R W : Type*} [Fintype R] [Nonempty R]
     (G : Gadget (Fin 1) (Fin 1) 2 2 (BitVec k) R W) (hk : 2 ≤ k)
     (hout : ∀ x r, G.output x r 0 0 = (x 0 0 + x 0 1) ^^^ x 0 1) : ¬ IsNI G 1 := by
