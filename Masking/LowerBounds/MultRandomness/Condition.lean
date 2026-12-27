@@ -98,7 +98,12 @@ the shares `b j`. -/
 def IsBiaffine (f : (Fin n → F) → (Fin n → F) → F) : Prop :=
   ∃ (M : Matrix (Fin n) (Fin n) F) (μ ν : Fin n → F) (τ : F), ∀ a b, f a b = biaffine M μ ν τ a b
 
-/-- The coefficients of the products, computed from four values of the function. -/
+/-- The mixed differences of the function `f` at zero. The entry `(i, j)` compares the values of `f`
+at the two unit vectors `i` and `j`, at each of the two unit vectors alone, and at the origin.
+
+If `f` is biaffine, then the entry `(i, j)` is the coefficient of the product `a i * b j`
+(`mixedCoeff_eq`). For an arbitrary function the entry is not a coefficient of a product.
+For example, the function `a² b` modulo 3 has no term `a b`, and its mixed difference is 1. -/
 def mixedCoeff (f : (Fin n → F) → (Fin n → F) → F) : Matrix (Fin n) (Fin n) F :=
   Matrix.of fun i j =>
     f (Pi.single i 1) (Pi.single j 1) - f (Pi.single i 1) 0 - f 0 (Pi.single j 1) + f 0 0
@@ -118,7 +123,8 @@ theorem biaffine_single_single (i j : Fin n) :
     biaffine M μ ν τ (Pi.single i 1) (Pi.single j 1) = M i j + μ i + ν j + τ := by
   simp [biaffine]
 
-/-- The four values give back the matrix. Thus the matrix of a biaffine function is unique. -/
+/-- For a biaffine function, the mixed differences at zero are the coefficients of the products.
+Thus the matrix of a biaffine function is unique. -/
 theorem mixedCoeff_eq {f : (Fin n → F) → (Fin n → F) → F}
     (h : ∀ a b, f a b = biaffine M μ ν τ a b) : mixedCoeff f = M := by
   ext i j
@@ -126,7 +132,8 @@ theorem mixedCoeff_eq {f : (Fin n → F) → (Fin n → F) → F}
     biaffine_zero_single, biaffine_single_single]
   ring
 
-/-- A biaffine function has the coefficients that its values at the unit vectors give. -/
+/-- A function is biaffine if and only if it is equal to the biaffine function that its values at the
+unit vectors and at the origin give. -/
 theorem isBiaffine_iff (f : (Fin n → F) → (Fin n → F) → F) :
     IsBiaffine f ↔ ∀ a b, f a b = biaffine (mixedCoeff f) (fun i => f (Pi.single i 1) 0 - f 0 0)
       (fun j => f 0 (Pi.single j 1) - f 0 0) (f 0 0) a b := by
@@ -200,18 +207,31 @@ end Condition
 
 /-! ### Non-interference with the bound of the paper -/
 
+/-- A set of less than `n` share indices does not contain some share index. -/
+theorem exists_notMem_of_card_lt {n : ℕ} {S : Finset (Fin n)} (h : S.card < n) : ∃ i, i ∉ S := by
+  obtain ⟨i, _, hi⟩ := Finset.exists_mem_notMem_of_card_lt_card
+    (show S.card < (Finset.univ : Finset (Fin n)).card by simpa using h)
+  exact ⟨i, hi⟩
+
 section LooseNI
 
 variable {ι κ : Type*} {nI nO : ℕ} {V R W : Type*} [Fintype R] [DecidableEq V]
 
-/-- Definition 2.7 of Belaïd et al. (CRYPTO 2017): each set of at most `t` probes is simulatable
-from at most `t` shares of each input. `Masking.IsNI` has the tight bound `|P|`. -/
+/-- Definition 2.7 of Belaïd et al. (CRYPTO 2017): each set `P` of at most `t` probes is simulatable
+from at most `t` shares of each input. `Masking.IsNI` has the tight bound `|P|`.
+
+`Masking.IsNI` gives this notion (`isLooseNI_of_isNI`). The converse is false for an arbitrary
+`Gadget`: a gadget with three input shares and with one wire, which carries the sum of two shares,
+has this notion for `t = 2`, and it does not have `Masking.IsNI`. The two notions are equivalent if
+each input share is on a wire and `t` is smaller than the number of the input shares. The research
+note `docs/research/03-security-notions-and-composition.md`, Section 1.3, gives the source and these
+conditions. This file does not prove the equivalence. -/
 def IsLooseNI (G : Gadget ι κ nI nO V R W) (t : ℕ) : Prop :=
   ∀ P : Finset W, P.card ≤ t →
     ∃ S : ι → Finset (Fin nI), (∀ i, (S i).card ≤ t) ∧ Simulatable (G.obs P) S
 
 /-- The notion of the library gives the notion of the paper. -/
-theorem _root_.Masking.IsNI.isLooseNI {G : Gadget ι κ nI nO V R W} {t : ℕ} (h : IsNI G t) :
+theorem isLooseNI_of_isNI {G : Gadget ι κ nI nO V R W} {t : ℕ} (h : IsNI G t) :
     IsLooseNI G t := by
   intro P hP
   obtain ⟨S, hS, hs⟩ := h P hP
@@ -246,7 +266,10 @@ theorem randomOnWires_toGadget {σ : Cslib.Circuits.Signature.{0}} [Inhabited V]
 variable [Fintype V] [DecidableEq V]
 
 /-- If the adversary probes all the random values, then a simulation is a functional dependence:
-for each value of the randomness, the probed values depend only on the shares in `S`. -/
+for each value of the randomness, the probed values depend only on the shares in `S`.
+
+The simulation gives a permutation of the randomness that keeps the probed values. The probes
+include each random value. Thus this permutation is the identity. -/
 theorem wire_eq_of_simulatable {G : Gadget ι κ nI nO V (Fin m → V) W} {P : Finset W}
     (hP : ∀ q, ∃ w ∈ P, ∀ x r, G.wire w x r = r q) {S : ι → Finset (Fin nI)}
     (hs : Simulatable (G.obs P) S) {x x' : ι → Fin nI → V} (hx : AgreeOn S x x')

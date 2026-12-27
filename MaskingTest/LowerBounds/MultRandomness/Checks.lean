@@ -10,8 +10,11 @@ import MaskingTest.Util
 The checks are evaluations by the compiler. They are not proofs.
 
 * The definitions `HasBiaffineOutputs` and `IsLooseNI` give the expected values for small gadgets.
-* The output shares of a non-interfering multiplication are uniform for the zero sharings. This is
-  the main step of the proof of the bound `d ≤ m`.
+* For the input with all shares equal to zero, the output shares `1, …, d` of a non-interfering
+  multiplication are jointly uniform. This is the main step of the proof of the bound `d ≤ m`. All
+  `d + 1` output shares together are not uniform.
+* The hypotheses of the bound are necessary: a sum gadget is non-interfering and has no random value.
+* The notions `IsLooseNI` and `IsNI` are different for a gadget without wires for the input shares.
 * An AND gadget with two shares and no random bit is first-order probing secure, but it is not
   first-order non-interfering. Thus the bound is not true for probing security.
 -/
@@ -34,7 +37,23 @@ open Masking Masking.MultRandomness Cslib.Circuits
 #guard !decide (IsBiaffine (fun a _ : Fin 2 → ZMod 2 => a 0 * a 1))
 #guard decide (IsBiaffine (fun a b : Fin 2 → ZMod 3 => a 0 * b 1 + 2 * a 1 + b 0 + 1))
 
-/-! ### The output shares are uniform for the zero sharings -/
+-- The mixed difference is not the coefficient of `a b` for a function that is not biaffine: the
+-- function `a² b` modulo 3 has the mixed difference 1.
+#guard mixedCoeff (fun a b : Fin 1 → ZMod 3 => a 0 * a 0 * b 0) 0 0 = 1
+#guard !decide (IsBiaffine (fun a b : Fin 1 → ZMod 3 => a 0 * a 0 * b 0))
+
+/-- A gadget with one wire: the sum of two shares. The shares are not wires. -/
+def sumWire : Gadget (Fin 1) (Fin 0) 3 0 (ZMod 2) (Fin 0 → ZMod 2) (Fin 1) where
+  wire _ x _ := x 0 0 + x 0 1
+  out k _ := k.elim0
+
+-- One probe needs two shares. The loose notion for the order two permits this.
+#guard decide (IsLooseNI sumWire 2)
+#guard !decide (IsNI sumWire 2)
+
+/-! ### The output shares for the zero input
+
+The input has all shares equal to zero. The output shares `1, …, d` are jointly uniform. -/
 
 #guard decide (IsUniform fun r (j : Fin 1) =>
   ((domMul 3).toGadget (modInterp 3)).output 0 r 0 j.succ)
@@ -42,6 +61,40 @@ open Masking Masking.MultRandomness Cslib.Circuits
   (gadget 1 (iswMul 3 1)).output (fun _ _ => 0) r 0 j.succ)
 #guard decide (IsUniform fun r (j : Fin 3) =>
   (gadget 1 (iswMul 4 1)).output (fun _ _ => 0) r 0 j.succ)
+-- The two output shares together are not uniform. Their sum is constant.
+#guard !decide (IsUniform fun r (j : Fin 2) =>
+  ((domMul 3).toGadget (modInterp 3)).output 0 r 0 j)
+
+/-! ### A sum needs no randomness
+
+The function `a + b` is surjective, but it does not satisfy `mul 0 b = 0`. The bound does not hold. -/
+
+#guard decide (IsNI (gadget 1 (addGadget 2 1)) 1)
+#guard decide (Implements (gadget 1 (addGadget 2 1)) (addEncoding 2 (BitVec 1))
+  (addEncoding 2 (BitVec 1)) (fun s _ => s 0 + s 1))
+#guard (addGadget 2 1).randCount = 0
+
+/-! ### A type with one element needs no randomness
+
+The lower bound needs a value type with two or more elements: `k > 0` for words and `q > 1` for the
+arithmetic modulo `q`. The circuits here have no gate. They give the shares of the first input. -/
+
+/-- The circuit without a gate on words of zero bits. -/
+def trivialWord : MaskedCircuit (wordSignature 0) (Fin 2) (Fin 1) 2 2 :=
+  MaskedCircuit.build 2 2 2 1 0 (pure [[0, 1]])
+
+/-- The circuit without a gate modulo 1. -/
+def trivialMod : MaskedCircuit (modSignature 1) (Fin 2) (Fin 1) 2 2 :=
+  MaskedCircuit.build 2 2 2 1 0 (pure [[0, 1]])
+
+#guard trivialWord.randCount = 0
+#guard decide (Implements (gadget 0 trivialWord) (xorEncoding 2 0) (xorEncoding 2 0)
+  (fun s _ => s 0 &&& s 1))
+#guard decide (IsNI (gadget 0 trivialWord) 1)
+#guard trivialMod.randCount = 0
+#guard decide (Implements (trivialMod.toGadget (modInterp 1)) (addEncoding 2 (ZMod 1))
+  (addEncoding 2 (ZMod 1)) (fun s _ => s 0 * s 1))
+#guard decide (IsNI (trivialMod.toGadget (modInterp 1)) 1)
 
 /-! ### Probing security is not sufficient -/
 

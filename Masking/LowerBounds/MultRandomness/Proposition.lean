@@ -20,17 +20,20 @@ more than `⌊(d - 1) / 2⌋` random field elements.
 ## The proof
 
 1. Divide the output shares into two halves. Fix the randomness to the value 0. For the sum of each
-   half, take the matrix of the coefficients of the products `a i * b j` (`mixedCoeff`).
+   half, take the matrix of the mixed differences at zero (`mixedCoeff`).
 2. The gadget is correct. Thus the two matrices add up to the all-ones matrix
    (`mixedCoeff_add_compl`).
 3. Lemma 5.5: one of the two matrices has no zero row, or it has no zero column.
 4. Assume that the gadget has at most `⌊(d - 1) / 2⌋` random values. The adversary probes all the
    random values and one half. These are at most `d` probes. The simulator does not get one share
-   of `a` and one share of `b`. Thus the matrix has a zero row and a zero column
+   of `a` and one share of `b`. The probes include each random value. Thus, for each fixed value of
+   the randomness, the sum of the half does not depend on these two shares
+   (`wire_eq_of_simulatable`). Thus the matrix has a zero row and a zero column
    (`exists_zero_row_and_col`). This is true for each half. This is a contradiction to step 3.
 
-The paper gives the matrices with Condition 5.2. The proof here computes the matrices from values
-of the output shares. Thus it does not use Condition 5.2.
+The paper gives the matrices with Condition 5.2. The proof here computes the mixed differences from
+values of the output shares. They are the matrices of the paper if Condition 5.2 holds
+(`mixedCoeff_eq`). The proof does not use Condition 5.2.
 
 ## Main statements
 
@@ -77,7 +80,10 @@ theorem partialOutput_eq {G : Gadget (Fin 2) (Fin 1) n nO F (Fin m → F) W}
   · exact hb
 
 omit [Fintype F] [DecidableEq F] in
-/-- The simulator does not get share `i` of the first input. Thus row `i` of the matrix is zero. -/
+/-- Assume that `f` has equal values at the unit vector `i` and at zero in the first argument, for
+each second argument `b`. Then row `i` of the mixed differences is zero. The proposition uses this
+statement for a share `i` that the simulator does not get. There, `partialOutput_eq` gives the
+equality for each fixed value of the randomness. -/
 theorem row_eq_zero {f : (Fin n → F) → (Fin n → F) → F} {i : Fin n}
     (h : ∀ b, f (Pi.single i 1) b = f 0 b) : mixedCoeff f i = 0 := by
   funext j
@@ -86,8 +92,9 @@ theorem row_eq_zero {f : (Fin n → F) → (Fin n → F) → F} {i : Fin n}
   ring
 
 omit [Fintype F] [DecidableEq F] in
-/-- The simulator does not get share `j` of the second input. Thus column `j` of the matrix is
-zero. -/
+/-- Assume that `f` has equal values at the unit vector `j` and at zero in the second argument, for
+each first argument `a`. Then column `j` of the mixed differences is zero. The proposition uses this
+statement for a share `j` that the simulator does not get. -/
 theorem col_eq_zero {f : (Fin n → F) → (Fin n → F) → F} {j : Fin n}
     (h : ∀ a, f a (Pi.single j 1) = f a 0) : (mixedCoeff f)ᵀ j = 0 := by
   funext i
@@ -114,19 +121,13 @@ theorem exists_zero_row_and_col {d : ℕ} {G : Gadget (Fin 2) (Fin 1) n nO F (Fi
     ⟨w q, Finset.mem_union_left _ (Finset.mem_image_of_mem w (Finset.mem_univ q)), hw q⟩
   have hout : ∀ j ∈ H, G.out 0 j ∈ P := fun j hj =>
     Finset.mem_union_right _ (Finset.mem_image_of_mem _ hj)
-  have free (u : Fin 2) : ∃ i, i ∉ S u := by
-    obtain ⟨i, _, hi⟩ := Finset.exists_mem_notMem_of_card_lt_card
-      (show (S u).card < (Finset.univ : Finset (Fin n)).card by
-        rw [Finset.card_univ, Fintype.card_fin]
-        exact (hS u).trans_lt hn)
-    exact ⟨i, hi⟩
   have single {u : Fin 2} {i : Fin n} (hi : i ∉ S u) :
       ∀ l ∈ S u, (Pi.single i 1 : Fin n → F) l = (0 : Fin n → F) l := by
     intro l hl
     have hne : l ≠ i := fun e => hi (e ▸ hl)
     exact Pi.single_eq_of_ne hne 1
-  obtain ⟨i, hi⟩ := free 0
-  obtain ⟨j, hj⟩ := free 1
+  obtain ⟨i, hi⟩ := exists_notMem_of_card_lt ((hS 0).trans_lt hn)
+  obtain ⟨j, hj⟩ := exists_notMem_of_card_lt ((hS 1).trans_lt hn)
   exact ⟨⟨i, row_eq_zero fun b => partialOutput_eq hP hout hs (single hi) (fun _ _ => rfl) r⟩,
     ⟨j, col_eq_zero fun a => partialOutput_eq hP hout hs (fun _ _ => rfl) (single hj) r⟩⟩
 
@@ -155,13 +156,14 @@ end
 
 /-- The conclusion of Proposition 5.6 without Condition 5.2.
 
-Let `G` be a multiplication gadget over a finite commutative ring with `d + 1` shares for each
-input and for the output. If `G` is `d`-non-interfering and each random value is on a wire, then
-`G` uses at least `⌈d / 2⌉` random elements. The natural number `(d + 1) / 2` is `⌈d / 2⌉`.
+Let `G` be a multiplication gadget over a nontrivial finite commutative ring with `d + 1` shares for
+each input and for the output. The randomness of `G` is a uniform element of `Fin m → F`. If `G` is
+`d`-non-interfering (`IsLooseNI`) and each random value is on a wire, then `⌈d / 2⌉ ≤ m`.
+The natural number `(d + 1) / 2` is `⌈d / 2⌉`.
 
 The proof is the proof of the paper with one change. The paper reads the matrix of the sum of some
-output shares from Condition 5.2. This proof uses the matrix `mixedCoeff`. The function `mixedCoeff`
-has a value for each function `f`, also if `f` is not biaffine. -/
+output shares from Condition 5.2. This proof uses the mixed differences `mixedCoeff`. They have a
+value for each function `f`, also if `f` is not biaffine. -/
 theorem half_le_of_randomOnWires {d m : ℕ} {F W : Type*} [CommRing F] [Nontrivial F] [Fintype F]
     [DecidableEq F]
     {G : Gadget (Fin 2) (Fin 1) (d + 1) (d + 1) F (Fin m → F) W} (hrand : RandomOnWires G)

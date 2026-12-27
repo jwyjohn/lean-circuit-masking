@@ -5,6 +5,7 @@ Released under the MIT license as described in the file LICENSE.
 module
 
 public import Masking.LowerBounds.MultRandomness.Linear
+public import Masking.LowerBounds.MultRandomness.SecondOrder
 public import Masking.Complexity.LowerBound
 public import Masking.Gadgets.Mult
 
@@ -15,20 +16,46 @@ This file applies the lower bound `d ≤ m` to circuits and compares it with the
 
 ## Main statements
 
-* `Masking.MultRandomness.le_niComplexity_mul`: the bound for circuits over a finite commutative
-  ring, for each gate basis.
-* `Masking.MultRandomness.le_niComplexity_word`: the bound for the bitwise AND on words with
-  Boolean masking, for each gate basis.
-* `Masking.MultRandomness.le_niComplexity_bool`: the bound for the AND on bits.
-* `Masking.MultRandomness.le_sniComplexity_mul`, `Masking.MultRandomness.le_randomness_of_isPINI`:
-  the bound for the notions SNI and PINI.
-* `Masking.MultRandomness.niComplexity_word_le`: the upper bound `d (d + 1) / 2` of the ISW
-  multiplication.
+* `Masking.MultRandomness.le_niComplexity_mul`: the bound for circuits over a nontrivial finite
+  commutative ring, for each gate basis.
+* `Masking.MultRandomness.le_niComplexity_word`: the bound for the bitwise AND on `k`-bit words with
+  Boolean masking, for `k > 0` and for each gate basis.
+* `Masking.MultRandomness.le_niComplexity_bool`: the bound for the AND on bits, for each gate basis.
+* `Masking.MultRandomness.le_sniComplexity_mul`: the bound for the smallest number of random elements
+  of an SNI circuit, over a nontrivial finite commutative ring.
+* `Masking.MultRandomness.le_randomness_of_isPINI`: the bound for one PINI gadget, over a nontrivial
+  finite commutative ring. This is not a statement about a minimum.
+* `Masking.MultRandomness.niComplexity_word_le`: the upper bound `(d + 1) d / 2` of the ISW
+  multiplication, for each `k`.
 * The case `d = 1`. The bound is 1, and the gadgets `Masking.domAnd` and `Masking.iswMul` with two
-  shares use one random value. Thus the smallest number of random values is exactly 1
-  (`Masking.MultRandomness.niComplexity_bool_one`, `Masking.MultRandomness.niComplexity_word_one`).
+  shares use one random value. Thus the smallest number of random values is exactly 1: for bits
+  (`Masking.MultRandomness.niComplexity_bool_one`) and for `k`-bit words with `k > 0`
+  (`Masking.MultRandomness.niComplexity_word_one`).
+* The case `d = 2` on bits. The bound is 2, and the gadget `Masking.MultRandomness.and32` uses two
+  random bits. Thus the smallest number of random bits is exactly 2
+  (`Masking.MultRandomness.niComplexity_bool_two`).
 
-The file `Masking.LowerBounds.MultRandomness.FirstOrder` has the same result modulo `q`.
+The file `Masking.LowerBounds.MultRandomness.FirstOrder` has the result for `d = 1` modulo `q` for
+`q > 1`.
+
+## Implementation notes
+
+The type `BitVec 0` has one element. A gadget for this type needs no randomness. Thus the lower bound
+for words has the hypothesis `k > 0`.
+
+The value of `Masking.niComplexity` and of `Masking.sniComplexity` is `⊤` if no circuit on the gate
+basis has the property (`Masking.minCost_eq_top_iff`). A lower bound for an arbitrary gate basis does
+not say that such a circuit exists.
+
+## References
+
+* Y. Ishai, A. Sahai, D. Wagner, *Private Circuits: Securing Hardware against Probing Attacks*,
+  CRYPTO 2003. The multiplication `Masking.iswMul`.
+* G. Barthe et al., *Strong Non-Interference and Type-Directed Higher-Order Masking*, CCS 2016.
+  The notion SNI and the result that the ISW multiplication is SNI.
+* H. Groß, S. Mangard, T. Korak, *Domain-Oriented Masking*, TIS 2016. The gadget `Masking.domAnd`.
+* G. Cassiers, F.-X. Standaert, *Trivially and Efficiently Composing Masked Gadgets With Probe
+  Isolating Non-Interference*, IEEE TIFS 2020. The notion PINI.
 -/
 
 @[expose] public section
@@ -74,8 +101,8 @@ def boolXorGroup : AddCommGroup Bool where
   nsmul := @nsmulRec _ ⟨false⟩ ⟨xor⟩
   zsmul := @zsmulRec _ ⟨false⟩ ⟨xor⟩ ⟨id⟩ (@nsmulRec _ ⟨false⟩ ⟨xor⟩)
 
-/-- The secret of a Boolean sharing on words is the sum of the shares in the group with XOR. -/
-theorem xorSum_eq_sum {n k : ℕ} (x : Fin n → BitVec k) :
+/-- The sum of the shares in the group with XOR is the secret of a Boolean sharing on words. -/
+theorem sum_eq_xorSum {n k : ℕ} (x : Fin n → BitVec k) :
     @Finset.sum (Fin n) (BitVec k) (xorGroup k).toAddCommMonoid Finset.univ x = xorSum x := by
   induction n with
   | zero => rfl
@@ -83,8 +110,8 @@ theorem xorSum_eq_sum {n k : ℕ} (x : Fin n → BitVec k) :
     rw [xorSum_succ, ← ih fun j => x j.succ]
     exact @Fin.sum_univ_succ (BitVec k) (xorGroup k).toAddCommMonoid n x
 
-/-- The secret of a Boolean sharing on bits is the sum of the shares in the group with XOR. -/
-theorem boolEncoding_decode_eq_sum {n : ℕ} (x : Fin n → Bool) :
+/-- The sum of the shares in the group with XOR is the secret of a Boolean sharing on bits. -/
+theorem sum_eq_boolEncoding_decode {n : ℕ} (x : Fin n → Bool) :
     @Finset.sum (Fin n) Bool boolXorGroup.toAddCommMonoid Finset.univ x =
       (boolEncoding n).decode x := by
   induction n with
@@ -102,8 +129,8 @@ section Gadgets
 
 variable {W : Type*} {d m : ℕ}
 
-/-- A `d`-non-interfering gadget for the bitwise AND on `k`-bit words with `d + 1` Boolean shares
-uses at least `d` random words. -/
+/-- Let `k > 0`. A `d`-non-interfering gadget for the bitwise AND on `k`-bit words with `d + 1`
+Boolean shares uses at least `d` random words. -/
 theorem le_randomness_of_isNI_word {k : ℕ} (hk : 0 < k)
     {G : Gadget (Fin 2) (Fin 1) (d + 1) (d + 1) (BitVec k) (Fin m → BitVec k) W}
     (hand : Implements G (xorEncoding (d + 1) k) (xorEncoding (d + 1) k) (fun s _ => s 0 &&& s 1))
@@ -115,8 +142,8 @@ theorem le_randomness_of_isNI_word {k : ℕ} (hk : 0 < k)
     omega⟩
   refine @le_randomness_of_isLooseNI (BitVec k) W (xorGroup k) _ _ (Fin 1) d (d + 1)
     (· &&& ·) _ m G 0 (Nat.lt_succ_self d) (fun _ => BitVec.zero_and) (fun _ => BitVec.and_zero)
-    (fun γ => ⟨γ, BitVec.allOnes k, BitVec.and_allOnes⟩) (fun x r => ?_) hni.isLooseNI
-  rw [xorSum_eq_sum, xorSum_eq_sum, xorSum_eq_sum]
+    (fun γ => ⟨γ, BitVec.allOnes k, BitVec.and_allOnes⟩) (fun x r => ?_) (isLooseNI_of_isNI hni)
+  rw [sum_eq_xorSum, sum_eq_xorSum, sum_eq_xorSum]
   exact hand x r 0
 
 /-- A `d`-non-interfering AND gadget on bits with `d + 1` Boolean shares uses at least `d` random
@@ -127,8 +154,8 @@ theorem le_randomness_of_isNI_bool
     (hni : IsNI G d) : d ≤ m := by
   refine @le_randomness_of_isLooseNI Bool W boolXorGroup _ _ (Fin 1) d (d + 1)
     and _ m G 0 (Nat.lt_succ_self d) Bool.false_and Bool.and_false
-    (fun γ => ⟨γ, true, Bool.and_true γ⟩) (fun x r => ?_) hni.isLooseNI
-  rw [boolEncoding_decode_eq_sum, boolEncoding_decode_eq_sum, boolEncoding_decode_eq_sum]
+    (fun γ => ⟨γ, true, Bool.and_true γ⟩) (fun x r => ?_) (isLooseNI_of_isNI hni)
+  rw [sum_eq_boolEncoding_decode, sum_eq_boolEncoding_decode, sum_eq_boolEncoding_decode]
   exact hand x r 0
 
 end Gadgets
@@ -147,8 +174,9 @@ theorem niComplexity_le {ι κ V : Type*} [Fintype ι] [DecidableEq ι] [Fintype
     niComplexity I encIn encOut f t cost ≤ cost c :=
   minCost_le h
 
-/-- Each `d`-non-interfering multiplication circuit over a finite commutative ring with `d + 1`
-shares uses at least `d` random elements. The gate basis `σ` is arbitrary. -/
+/-- Each `d`-non-interfering multiplication circuit over a nontrivial finite commutative ring with
+`d + 1` shares uses at least `d` random elements. The gate basis `σ` is arbitrary. The value is `⊤`
+if no such circuit exists on the basis. -/
 theorem le_niComplexity_mul {F : Type*} [CommRing F] [Nontrivial F] [Fintype F] [DecidableEq F]
     [Inhabited F] (I : Interpretation σ F) :
     (d : ℕ∞) ≤ niComplexity (ι := Fin 2) (κ := Fin 1) I (addEncoding (d + 1) F) (addEncoding (d + 1) F)
@@ -156,8 +184,9 @@ theorem le_niComplexity_mul {F : Type*} [CommRing F] [Nontrivial F] [Fintype F] 
   le_minCost_iff.mpr fun c h =>
     Nat.cast_le.mpr (le_randomness_of_isNI (G := c.toGadget I) h.2.1 h.2.2)
 
-/-- Each `d`-non-interfering circuit for the bitwise AND on words with `d + 1` Boolean shares uses
-at least `d` random words. The gate basis `σ` is arbitrary. -/
+/-- Let `k > 0`. Each `d`-non-interfering circuit for the bitwise AND on `k`-bit words with `d + 1`
+Boolean shares uses at least `d` random words. The gate basis `σ` is arbitrary. The value is `⊤` if
+no such circuit exists on the basis. -/
 theorem le_niComplexity_word {k : ℕ} (hk : 0 < k) (I : Interpretation σ (BitVec k)) :
     (d : ℕ∞) ≤ niComplexity (ι := Fin 2) (κ := Fin 1) I (xorEncoding (d + 1) k) (xorEncoding (d + 1) k)
       (fun s _ => s 0 &&& s 1) d MaskedCircuit.randCount :=
@@ -165,21 +194,25 @@ theorem le_niComplexity_word {k : ℕ} (hk : 0 < k) (I : Interpretation σ (BitV
     Nat.cast_le.mpr (le_randomness_of_isNI_word hk (G := c.toGadget I) h.2.1 h.2.2)
 
 /-- Each `d`-non-interfering AND circuit on bits with `d + 1` Boolean shares uses at least `d`
-random bits. The gate basis `σ` is arbitrary. -/
+random bits. The gate basis `σ` is arbitrary. The value is `⊤` if no such circuit exists on the
+basis. -/
 theorem le_niComplexity_bool (I : Interpretation σ Bool) :
     (d : ℕ∞) ≤ niComplexity (ι := Fin 2) (κ := Fin 1) I (boolEncoding (d + 1)) (boolEncoding (d + 1))
       (fun s _ => s 0 && s 1) d MaskedCircuit.randCount :=
   le_minCost_iff.mpr fun c h =>
     Nat.cast_le.mpr (le_randomness_of_isNI_bool (G := c.toGadget I) h.2.1 h.2.2)
 
-/-- The bound holds for strong non-interference also, because this notion is stronger. -/
+/-- The lower bound for strong non-interference: the smallest number of random elements of a `d`-SNI
+multiplication circuit over a nontrivial finite commutative ring is at least `d`. The notion SNI
+gives the notion NI. -/
 theorem le_sniComplexity_mul {F : Type*} [CommRing F] [Nontrivial F] [Fintype F] [DecidableEq F]
     [Inhabited F] (I : Interpretation σ F) :
     (d : ℕ∞) ≤ sniComplexity (ι := Fin 2) (κ := Fin 1) I (addEncoding (d + 1) F)
       (addEncoding (d + 1) F) (fun s _ => s 0 * s 1) d MaskedCircuit.randCount :=
   (le_niComplexity_mul I).trans (niComplexity_le_sniComplexity I _ _ _ _ d)
 
-/-- The bound holds for probe-isolating non-interference also, because this notion is stronger. -/
+/-- The lower bound for one `d`-PINI multiplication gadget over a nontrivial finite commutative ring.
+The notion PINI gives the notion NI. -/
 theorem le_randomness_of_isPINI {F W : Type*} [CommRing F] [Nontrivial F] [Fintype F]
     [DecidableEq F] [DecidableEq W] {m : ℕ}
     {G : Gadget (Fin 2) (Fin 1) (d + 1) (d + 1) F (Fin m → F) W}
@@ -198,8 +231,8 @@ theorem niComplexity_word_le (d k : ℕ) :
 
 /-! ### The case `d = 1` -/
 
-/-- A first-order non-interfering AND circuit on words with two Boolean shares needs one random
-word, and one random word is sufficient (`Masking.iswMul` with two shares). -/
+/-- Let `k > 0`. A first-order non-interfering AND circuit on `k`-bit words with two Boolean shares
+needs one random word, and one random word is sufficient (`Masking.iswMul` with two shares). -/
 theorem niComplexity_word_one {k : ℕ} (hk : 0 < k) :
     niComplexity (ι := Fin 2) (κ := Fin 1) (wordInterp k) (xorEncoding 2 k) (xorEncoding 2 k)
       (fun s _ => s 0 &&& s 1) 1 MaskedCircuit.randCount = 1 :=
@@ -214,6 +247,18 @@ theorem niComplexity_bool_one :
     (niComplexity_le domAnd ⟨MaskedCircuit.wellFormed_of_buildOk _ _ _ _ _ _ domAnd_buildOk,
       domAnd_implements, domAnd_isSNI.isNI⟩)
     (le_niComplexity_bool (d := 1) boolInterp)
+
+/-! ### The case `d = 2` on bits -/
+
+/-- A second-order non-interfering AND circuit on bits with three Boolean shares needs two random
+bits, and two random bits are sufficient (`Masking.MultRandomness.and32`). -/
+theorem niComplexity_bool_two :
+    niComplexity (ι := Fin 2) (κ := Fin 1) boolInterp (boolEncoding 3) (boolEncoding 3)
+      (fun s _ => s 0 && s 1) 2 MaskedCircuit.randCount = 2 :=
+  le_antisymm
+    (niComplexity_le and32 ⟨MaskedCircuit.wellFormed_of_buildOk _ _ _ _ _ _ and32_buildOk,
+      and32_implements, and32_isNI⟩)
+    (le_niComplexity_bool (d := 2) boolInterp)
 
 end Circuits
 

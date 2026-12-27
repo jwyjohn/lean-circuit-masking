@@ -7,50 +7,73 @@ module
 public import Masking.LowerBounds.MultRandomness.Condition
 public import Mathlib.Algebra.Group.Pi.Lemmas
 import Mathlib.Tactic.Abel
+import Mathlib.Tactic.Ring
 
 /-!
 # A non-interfering multiplication gadget of order `d` uses at least `d` random elements
 
-This file proves the bound `d ≤ m` for each `d`-non-interfering multiplication gadget with `d + 1`
-output shares and `m` random elements. The bound of Belaïd et al. (CRYPTO 2017, Proposition 5.6)
-is `⌈d / 2⌉ ≤ m`.
+This file proves the bound `d ≤ m` for each `d`-non-interfering multiplication gadget over a
+nontrivial finite commutative ring with `d + 1` shares for each input and for the output. The number
+`m` is the number of the uniform random elements: the sample space is `Fin m → F`.
+The bound of Belaïd et al. (CRYPTO 2017, Proposition 5.6) is `⌈d / 2⌉ ≤ m`.
 
 The proof is a derivation of this project. It is not from the paper.
 The theorem has fewer hypotheses than Proposition 5.6:
 
 * It does not use Condition 5.2 on the output shares.
 * It does not use probes on the random values. It uses probes on the output shares only.
-* It uses a finite additive group with a product `mul`. A field is not necessary. The product must
-  be zero if one factor is zero, and it must have each group element as a value.
+
+The general form is for a finite abelian group `V` and a function `mul : V → V → V`.
+It has these hypotheses:
+
+* `mul 0 β = 0` for each `β`, and `mul α 0 = 0` for each `α`. The equation `mul 0 0 = 0` is not
+  sufficient: the addition has this property, and the share-wise addition uses no randomness.
+* Each element of `V` is a value of `mul`.
+* For each input and each value of the randomness, the sum of the `d + 1` shares of the selected
+  output is `mul` of the two secrets.
+* The number of shares of each input is larger than `d`.
+* The gadget is `d`-non-interfering in the sense of `IsLooseNI`.
 
 ## The proof
 
-Let `c 0, …, c d` be the output shares for the zero sharings of the two inputs.
+Fix an input `x` and an output share `s`. Let `c j` be the output shares for the input `x`.
 
-1. Take an output share `t`. The other output shares are `d` probes. Their simulator does not get
-   some share `i` of the first input. Change only this share, from 0 to `α`. The distribution of
-   the other output shares stays the same.
-2. Take the output share `0`. The other output shares are `d` probes. Their simulator does not get
-   some share `l` of the second input. Change only this share, from 0 to `β`. The distribution of
-   the output shares `1, …, d` stays the same.
-3. The gadget is correct. Thus the output share `t` is the secret product minus the sum of the
-   other output shares. If the secret product changes from 0 to `mul α β` and the other output
-   shares do not change, then the output share `t` changes by `mul α β`.
-4. The steps 1 to 3 give this result for each `t ≠ 0`: the distribution of `(c 1, …, c d)` does not
-   change when the coordinate `t` changes by `mul α β`. The value `mul α β` is arbitrary.
-5. Thus `(c 1, …, c d)` is uniform. The number of its values is `|V| ^ d`. This number divides the
-   number of the values of the randomness.
+1. Take an output share `t ≠ s`. The output shares without `t` are `d` probes. Their simulator does
+   not get some share `i` of the first input. Change only this share, by `α`. The simulation gives a
+   permutation `e` of the randomness: the observed shares for the old input and the randomness `r`
+   are equal to the observed shares for the new input and the randomness `e r`.
+2. The gadget is correct. Thus, for the pair `r` and `e r`, the change of the secret product goes to
+   the share `t` (`exists_equiv_of_simulatable`). The shares for one fixed value of the randomness
+   have no such relation.
+3. The output shares without `s` are `d` probes also. Their simulator does not get some share `l` of
+   the second input. A change of only this share, by `β`, gives a permutation of the randomness that
+   keeps all output shares but `s`.
+4. Use these steps on the path `(0, 0) → (0, β) → (α, β) → (α, 0) → (0, 0)` of the two changes.
+   The path ends at the input `x`. The composition of the four permutations adds the mixed difference
+   of `mul` to the share `t`. It keeps each other share but `s`.
+5. For a multiplication, each element is a mixed difference. Thus the output shares without `s` are
+   uniform on `V ^ d`. The number `|V| ^ d` divides the number of the values of the randomness.
 
 ## Main statements
 
 * `Masking.MultRandomness.isUniform_of_coordinate_shifts`: a random vector is uniform if each
   change of one coordinate keeps its distribution.
-* `Masking.MultRandomness.outputs_isUniform`: `d` output shares are uniform for the zero sharings.
+* `Masking.MultRandomness.outputs_isUniform_at`: the steps 1 to 5 for one input and one omitted
+  output share.
+* `Masking.MultRandomness.isUniform_outputs_of_isLooseNI`: for a multiplication gadget over a finite
+  commutative ring, each set of `d` output shares is uniform for each fixed input.
 * `Masking.MultRandomness.card_pow_dvd_card_of_isLooseNI`: `|V| ^ d` divides the size of the sample
   space.
 * `Masking.MultRandomness.le_randomness_of_isLooseNI`: `d ≤ m` for `m` random elements.
 * `Masking.MultRandomness.le_randomness_of_isNI`: the bound for a gadget over a finite commutative
   ring, for the notion `Masking.IsNI`.
+
+## Implementation notes
+
+The sample space can be empty in `card_pow_dvd_card_of_isLooseNI`. Then each count is zero, and the
+statement is `|V| ^ d ∣ 0`. The interpretation as a probability needs a sample space that is not
+empty. The type `Fin m → V` has an element for each `m` if `V` has an element. For `m = 0` it has
+exactly one element.
 -/
 
 @[expose] public section
@@ -104,16 +127,18 @@ section Outputs
 
 variable {R V : Type*} [Fintype R] [AddCommGroup V] [DecidableEq V] {d n : ℕ}
 
-/-- The two input sharings that have the value `α` at share `i` of the first input, the value `β`
-at share `l` of the second input, and the value 0 at each other share. -/
-def twoShares (i l : Fin n) (α β : V) : Fin 2 → Fin n → V :=
-  ![Pi.single i α, Pi.single l β]
+/-- The input `x` with two changes: `α` is added to share `i` of the first input, and `β` is added
+to share `l` of the second input. -/
+def shiftShares (x : Fin 2 → Fin n → V) (i l : Fin n) (α β : V) : Fin 2 → Fin n → V :=
+  ![x 0 + Pi.single i α, x 1 + Pi.single l β]
 
 variable {c : (Fin 2 → Fin n → V) → R → Fin (d + 1) → V} {mul : V → V → V}
 
-/-- A change of the secret product, with a simulation of all output shares but share `t`:
-a bijection of the randomness keeps the other output shares, and it adds the change of the product
-to share `t`. -/
+/-- A change of the input that the simulator of all output shares but share `t` does not see.
+There is a permutation `e` of the randomness with this property: the output shares for `x'` and
+`e r` are equal to the output shares for `x` and `r`, but the change of the secret product is added
+to share `t`. The statement compares `r` with `e r`. It does not compare the output shares for one
+fixed value of the randomness. -/
 theorem exists_equiv_of_simulatable (hsum : ∀ x r, ∑ j, c x r j = mul (∑ i, x 0 i) (∑ i, x 1 i))
     {t : Fin (d + 1)} {S : Fin 2 → Finset (Fin n)}
     (hs : Simulatable (fun x r (j : {j // j ≠ t}) => c x r j) S) {x x' : Fin 2 → Fin n → V}
@@ -135,93 +160,143 @@ theorem exists_equiv_of_simulatable (hsum : ∀ x r, ∑ j, c x r j = mul (∑ i
     abel
   · rw [hother j hj, Pi.add_apply, Pi.single_eq_of_ne hj, add_zero]
 
-/-- The main step. Assume that each set of `d` output shares is simulatable from a proper subset of
-the shares of each input. Then the output shares `1, …, d` are uniform for the zero sharings. -/
+/-- The main step. Fix an input `x` and an output share `s`. Assume:
+
+* for each input and each value of the randomness, the sum of the output shares is `mul` of the two
+  secrets (`hsum`);
+* for each `t`, the output shares without share `t` are simulatable from a proper subset of the
+  shares of each input (`hsim`);
+* each element of `V` is a mixed difference of `mul` at the secrets of `x` (`hdiff`).
+
+Then the `d` output shares without share `s` are jointly uniform on `V ^ d` for the input `x`. -/
+theorem outputs_isUniform_at [Fintype V] (x : Fin 2 → Fin n → V) (s : Fin (d + 1))
+    (hdiff : ∀ γ, ∃ α β, mul (∑ i, x 0 i + α) (∑ i, x 1 i + β) - mul (∑ i, x 0 i) (∑ i, x 1 i + β)
+      - mul (∑ i, x 0 i + α) (∑ i, x 1 i) + mul (∑ i, x 0 i) (∑ i, x 1 i) = γ)
+    (hsum : ∀ x r, ∑ j, c x r j = mul (∑ i, x 0 i) (∑ i, x 1 i))
+    (hsim : ∀ t : Fin (d + 1), ∃ S : Fin 2 → Finset (Fin n), (∀ u, (S u).card < n) ∧
+      Simulatable (fun x r (j : {j // j ≠ t}) => c x r j) S) :
+    IsUniform (fun r (j : Fin d) => c x r (s.succAbove j)) := by
+  apply isUniform_of_coordinate_shifts
+  intro t γ
+  obtain ⟨α, β, rfl⟩ := hdiff γ
+  obtain ⟨S, hS, hs⟩ := hsim (s.succAbove t)
+  obtain ⟨T, hT, ht⟩ := hsim s
+  obtain ⟨i, hi⟩ := exists_notMem_of_card_lt (hS 0)
+  obtain ⟨l, hl⟩ := exists_notMem_of_card_lt (hT 1)
+  have single {U : Finset (Fin n)} {a : Fin n} (ha : a ∉ U) (γ₁ γ₂ : V) :
+      ∀ j ∈ U, (Pi.single a γ₁ : Fin n → V) j = (Pi.single a γ₂ : Fin n → V) j := by
+    intro j hj
+    have hne : j ≠ a := fun e => ha (e ▸ hj)
+    rw [Pi.single_eq_of_ne hne, Pi.single_eq_of_ne hne]
+  have agreeS (β' α₁ α₂ : V) : AgreeOn S (shiftShares x i l α₁ β') (shiftShares x i l α₂ β') := by
+    intro u j hj
+    fin_cases u
+    · exact congrArg (x 0 j + ·) (single hi α₁ α₂ j hj)
+    · rfl
+  have agreeT (α' β₁ β₂ : V) : AgreeOn T (shiftShares x i l α' β₁) (shiftShares x i l α' β₂) := by
+    intro u j hj
+    fin_cases u
+    · rfl
+    · exact congrArg (x 1 j + ·) (single hl β₁ β₂ j hj)
+  have sum0 (α' β' : V) : ∑ j, shiftShares x i l α' β' 0 j = ∑ j, x 0 j + α' := by
+    simp [shiftShares, Finset.sum_add_distrib]
+  have sum1 (α' β' : V) : ∑ j, shiftShares x i l α' β' 1 j = ∑ j, x 1 j + β' := by
+    simp [shiftShares, Finset.sum_add_distrib]
+  have zero : shiftShares x i l 0 0 = x := by
+    funext u
+    fin_cases u <;> simp [shiftShares]
+  -- The path is `(0, 0) → (0, β) → (α, β) → (α, 0) → (0, 0)`.
+  obtain ⟨e₁, h₁⟩ := exists_equiv_of_simulatable hsum ht (agreeT 0 0 β)
+  obtain ⟨e₂, h₂⟩ := exists_equiv_of_simulatable hsum hs (agreeS β 0 α)
+  obtain ⟨e₃, h₃⟩ := exists_equiv_of_simulatable hsum ht (agreeT α β 0)
+  obtain ⟨e₄, h₄⟩ := exists_equiv_of_simulatable hsum hs (agreeS 0 α 0)
+  simp only [sum0, sum1, add_zero, zero] at h₁ h₂ h₃ h₄
+  refine ⟨((e₁.trans e₂).trans e₃).trans e₄, fun r => ?_⟩
+  funext j
+  have hs' : s.succAbove j ≠ s := Fin.succAbove_ne s j
+  change c x (e₄ (e₃ (e₂ (e₁ r)))) (s.succAbove j) = c x r (s.succAbove j) + _
+  rw [h₄, Pi.add_apply, h₃, Pi.add_apply, Pi.single_eq_of_ne hs', h₂, Pi.add_apply, h₁,
+    Pi.add_apply, Pi.single_eq_of_ne hs']
+  by_cases hj : j = t
+  · subst hj
+    simp only [Pi.single_eq_same]
+    abel
+  · have hne : s.succAbove j ≠ s.succAbove t := fun e => hj (Fin.succAbove_right_injective e)
+    simp only [Pi.single_eq_of_ne hj, Pi.single_eq_of_ne hne, add_zero]
+
+/-- The main step for the zero sharings. Assume:
+
+* `mul 0 β = 0` for each `β`, `mul α 0 = 0` for each `α`, and each element of `V` is a value of
+  `mul`;
+* for each input and each value of the randomness, the sum of the output shares is `mul` of the two
+  secrets;
+* for each `t`, the output shares without share `t` are simulatable from a proper subset of the
+  shares of each input.
+
+Then the output shares `1, …, d` are jointly uniform on `V ^ d` if each input share is zero.
+The statement does not include the output share `0`. The correctness gives this share from the other
+output shares. -/
 theorem outputs_isUniform [Fintype V] (hzero_mul : ∀ β, mul 0 β = 0)
     (hmul_zero : ∀ α, mul α 0 = 0) (hsurj : ∀ γ, ∃ α β, mul α β = γ)
     (hsum : ∀ x r, ∑ j, c x r j = mul (∑ i, x 0 i) (∑ i, x 1 i))
     (hsim : ∀ t : Fin (d + 1), ∃ S : Fin 2 → Finset (Fin n), (∀ u, (S u).card < n) ∧
       Simulatable (fun x r (j : {j // j ≠ t}) => c x r j) S) :
     IsUniform (fun r (j : Fin d) => c 0 r j.succ) := by
-  have free {S : Finset (Fin n)} (h : S.card < n) : ∃ i, i ∉ S := by
-    obtain ⟨i, _, hi⟩ := Finset.exists_mem_notMem_of_card_lt_card
-      (show S.card < (Finset.univ : Finset (Fin n)).card by simpa using h)
-    exact ⟨i, hi⟩
-  apply isUniform_of_coordinate_shifts
-  intro t γ
-  obtain ⟨α, β, rfl⟩ := hsurj γ
-  obtain ⟨S, hS, hs⟩ := hsim t.succ
-  obtain ⟨T, hT, ht⟩ := hsim 0
-  obtain ⟨i, hi⟩ := free (hS 0)
-  obtain ⟨l, hl⟩ := free (hT 1)
-  have agreeS (β' α₁ α₂ : V) : AgreeOn S (twoShares i l α₁ β') (twoShares i l α₂ β') := by
-    intro u j hj
-    fin_cases u
-    · have hne : j ≠ i := fun e => hi (e ▸ hj)
-      change (Pi.single i α₁ : Fin n → V) j = (Pi.single i α₂ : Fin n → V) j
-      rw [Pi.single_eq_of_ne hne, Pi.single_eq_of_ne hne]
-    · rfl
-  have agreeT (α' β₁ β₂ : V) : AgreeOn T (twoShares i l α' β₁) (twoShares i l α' β₂) := by
-    intro u j hj
-    fin_cases u
-    · rfl
-    · have hne : j ≠ l := fun e => hl (e ▸ hj)
-      change (Pi.single l β₁ : Fin n → V) j = (Pi.single l β₂ : Fin n → V) j
-      rw [Pi.single_eq_of_ne hne, Pi.single_eq_of_ne hne]
-  have sum0 (α' β' : V) : ∑ j, twoShares i l α' β' 0 j = α' := by simp [twoShares]
-  have sum1 (α' β' : V) : ∑ j, twoShares i l α' β' 1 j = β' := by simp [twoShares]
-  have zero : (twoShares i l 0 0 : Fin 2 → Fin n → V) = 0 := by
-    funext u
-    fin_cases u <;> simp [twoShares]
-  -- The path is `(0, 0) → (0, β) → (α, β) → (α, 0) → (0, 0)`.
-  obtain ⟨e₁, h₁⟩ := exists_equiv_of_simulatable hsum ht (agreeT 0 0 β)
-  obtain ⟨e₂, h₂⟩ := exists_equiv_of_simulatable hsum hs (agreeS β 0 α)
-  obtain ⟨e₃, h₃⟩ := exists_equiv_of_simulatable hsum ht (agreeT α β 0)
-  obtain ⟨e₄, h₄⟩ := exists_equiv_of_simulatable hsum hs (agreeS 0 α 0)
-  simp only [sum0, sum1, hzero_mul, hmul_zero, sub_zero, zero_sub, Pi.single_zero, add_zero]
-    at h₁ h₂ h₃ h₄
-  refine ⟨((e₁.trans e₂).trans e₃).trans e₄, fun r => ?_⟩
-  funext j
-  change c 0 (e₄ (e₃ (e₂ (e₁ r)))) j.succ = c 0 r j.succ + (Pi.single t (mul α β) : Fin d → V) j
-  rw [← zero, h₄, h₃, Pi.add_apply, Pi.single_eq_of_ne (Fin.succ_ne_zero j), add_zero, h₂, h₁,
-    Pi.add_apply]
-  congr 1
-  by_cases hj : j = t
-  · subst hj
-    simp
-  · rw [Pi.single_eq_of_ne hj, Pi.single_eq_of_ne fun e => hj (Fin.succ_injective _ e)]
+  have h := outputs_isUniform_at (mul := mul) 0 0 (fun γ => by
+    obtain ⟨α, β, h⟩ := hsurj γ
+    exact ⟨α, β, by simp [hzero_mul, hmul_zero, h]⟩) hsum hsim
+  simpa only [Fin.succAbove_zero] using h
 
 end Outputs
 
 /-! ### The lower bound for gadgets -/
+
+section Omit
+
+variable {R V W : Type*} [Fintype R] {κ : Type*} {d nI : ℕ}
+
+/-- In a `d`-non-interfering gadget, the output shares without share `t` are simulatable from a
+proper subset of the shares of each input. The gadget has `d + 1` shares for the output `k` and more
+than `d` shares for each input. -/
+theorem simulatable_outputs_ne [DecidableEq V] (G : Gadget (Fin 2) κ nI (d + 1) V R W) (k : κ)
+    (hd : d < nI) (hni : IsLooseNI G d) (t : Fin (d + 1)) :
+    ∃ S : Fin 2 → Finset (Fin nI), (∀ u, (S u).card < nI) ∧
+      Simulatable (fun x r (j : {j // j ≠ t}) => G.output x r k j) S := by
+  classical
+  let P : Finset W := (Finset.univ.erase t).image (G.out k)
+  have hP : P.card ≤ d := Finset.card_image_le.trans (by simp)
+  obtain ⟨S, hS, hs⟩ := hni P hP
+  refine ⟨S, fun u => (hS u).trans_lt hd, ?_⟩
+  exact hs.comp fun o (j : {j // j ≠ t}) => o ⟨G.out k j, Finset.mem_image_of_mem _
+    (Finset.mem_erase.mpr ⟨j.2, Finset.mem_univ _⟩)⟩
+
+end Omit
 
 section Bound
 
 variable {R V W : Type*} [Fintype R] [AddCommGroup V] [Fintype V] [DecidableEq V]
 variable {κ : Type*} {d nI : ℕ} {mul : V → V → V}
 
-/-- Let `G` be a gadget with `d + 1` shares for the output `k`. Assume that the output `k` is a
-product `mul` of the two secrets for additive sharings, and that `G` is `d`-non-interfering (in the
-sense of the paper of Belaïd et al.). Then `|V| ^ d` divides the size of the sample space. -/
+/-- Let `V` be a finite abelian group, and let `mul : V → V → V` be a function with `mul 0 β = 0`
+for each `β` and `mul α 0 = 0` for each `α`, such that each element of `V` is a value of `mul`.
+Let `G` be a gadget with more than `d` shares for each input and with `d + 1` shares for the output
+`k`. Assume that, for each input and each value of the randomness, the sum of the shares of the
+output `k` is `mul` of the two secrets. If `G` is `d`-non-interfering (`IsLooseNI`), then `|V| ^ d`
+divides the size of the sample space. If the sample space is empty, then the statement is
+`|V| ^ d ∣ 0`. -/
 theorem card_pow_dvd_card_of_isLooseNI (G : Gadget (Fin 2) κ nI (d + 1) V R W) (k : κ)
     (hd : d < nI) (hzero_mul : ∀ β, mul 0 β = 0) (hmul_zero : ∀ α, mul α 0 = 0)
     (hsurj : ∀ γ, ∃ α β, mul α β = γ)
     (hsum : ∀ x r, ∑ j, G.wire (G.out k j) x r = mul (∑ i, x 0 i) (∑ i, x 1 i))
     (hni : IsLooseNI G d) : Fintype.card V ^ d ∣ Fintype.card R := by
-  classical
-  have hsim (t : Fin (d + 1)) : ∃ S : Fin 2 → Finset (Fin nI), (∀ u, (S u).card < nI) ∧
-      Simulatable (fun x r (j : {j // j ≠ t}) => G.output x r k j) S := by
-    let P : Finset W := (Finset.univ.erase t).image (G.out k)
-    have hP : P.card ≤ d := Finset.card_image_le.trans (by simp)
-    obtain ⟨S, hS, hs⟩ := hni P hP
-    refine ⟨S, fun u => (hS u).trans_lt hd, ?_⟩
-    exact hs.comp fun o (j : {j // j ≠ t}) => o ⟨G.out k j, Finset.mem_image_of_mem _
-      (Finset.mem_erase.mpr ⟨j.2, Finset.mem_univ _⟩)⟩
-  have h := outputs_isUniform (c := fun x r => G.output x r k) hzero_mul hmul_zero hsurj hsum hsim 0
+  have h := outputs_isUniform (c := fun x r => G.output x r k) hzero_mul hmul_zero hsurj hsum
+    (simulatable_outputs_ne G k hd hni) 0
   rw [Fintype.card_fun, Fintype.card_fin] at h
   exact ⟨_, (Nat.mul_comm _ _).trans h |>.symm⟩
 
-/-- The bound `d ≤ m` for a gadget with `m` random elements. -/
+/-- The bound `d ≤ m` for a gadget with `m` uniform random elements of `V`.
+The hypotheses are the hypotheses of `card_pow_dvd_card_of_isLooseNI` for the sample space
+`Fin m → V`. The group `V` must have two or more elements. -/
 theorem le_randomness_of_isLooseNI [Nontrivial V] {m : ℕ}
     (G : Gadget (Fin 2) κ nI (d + 1) V (Fin m → V) W) (k : κ)
     (hd : d < nI) (hzero_mul : ∀ β, mul 0 β = 0) (hmul_zero : ∀ α, mul α 0 = 0)
@@ -232,18 +307,31 @@ theorem le_randomness_of_isLooseNI [Nontrivial V] {m : ℕ}
   rw [Fintype.card_fun, Fintype.card_fin] at h
   exact (Nat.pow_dvd_pow_iff_le_right Fintype.one_lt_card).mp h
 
-/-- Let `G` be a multiplication gadget over a finite commutative ring, for example a finite field,
-with `d + 1` shares for each input and for the output. If `G` is `d`-non-interfering, then `G` uses
-at least `d` random elements.
+/-- Let `G` be a multiplication gadget over a finite commutative ring with `d + 1` shares for each
+input and for the output. If `G` is `d`-non-interfering, then, for each fixed input `x` and each
+output share `s`, the `d` output shares without share `s` are jointly uniform on `F ^ d`. -/
+theorem isUniform_outputs_of_isLooseNI {F : Type*} [CommRing F] [Fintype F] [DecidableEq F]
+    {G : Gadget (Fin 2) (Fin 1) (d + 1) (d + 1) F R W}
+    (hmul : Implements G (addEncoding (d + 1) F) (addEncoding (d + 1) F) (fun s _ => s 0 * s 1))
+    (hni : IsLooseNI G d) (x : Fin 2 → Fin (d + 1) → F) (s : Fin (d + 1)) :
+    IsUniform (fun r (j : Fin d) => G.output x r 0 (s.succAbove j)) :=
+  outputs_isUniform_at (c := fun x r => G.output x r 0) (mul := (· * ·)) x s
+    (fun γ => ⟨γ, 1, by ring⟩) (fun x r => hmul x r 0)
+    (simulatable_outputs_ne G 0 (Nat.lt_succ_self d) hni)
 
-The theorem has no condition on the form of the output shares and no condition on the random
-values. It gives more than Proposition 5.6 of Belaïd et al. (CRYPTO 2017). -/
+/-- Let `G` be a multiplication gadget over a nontrivial finite commutative ring, for example a
+finite field, with `d + 1` shares for each input and for the output. The randomness of `G` is a
+uniform element of `Fin m → F`. If `G` is `d`-non-interfering, then `d ≤ m`.
+
+The theorem has no condition on the form of the output shares. It does not need probes on the random
+values: a random value is not necessarily on a wire. It gives more than Proposition 5.6 of
+Belaïd et al. (CRYPTO 2017). -/
 theorem le_randomness_of_isNI {F : Type*} [CommRing F] [Nontrivial F] [Fintype F] [DecidableEq F]
     {m : ℕ} {G : Gadget (Fin 2) (Fin 1) (d + 1) (d + 1) F (Fin m → F) W}
     (hmul : Implements G (addEncoding (d + 1) F) (addEncoding (d + 1) F) (fun s _ => s 0 * s 1))
     (hni : IsNI G d) : d ≤ m :=
   le_randomness_of_isLooseNI G 0 (Nat.lt_succ_self d) zero_mul mul_zero
-    (fun γ => ⟨γ, 1, mul_one γ⟩) (fun x r => hmul x r 0) hni.isLooseNI
+    (fun γ => ⟨γ, 1, mul_one γ⟩) (fun x r => hmul x r 0) (isLooseNI_of_isNI hni)
 
 end Bound
 

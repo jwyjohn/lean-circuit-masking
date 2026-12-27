@@ -23,8 +23,16 @@ The gadget has two functions in this library:
 * It satisfies each hypothesis of Proposition 5.6 of Belaïd et al. (CRYPTO 2017), also
   Condition 5.2. Thus the hypotheses are not contradictory
   (`Masking.MultRandomness.proposition_5_6_domMul`).
-* It uses one random element. Thus the lower bound is tight for `d = 1`
+* It uses one random element. Thus the lower bound is tight for `d = 1` and for each modulus `q > 1`
   (`Masking.MultRandomness.niComplexity_mod_one`).
+
+The type `ZMod q` is finite for `q ≠ 0` only. Thus the security statements have the hypothesis
+`NeZero q`. For `q = 1` the type has one element, and the lower bound is not true: no random element
+is necessary. The library gives the instance of a field for `ZMod p` with a prime `p` only. Thus
+Proposition 5.6, which is for fields, applies to prime moduli here.
+
+The gadget with domain-oriented masking is from H. Groß, S. Mangard, T. Korak,
+*Domain-Oriented Masking*, TIS 2016. See `Masking.domAnd`.
 -/
 
 @[expose] public section
@@ -205,7 +213,7 @@ private theorem input_sim (a : Fin 5) :
   · exact local_sim 0 1 (fun _ b => b)
   · exact ⟨fun _ => ∅, by simp, simulatable_of_pointwise fun _ _ _ _ => rfl⟩
 
-/-- The gadget is SNI for the order one. -/
+/-- The gadget is SNI for the order one, for `q ≠ 0`. -/
 theorem domMul_isSNI (q : ℕ) [NeZero q] : IsSNI ((domMul q).toGadget (modInterp q)) 1 := by
   apply isSNI_one_of_wire
   · rintro (_ | (a | j))
@@ -225,15 +233,19 @@ end Security
 
 /-! ### The comparison with the lower bound -/
 
-/-- The hypotheses of Proposition 5.6 hold for the gadget `domMul p` for each prime `p`.
-The proposition gives `1 ≤ 1`. -/
+/-- For a prime `p`, Proposition 5.6 applied to `domMul p` gives `1 ≤ 1`.
+
+The statement of this theorem is trivial. The proof is the information: it applies
+`proposition_5_6` to the hypotheses `domMul_randomOnWires`, `domMul_hasBiaffineOutputs`,
+`domMul_implements`, and `domMul_isSNI`. Thus the hypotheses of the proposition hold for a concrete
+gadget. -/
 theorem proposition_5_6_domMul (p : ℕ) [Fact p.Prime] : (1 + 1) / 2 ≤ (domMul p).randCount :=
   proposition_5_6 (d := 1) (F := ZMod p) (G := (domMul p).toGadget (modInterp p))
     (domMul_randomOnWires p) (domMul_hasBiaffineOutputs p) (domMul_implements p)
-    (domMul_isSNI p).isNI.isLooseNI
+    (isLooseNI_of_isNI (domMul_isSNI p).isNI)
 
-/-- A first-order non-interfering multiplication circuit modulo `q` with two shares needs one random
-element, and one random element is sufficient (`Masking.MultRandomness.domMul`). -/
+/-- Let `q > 1`. A first-order non-interfering multiplication circuit modulo `q` with two shares
+needs one random element, and one random element is sufficient (`Masking.MultRandomness.domMul`). -/
 theorem niComplexity_mod_one (q : ℕ) [NeZero q] [Fact (1 < q)] :
     niComplexity (ι := Fin 2) (κ := Fin 1) (modInterp q) (addEncoding 2 (ZMod q)) (addEncoding 2 (ZMod q))
       (fun s _ => s 0 * s 1) 1 MaskedCircuit.randCount = 1 := by
