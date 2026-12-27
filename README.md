@@ -14,23 +14,41 @@ The project uses Lean 4 only. It has no code in other programming languages.
 
 ## Status
 
-This version is the framework skeleton.
 All definitions are complete and the library compiles.
-Most theorems have a statement and no proof: the proof is `sorry`.
-The work on the proofs is in progress.
+The Lean kernel checks the proof of each theorem, with five exceptions.
+The five exceptions have a statement and no proof: the proof is `sorry`.
 
 | Item | Value |
 | --- | --- |
 | Lean toolchain | `leanprover/lean4:v4.37.1` |
 | Dependencies | Mathlib `v4.37.1`, CSLib `v4.37.1` |
-| Declarations | 580 |
-| Declarations that use `sorry` | 257 |
+| Declarations | 841 |
+| Declarations that use `sorry` | 5 |
 | Declarations that use an axiom outside the trust policy | 0 |
 
 The command `lake exe audit` gives the current values.
 
+The proved results include, for each number of shares `n` and each word size `k`:
+
+- the relations between the notions (`IsSNI.isNI`, `IsPINI.isNI`, `IsNI.isProbingSecure`) and the composition theorems (`IsNI.comp`, `IsSNI.comp`, `IsPINI.comp`);
+- the conversions of Goubin (`goubinB2A_isProbingSecure`, `goubinA2B_isProbingSecure`, `goubinSNI_isSNI`);
+- the refresh gadgets (`refreshMasks_isNI`, `fullRefresh_isSNI`);
+- the ISW multiplication (`iswMul_isSNI`);
+- the high-order conversion of Bettale, Coron, and Zeitoun (`bczB2A_implements`, `bczB2A_isSNI`).
+
+The five statements without a proof are:
+
+- `xorGadget_not_isSNI`
+- `refreshMasks_three_not_isSNI`
+- `goubinB2A_not_isNI`
+- `domAnd_not_isPINI`
+- `iswMul_not_isPINI`
+
+Each of the five says that a gadget does **not** have a security notion.
+
 Each theorem statement about a concrete gadget agrees with a check by evaluation on small parameters.
 See [MaskingTest](MaskingTest.lean).
+The report on the proofs is in [docs/proofs/REPORT.md](docs/proofs/REPORT.md).
 
 ## Build
 
@@ -71,6 +89,8 @@ Use `lake exe audit --sorry` to print each declaration that uses `sorry`.
 | `Masking/Gadgets` | Share-wise XOR and addition. `RefreshMasks` and the full refresh. The ISW multiplication. The first-order AND gadget with domain-oriented masking. The conversions of Goubin. The high-order conversion of Bettale, Coron, and Zeitoun. |
 | `MaskingTest` | Checks by evaluation with `#guard`. |
 | `Audit.lean` | The axiom audit program. |
+| `docs/proofs` | The report on the proofs. |
+| `docs/research` | Notes on the literature: formal verification of masking, conversion algorithms, security notions, lower bounds, and possible research directions. |
 
 ## Design
 
@@ -126,7 +146,8 @@ def goubinB2ABody (k : ℕ) : BuildM (wordSignature k) (1 * 2 + 1) (List (List W
   pure [[a, r]]
 ```
 
-The library states that this circuit is first-order probing secure for each word size, and that it is not non-interfering for two or more bits:
+The library proves that this circuit is first-order probing secure for each word size.
+It states that the circuit is not non-interfering for two or more bits. This second statement has no proof yet.
 
 ```lean
 theorem goubinB2A_isProbingSecure (k : ℕ) :

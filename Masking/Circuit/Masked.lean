@@ -117,14 +117,14 @@ theorem toGadget_wire_input_share [Inhabited V] (c : MaskedCircuit σ ι κ nI n
     (I : Interpretation σ V) (x : ι → Fin nI → V) (r : Fin c.randCount → V)
     (a : Fin c.inputCount) (p : ι × Fin nI) (h : c.src a = .inl p) :
     (c.toGadget I).wire (some (.input a)) x r = x p.1 p.2 := by
-  sorry
+  simp [inputVec, h]
 
 /-- A probe on a circuit input that is a random value gives that random value. -/
 theorem toGadget_wire_input_rand [Inhabited V] (c : MaskedCircuit σ ι κ nI nO)
     (I : Interpretation σ V) (x : ι → Fin nI → V) (r : Fin c.randCount → V)
     (a : Fin c.inputCount) (q : Fin c.randCount) (h : c.src a = .inr q) :
     (c.toGadget I).wire (some (.input a)) x r = r q := by
-  sorry
+  simp [inputVec, h]
 
 end MaskedCircuit
 
@@ -186,13 +186,28 @@ theorem wellFormed_of_buildOk (m nI nO o randCount : ℕ)
     (body : BuildM σ (m * nI + randCount) (List (List WireId)))
     (h : buildOk m nI nO o randCount body = true) :
     (build m nI nO o randCount body).WellFormed := by
-  sorry
+  simp only [buildOk, Bool.and_eq_true, beq_iff_eq, List.all_eq_true] at h
+  intro k j
+  have hk : k.val < body.run'.1.length := h.1.2.symm ▸ k.isLt
+  have hl := h.2 _ (List.getElem_mem hk)
+  have hj : j.val < body.run'.1[k.val].length := hl.1.symm ▸ j.isLt
+  simp only [build, List.getElem?_eq_getElem hk, Option.bind_some,
+    List.getElem?_eq_getElem hj]
+  exact hl.2 _ (List.getElem_mem hj)
 
 /-- The standard layout has each share and each random value. -/
 theorem complete_build (m nI nO o randCount : ℕ)
     (body : BuildM σ (m * nI + randCount) (List (List WireId))) :
     (build m nI nO o randCount body).Complete := by
-  sorry
+  intro y
+  cases y with
+  | inl p =>
+    refine ⟨finSumFinEquiv (.inl (finProdFinEquiv p)), ?_⟩
+    simp [build, stdSrc]
+  | inr q =>
+    refine ⟨finSumFinEquiv (.inr q), ?_⟩
+    simp [build, stdSrc]
+    rfl
 
 end MaskedCircuit
 
@@ -200,12 +215,17 @@ end MaskedCircuit
 theorem stdSrc_shareId (m nI randCount : ℕ) (i : Fin m) (j : Fin nI)
     (h : shareId nI i j < m * nI + randCount) :
     stdSrc m nI randCount ⟨shareId nI i j, h⟩ = .inl (i, j) := by
-  sorry
+  have e : (⟨shareId nI i j, h⟩ : Fin (m * nI + randCount)) =
+      Fin.castAdd randCount (finProdFinEquiv (i, j)) := by
+    apply Fin.ext
+    exact Nat.add_comm _ _
+  simp [e, stdSrc]
 
 /-- In the standard layout, the circuit input `randId m nI q` is random value `q`. -/
 theorem stdSrc_randId (m nI randCount : ℕ) (q : Fin randCount)
     (h : randId m nI q < m * nI + randCount) :
     stdSrc m nI randCount ⟨randId m nI q, h⟩ = .inr q := by
-  sorry
+  change stdSrc m nI randCount (Fin.natAdd (m * nI) q) = _
+  simp [stdSrc]
 
 end Masking

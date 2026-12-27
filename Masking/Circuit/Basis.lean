@@ -137,7 +137,7 @@ def WordOp.IsAddAffine {k : ℕ} : WordOp k → Bool
 /-- The bitwise complement is the subtraction from the all-ones word.
 Thus `not` is affine for arithmetic masking also, but `IsAddAffine` does not include it. -/
 theorem not_eq_allOnes_sub {k : ℕ} (x : BitVec k) : ~~~x = BitVec.allOnes k - x := by
-  sorry
+  exact (BitVec.allOnes_sub_eq_not x).symm
 
 /-! ### Arithmetic basis modulo `q` -/
 

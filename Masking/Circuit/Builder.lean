@@ -186,29 +186,43 @@ end Bit
 /-- `resolve` succeeds exactly for the identifiers below `inputCount + size`. -/
 theorem resolve_isSome_iff (inputCount size : ℕ) (id : WireId) :
     (resolve inputCount size id).isSome ↔ id < inputCount + size := by
-  sorry
+  unfold resolve
+  by_cases hi : id < inputCount
+  · simp [hi, Nat.lt_of_lt_of_le hi (Nat.le_add_right inputCount size)]
+  · simp [hi, Nat.sub_lt_iff_lt_add (Nat.le_of_not_gt hi), Nat.add_comm size inputCount]
 
 /-- `resolve` is the inverse of `Wire.toId`. -/
 theorem resolve_toId {size : ℕ} (w : Wire inputCount size) :
     resolve inputCount size (Wire.toId w) = some w := by
-  sorry
+  cases w with
+  | input i => simp [Wire.toId, resolve, i.isLt]
+  | gate j => simp [Wire.toId, resolve, j.isLt]
 
 /-- `Wire.toId` is the inverse of `resolve`. -/
 theorem toId_of_resolve {size : ℕ} {id : WireId} {w : Wire inputCount size}
     (h : resolve inputCount size id = some w) : Wire.toId w = id := by
-  sorry
+  unfold resolve at h
+  split at h <;> rename_i hi
+  · cases h
+    rfl
+  · split at h
+    · cases h
+      exact Nat.add_sub_of_le (Nat.le_of_not_gt hi)
+    · contradiction
 
 /-- A well-formed gate increases the gate count by one and keeps the flag. -/
 theorem emit_size_of_wellFormed (op : σ.Op) (args : Fin (σ.Arity op) → WireId)
     (s : BuildState σ inputCount) (h : ∀ i, args i < inputCount + s.size) :
     (emit op args s).2.size = s.size + 1 ∧ (emit op args s).2.ok = s.ok ∧
       (emit op args s).1 = inputCount + s.size := by
-  sorry
+  have valid := fun i => (resolve_isSome_iff _ _ _).2 (h i)
+  simp [emit, valid]
 
 /-- The gate count does not decrease. -/
 theorem emit_size_ge (op : σ.Op) (args : Fin (σ.Arity op) → WireId)
     (s : BuildState σ inputCount) : s.size ≤ (emit op args s).2.size := by
-  sorry
+  unfold emit
+  split <;> simp
 
 /-- After a well-formed gate, the value of each old wire does not change. -/
 theorem emit_trace_old {U : Type*} (I : Interpretation σ U) (op : σ.Op)
@@ -216,7 +230,16 @@ theorem emit_trace_old {U : Type*} (I : Interpretation σ U) (op : σ.Op)
     (id : WireId) (w : Wire inputCount s.size) (hw : resolve inputCount s.size id = some w) :
     ∃ w', resolve inputCount (emit op args s).2.size id = some w' ∧
       (emit op args s).2.program.trace I x w' = s.program.trace I x w := by
-  sorry
+  unfold emit
+  by_cases valid : ∀ i, (resolve inputCount s.size (args i)).isSome
+  · rw [dite_eq_left valid]
+    refine ⟨w.castSucc, ?_, Program.trace_gate_castSucc _ _ _ _ _⟩
+    rw [← toId_of_resolve hw]
+    have e : Wire.toId w = Wire.toId w.castSucc := by cases w <;> rfl
+    rw [e]
+    exact resolve_toId _
+  · rw [dite_eq_right valid]
+    exact ⟨w, hw, rfl⟩
 
 /-- After a well-formed gate, the new wire has the value of the operation on its arguments. -/
 theorem emit_trace_new {U : Type*} (I : Interpretation σ U) (op : σ.Op)
@@ -225,6 +248,17 @@ theorem emit_trace_new {U : Type*} (I : Interpretation σ U) (op : σ.Op)
     (h : ∀ i, resolve inputCount s.size (args i) = some (wires i)) :
     ∃ w', resolve inputCount (emit op args s).2.size (emit op args s).1 = some w' ∧
       (emit op args s).2.program.trace I x w' = I op (fun i => s.program.trace I x (wires i)) := by
-  sorry
+  have valid : ∀ i, (resolve inputCount s.size (args i)).isSome := by
+    intro i
+    rw [h]
+    rfl
+  unfold emit
+  rw [dite_eq_left valid]
+  refine ⟨.gate (Fin.last s.size), resolve_toId (.gate (Fin.last s.size)), ?_⟩
+  have e : (fun i => (resolve inputCount s.size (args i)).get (valid i)) = wires := by
+    funext i
+    simp [h]
+  simp only [e, Program.trace, Wire.elim_gate, Program.eval_gate_last]
+  rfl
 
 end Masking

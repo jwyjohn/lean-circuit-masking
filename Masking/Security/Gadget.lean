@@ -121,16 +121,16 @@ theorem output_apply (G : Gadget ι κ nI nO V R W) (x : ι → Fin nI → V) (r
 
 theorem outWires_mono [DecidableEq W] (G : Gadget ι κ nI nO V R W) {O O' : Finset (κ × Fin nO)}
     (h : O ⊆ O') : G.outWires O ⊆ G.outWires O' := by
-  sorry
+  exact Finset.image_mono _ h
 
 theorem card_outWires_le [DecidableEq W] (G : Gadget ι κ nI nO V R W)
     (O : Finset (κ × Fin nO)) : (G.outWires O).card ≤ O.card := by
-  sorry
+  exact Finset.card_image_le
 
 /-- The number of output wires at the indices in `A` is at most `|κ| * |A|`. -/
 theorem card_outWiresAt_le [DecidableEq W] [Fintype κ] (G : Gadget ι κ nI nO V R W)
     (A : Finset (Fin nO)) : (G.outWiresAt A).card ≤ Fintype.card κ * A.card := by
-  sorry
+  simpa [outWiresAt] using G.card_outWires_le (Finset.univ ×ˢ A)
 
 /-- The outputs of a composition are the outputs of the second gadget on the outputs of the
 first gadget. -/
