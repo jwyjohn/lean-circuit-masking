@@ -26,6 +26,16 @@ public import Masking.Gadgets.Mult
 public import Masking.Gadgets.Goubin
 public import Masking.Gadgets.BCZSimulation
 public import Masking.Gadgets.HighOrderB2A
+public import Masking.Explore.RandomFreeB2A.Execution
+public import Masking.Explore.RandomFreeB2A.Model
+public import Masking.Explore.RandomFreeB2A.BitValues
+public import Masking.Explore.RandomFreeB2A.Bit
+public import Masking.Explore.RandomFreeB2A.WordValues
+public import Masking.Explore.RandomFreeB2A.WordTrace
+public import Masking.Explore.RandomFreeB2A.Word
+public import Masking.Explore.RandomFreeB2A.WordTwo
+public import Masking.Explore.RandomFreeB2A.NonInterference
+public import Masking.Explore.RandomFreeB2A.Composition
 
 /-!
 # Masking
