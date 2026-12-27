@@ -61,7 +61,7 @@ private def matchCounts (k mask target : Nat) (available : List Nat) (pool : Std
       if available.contains v then direct := direct + 1
   return (total, direct)
 
-private def stage (k i : Nat) : Nat × (Nat × Nat) × (Nat × Nat) := Id.run do
+private def stage (k i : Nat) : Nat × (Nat × Nat) × (Nat × Nat) × Bool :=
   let l := fun j => table (k := k) (left j)
   let r := fun j => table (k := k) (right j)
   let out := fun j => table (k := k) (bit goubinPhi j)
@@ -69,20 +69,20 @@ private def stage (k i : Nat) : Nat × (Nat × Nat) × (Nat × Nat) := Id.run do
   let pool := candidates k available
   let ones := (1 <<< (2^(2*k))) - 1
   let target := out (i+1)
-  unless secure k target do panic! "output distribution"
   let u := r i ^^^ l (i+1)
   let v := (if i == 0 then 0 else out i) ^^^ l (i+1)
   let x := l i
   let nx := ones ^^^ x
-  unless pool.contains u && pool.contains v && secure k (x &&& u) && secure k (nx &&& v) &&
-      ((x &&& u) ^^^ (nx &&& v)) == target do panic! "selection"
-  return (pool.size, matchCounts k x target available pool, matchCounts k nx target available pool)
+  let valid := secure k target && pool.contains u && pool.contains v &&
+    secure k (x &&& u) && secure k (nx &&& v) && ((x &&& u) ^^^ (nx &&& v)) == target
+  (pool.size, matchCounts k x target available pool, matchCounts k nx target available pool, valid)
 
 private def search (k : Nat) := (List.range (k-1)).map (stage k)
 
-#guard search 3 == [(134, (1, 0), (4, 1)), (168, (1, 0), (1, 0))]
-#guard search 4 == [(258, (1, 0), (4, 1)), (312, (1, 0), (1, 0)), (384, (1, 0), (1, 0))]
-#guard search 5 == [(422, (1, 0), (4, 1)), (496, (1, 0), (1, 0)),
-    (588, (1, 0), (1, 0)), (690, (1, 0), (1, 0))]
+#guard search 3 == [(134, (1, 0), (4, 1), true), (168, (1, 0), (1, 0), true)]
+#guard search 4 == [(258, (1, 0), (4, 1), true), (312, (1, 0), (1, 0), true),
+    (384, (1, 0), (1, 0), true)]
+#guard search 5 == [(422, (1, 0), (4, 1), true), (496, (1, 0), (1, 0), true),
+    (588, (1, 0), (1, 0), true), (690, (1, 0), (1, 0), true)]
 
 end MaskingTest.RandomFreeB2AAlt.Selection

@@ -108,7 +108,7 @@ theorem bit_zero (hk : 0 < k) : bit (k := k) goubinPhi 0 = left 0 := by
   rw [bit, getLsbD_goubinPhi _ _ 0 hk, borrow_zero, Bool.xor_false]
   rfl
 
-/-- The four gates for the high bit at width two. The third gate negates its first input. -/
+/-- Four gates give the high bit at width two. The third gate computes `¬x ∧ y`. -/
 def twoUpper : BitFn 2 :=
   let t := gate xor (right 0) (left 1)
   let u := gate and (left 0) t
@@ -122,7 +122,7 @@ theorem twoUpper_eq : twoUpper = bit goubinPhi 1 := by
   simp only [twoUpper, gate, left, right]
   cases a.getLsbD 0 <;> cases a.getLsbD 1 <;> cases b.getLsbD 0 <;> rfl
 
-/-- Each of the four gates has an independent output. -/
+/-- The high bit is reachable. The proof uses the four displayed gates and checks each new wire. -/
 theorem twoUpper_reachable : Reachable twoUpper := by
   have a := Reachable.leftBit (k := 2) 0 (by decide)
   have p := Reachable.leftBit (k := 2) 1 (by decide)
@@ -143,6 +143,81 @@ theorem two_conversion : Conversion (k := 2) goubinPhi (fun _ b => b) := by
     exact .leftBit 0 hi
   · rw [← twoUpper_eq]
     exact twoUpper_reachable
+
+/-- At width two, toggling bit one of the second input preserves both first output bits.
+Toggling bit zero of the first input preserves both second output bits. -/
+theorem two_output_toggles : ∀ (a b : BitVec 2) (i : Fin 2),
+    bit goubinPhi i.val a (b ^^^ 2) = bit goubinPhi i.val a b ∧
+    bit (fun _ y => y) i.val (a ^^^ 1) b = bit (fun _ y => y) i.val a b := by
+  decide
+
+namespace Two
+
+/-- The four input wires at width two. -/
+def inputs : List (BitFn 2) := [left 0, left 1, right 0, right 1]
+
+/-- With `basic = true` use the operations of `boolSignature`. A constant ignores
+both arguments and a negation ignores one. Otherwise allow all binary tables. -/
+def Allowed (basic : Bool) (op : Bool → Bool → Bool) : Prop :=
+  basic = false ∨ op = xor ∨ op = and ∨ op = (fun x _ => !x) ∨ op = (fun _ y => !y) ∨
+    op = (fun _ _ => false) ∨ op = (fun _ _ => true)
+
+/-- A straight-line program adds one independent bit per gate. Each argument and
+each output may read any available wire. The index counts the remaining gates. -/
+inductive Program (basic : Bool) (x y : WireFn 2 (BitVec 2)) : ℕ → List (BitFn 2) → Prop where
+  /-- Select the four output bits at no cost. -/
+  | done {ws} (h : bit x 0 ∈ ws ∧ bit x 1 ∈ ws ∧ bit y 0 ∈ ws ∧ bit y 1 ∈ ws) :
+      Program basic x y 0 ws
+  /-- Append a gate. Its two arguments may coincide. -/
+  | step {n ws} (op : Bool → Bool → Bool) (f g : BitFn 2) (ho : Allowed basic op)
+      (hf : f ∈ ws) (hg : g ∈ ws) (hi : Independent (gate op f g))
+      (next : Program basic x y n (gate op f g :: ws)) : Program basic x y (n+1) ws
+
+/-- Some valid output pair has a program within the gate budget. -/
+def Fits (basic : Bool) (budget : ℕ) : Prop :=
+  ∃ x y, ValidPair x y ∧ ∃ n ≤ budget, Program basic x y n inputs
+
+private theorem outputs {ws : List (BitFn 2)} (h : twoUpper ∈ ws)
+    (a : left 0 ∈ ws) (b : right 0 ∈ ws) (q : right 1 ∈ ws) (basic : Bool) :
+    Program basic goubinPhi (fun _ y => y) 0 ws := by
+  apply Program.done
+  rw [bit_zero (by decide), ← twoUpper_eq]
+  exact ⟨a, h, b, q⟩
+
+/-- A four-gate program uses a single gate for `¬x ∧ y`. -/
+theorem four (n : ℕ) (h : 4 ≤ n) : Fits false n := by
+  refine ⟨_, _, phi_valid 2, 4, h, ?_⟩
+  let t := gate xor (right (k := 2) 0) (left 1)
+  let u := gate and (left (k := 2) 0) t
+  let v := gate (fun x y => !x && y) (left (k := 2) 0) (left 1)
+  refine .step xor (right 0) (left 1) (.inl rfl) (by simp [inputs]) (by simp [inputs])
+    (by decide) ?_
+  refine .step and (left 0) t (.inl rfl) (by simp [inputs]) (.head _) (by decide +revert) ?_
+  refine .step (fun x y => !x && y) (left 0) (left 1) (.inl rfl)
+    (by simp [inputs]) (by simp [inputs]) (by decide) ?_
+  refine .step xor u v (.inl rfl) (.tail _ (.head _)) (.head _) twoUpper_reachable.independent ?_
+  exact outputs (.head _) (by simp [inputs]) (by simp [inputs]) (by simp [inputs]) _
+
+/-- A five-gate program uses a separate negation in the Boolean basis. -/
+theorem five (n : ℕ) (h : 5 ≤ n) : Fits true n := by
+  refine ⟨_, _, phi_valid 2, 5, h, ?_⟩
+  let t := gate xor (right (k := 2) 0) (left 1)
+  let u := gate and (left (k := 2) 0) t
+  let neg := gate (fun x _ => !x) (left (k := 2) 0) (left 0)
+  let v := gate and neg (left 1)
+  refine .step xor (right 0) (left 1) (by simp [Allowed]) (by simp [inputs]) (by simp [inputs])
+    (by decide) ?_
+  refine .step and (left 0) t (by simp [Allowed]) (by simp [inputs]) (.head _)
+    (by decide +revert) ?_
+  refine .step (fun x _ => !x) (left 0) (left 0) (by simp [Allowed])
+    (by simp [inputs]) (by simp [inputs]) (by decide) ?_
+  refine .step and neg (left 1) (by simp [Allowed]) (.head _) (by simp [inputs])
+    (by decide +revert) ?_
+  refine .step xor u v (by simp [Allowed]) (.tail _ (.tail _ (.head _))) (.head _)
+    twoUpper_reachable.independent ?_
+  exact outputs (.head _) (by simp [inputs]) (by simp [inputs]) (by simp [inputs]) _
+
+end Two
 
 end RandomFreeB2AAlt
 end Masking

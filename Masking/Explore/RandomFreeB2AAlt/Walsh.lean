@@ -11,7 +11,8 @@ public import Mathlib.Algebra.BigOperators.Ring.Finset
 # One probe on two Boolean shares
 
 The diagonal of the Walsh spectrum is the transform of the conditional signed counts.
-Only the coefficient at the origin can be nonzero for a secret-independent bit.
+For a secret-independent bit, only the coefficient at the origin can be nonzero
+on the diagonal. The criterion places no vanishing condition on other mask pairs.
 -/
 
 @[expose] public section
@@ -29,7 +30,7 @@ def Independent [DecidableEq V] (f : WireFn k V) : Prop :=
   ∀ s t : BitVec k, SameDist (fun a => f a (a ^^^ s)) (fun a => f a (a ^^^ t))
 
 /-- Exhaustive test of independence on finite output types. -/
-instance independentDecidable [DecidableEq V] [Fintype V] (f : WireFn k V) :
+instance Independent.decidable [DecidableEq V] [Fintype V] (f : WireFn k V) :
     Decidable (Independent f) := by
   unfold Independent
   infer_instance
@@ -127,7 +128,7 @@ private theorem inversion (f : WireFn k Bool) (t : BitVec k) :
     rw [← Finset.mul_sum, character_sum (mt BitVec.xor_eq_zero_iff.mp hst), mul_zero]
   · simp
 
-/-- A bit is independent of the secret exactly when all nonzero diagonal masks vanish. -/
+/-- A bit is independent exactly when the coefficient at each nonzero diagonal mask vanishes. -/
 theorem independent_iff_walsh (f : WireFn k Bool) :
     Independent f ↔ ∀ m : BitVec k, m ≠ 0 → walsh f m m = 0 := by
   constructor

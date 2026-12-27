@@ -5,6 +5,7 @@ Released under the MIT license as described in the file LICENSE.
 module
 
 public import Masking.Explore.RandomFreeB2AAlt.Reach
+public import Mathlib.Data.Fintype.Perm
 
 /-!
 # Completeness of the secure bit closure
@@ -13,6 +14,7 @@ At positive width every independent bit is reachable. First, two different bits
 of the uniform first share suffice to evaluate a Boolean predicate of the secret
 under a mask. This gives tests for any one point of each sharing space.
 Finally, a permutation of each sharing space puts the desired points in fixed rows.
+For a valid pair, the first output itself gives a permutation for each secret.
 -/
 
 @[expose] public section
@@ -73,6 +75,12 @@ private theorem masked_safe (hi : i < k) (f : BitVec k → Bool) :
     simp [masked, toggle_self hi, ← BitVec.xor_assoc]
   exact fun s t => (same s).trans (same t).symm
 
+/-- The expression for one output of the masked AND in research note 04, Section 4,
+gives the complement of a selection with control `x` and data `p ⊕ f` and `p`. -/
+theorem masked_and_selection : ∀ x p f : Bool,
+    ((x && (p ^^ f)) ^^ (x || !p)) = !(p ^^ (x && f)) := by
+  decide
+
 private def chooseBit (i j : ℕ) (g f : BitVec k → Bool) : BitFn k :=
   fun a b => a.getLsbD j ^^ (masked i g a b && f (a ^^^ b))
 
@@ -100,7 +108,8 @@ private theorem choose_reachable (hi : i < k) (hj : j < k) (hne : i ≠ j)
   rw [eq]
   exact .combine xor u v (eq ▸ (show Independent (chooseBit i j g f) from h))
 
--- Combine two selections. The extra XOR with bit i keeps the result masked.
+-- Use masked_and_selection with controls q and q ⊕ g, where q is bit i.
+-- The extra XOR with q keeps the result masked.
 private theorem and_reachable (hi : i < k) (hj : j < k) (hne : i ≠ j)
     {f g : BitVec k → Bool} (hf : Reachable (masked j f)) (hg : Reachable (masked i g)) :
     Reachable (masked i (fun s => f s && g s)) := by
@@ -263,6 +272,76 @@ theorem conversion_iff_valid (x y : WireFn k (BitVec k)) :
   have hk : 0 < k := by omega
   rw [reachable_iff_independent hk, reachable_iff_independent hk]
   exact ⟨h.2.1.map (·.getLsbD i), h.2.2.map (·.getLsbD i)⟩
+
+variable {x y : WireFn k (BitVec k)}
+
+/-- At each secret, the first output of a valid pair permutes the possible first inputs. -/
+theorem ValidPair.bijective (h : ValidPair x y) (s : BitVec k) :
+    Function.Bijective (fun a => x a (a ^^^ s)) := by
+  refine (Fintype.bijective_iff_surjective_and_card _).mpr ⟨?_, rfl⟩
+  intro u
+  -- Keep one value of the second output and choose the secret that forces the first.
+  let t := u + y 0 0
+  obtain ⟨e, he⟩ := (h.2.2 0 t).exists_equiv
+  obtain ⟨d, hd⟩ := (h.2.1 t s).exists_equiv
+  refine ⟨d (e 0), (hd (e 0)).trans ?_⟩
+  have sum := h.1 (e 0) (e 0 ^^^ t)
+  simp only [he, ← BitVec.xor_assoc, BitVec.xor_self, BitVec.zero_xor] at sum
+  exact add_right_cancel sum
+
+/-- Each of the two arithmetic shares of a valid pair is uniform at each secret. -/
+theorem ValidPair.uniform (h : ValidPair x y) (s : BitVec k) :
+    IsUniform (fun a => x a (a ^^^ s)) ∧ IsUniform (fun a => y a (a ^^^ s)) := by
+  have hx := isUniform_of_bijective (h.bijective s)
+  have eq : (fun a => y a (a ^^^ s)) = (s - ·) ∘ (fun a => x a (a ^^^ s)) := by
+    funext a
+    apply eq_sub_iff_add_eq.mpr
+    rw [add_comm, h.1, ← BitVec.xor_assoc, BitVec.xor_self, BitVec.zero_xor]
+  rw [eq]
+  exact ⟨hx, hx.comp_bijective (Function.Involutive.bijective (by intro a; simp))⟩
+
+/-- Any family of permutations gives a valid pair by subtraction from the secret. -/
+theorem validPair_of_permutations (e : BitVec k → Equiv.Perm (BitVec k)) :
+    ValidPair (fun a b => e (a ^^^ b) a) (fun a b => (a ^^^ b) - e (a ^^^ b) a) := by
+  have uniform (s : BitVec k) := isUniform_of_bijective (e s).bijective
+  have sub (s : BitVec k) : Function.Bijective (s - ·) :=
+    Function.Involutive.bijective (by intro a; simp)
+  refine ⟨fun a b => by simp, fun s t => ?_, fun s t => ?_⟩
+  · simpa [← BitVec.xor_assoc] using (uniform s).sameDist (uniform t)
+  · simpa [← BitVec.xor_assoc, Function.comp_def] using
+      ((uniform s).comp_bijective (sub s)).sameDist ((uniform t).comp_bijective (sub t))
+
+/-- Ordered valid pairs correspond exactly to one permutation per secret. -/
+noncomputable def validPairEquiv (k : ℕ) :
+    {p : WireFn k (BitVec k) × WireFn k (BitVec k) // ValidPair p.1 p.2} ≃
+      (BitVec k → Equiv.Perm (BitVec k)) where
+  toFun p s := Equiv.ofBijective _ (p.property.bijective s)
+  invFun e := ⟨(fun a b => e (a ^^^ b) a, fun a b => (a ^^^ b) - e (a ^^^ b) a),
+    validPair_of_permutations e⟩
+  left_inv p := by
+    apply Subtype.ext
+    apply Prod.ext
+    · funext a b
+      change p.val.1 a (a ^^^ (a ^^^ b)) = _
+      simp [← BitVec.xor_assoc]
+    · funext a b
+      change (a ^^^ b) - p.val.1 a (a ^^^ (a ^^^ b)) = _
+      simp only [← BitVec.xor_assoc, BitVec.xor_self, BitVec.zero_xor]
+      rw [← p.property.1, add_sub_cancel_left]
+  right_inv e := by
+    funext s
+    apply Equiv.ext
+    intro a
+    change e (a ^^^ (a ^^^ s)) a = _
+    simp [← BitVec.xor_assoc]
+
+open scoped Classical in
+/-- For `N = 2^k` there are exactly `(N!)^N` ordered valid pairs. -/
+theorem card_validPair (k : ℕ) :
+    Fintype.card {p : WireFn k (BitVec k) × WireFn k (BitVec k) // ValidPair p.1 p.2} =
+      Nat.factorial (2 ^ k) ^ (2 ^ k) := by
+  rw [Fintype.card_congr (validPairEquiv k), Fintype.card_fun, Fintype.card_perm,
+    Fintype.card_congr (BitVec.equivFin (m := k)).toEquiv, Fintype.card_fin]
 
 end RandomFreeB2AAlt
 end Masking

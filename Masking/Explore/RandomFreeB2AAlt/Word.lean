@@ -5,14 +5,19 @@ Released under the MIT license as described in the file LICENSE.
 module
 
 public import Masking.Explore.RandomFreeB2AAlt.Conversion
+public import Masking.Explore.RandomFreeB2AAlt.Completeness
 import Masking.Circuit.Execution
 import Mathlib.Tactic.FinCases
 
 /-!
 # A word circuit with no fresh randomness
 
-The circuit stores the low bits of the first output together. Each selection uses
-one position in a word. Every shift acts on one share or on a completed prefix.
+The circuit stores the low bits of the first output together. Every shift acts on
+one share or on a completed prefix. After isolation, the selector, data, arms and
+their XOR use only position `i+1`.
+
+For arbitrary valid output pairs, a separate existence proof implements each
+reachable bit in position zero. It packs the bits of each independent word in order.
 -/
 
 @[expose] public section
@@ -27,7 +32,7 @@ variable {k : ℕ}
 /-- A word computation with two input wires and one result wire. -/
 abbrev Action (k : ℕ) := BuildM (wordSignature k) 2 WireId
 
-/-- Move the preceding bit to the position selected by the mask. -/
+/-- Shift the full word left once, then isolate the position selected by the mask. -/
 def move (x m : WireId) : Action k := do
   let y ← Word.shl x 1
   Word.and y m
@@ -104,16 +109,23 @@ private theorem isolate (x : BitVec k) (i : ℕ) :
     cases he : x[i] <;> simp [cell, BitVec.getLsbD_eq_getElem hj, he]
   · by_cases he : x.getLsbD i = true <;> simp [cell, he, h]
 
-private theorem low_succ {j : ℕ} (hj : j < k) (a b : BitVec k) :
-    low j a b ^^^ place j (bit goubinPhi j) a b = low (j+1) a b := by
+private def lowBits (f : Value k) (n : ℕ) : Value k :=
+  fun a b => ((f a b).setWidth n).setWidth k
+
+private theorem lowBits_succ (f : Value k) {j : ℕ} (hj : j < k) (a b : BitVec k) :
+    lowBits f j a b ^^^ place j (bit f j) a b = lowBits f (j+1) a b := by
   apply BitVec.eq_of_getLsbD_eq
   intro i hi
-  simp only [place, bit, ← isolate, low, BitVec.getLsbD_xor, BitVec.getLsbD_and,
+  simp only [place, bit, ← isolate, lowBits, BitVec.getLsbD_xor, BitVec.getLsbD_and,
     BitVec.getLsbD_twoPow, BitVec.getLsbD_setWidth, hj, hi, decide_true, Bool.true_and]
   rcases lt_trichotomy i j with h | rfl | h
   · simp [h, h.ne', Nat.lt_succ_of_lt h]
   · simp
   · simp [h.ne, Nat.not_lt.mpr h.le, Nat.not_lt.mpr h]
+
+private theorem low_succ {j : ℕ} (hj : j < k) (a b : BitVec k) :
+    low j a b ^^^ place j (bit goubinPhi j) a b = low (j+1) a b :=
+  lowBits_succ goubinPhi hj a b
 
 private def read (s : State k) (w : WireId) : Value k :=
   fun a b => Word.valAt s ![a,b] w
@@ -163,26 +175,26 @@ private theorem finishGate {code : Action k} (hs : Safe s)
       funext fun a => funext (v a)]
     exact hf
 
-private theorem runConst (hs : Safe s) (c : BitVec k) :
+private theorem run_const (hs : Safe s) (c : BitVec k) :
     Runs s (Word.const c) 1 0 (fun _ _ => c) := by
   obtain ⟨t, e, h, v⟩ := Word.run_const s c
   exact finishGate hs e h (fun _ _ => .refl _) (fun a b => v ![a,b])
 
-private theorem runAnd (hs : Safe s) (hx : Holds s w x) (hy : Holds s u y)
+private theorem run_and (hs : Safe s) (hx : Holds s w x) (hy : Holds s u y)
     (hf : Independent f) (he : ∀ a b, x a b &&& y a b = f a b) :
     Runs s (Word.and w u) 1 1 f := by
   obtain ⟨t, e, h, v⟩ := Word.run_and s hx.valid hy.valid
   refine finishGate hs e h hf fun a b => (v ![a,b]).trans ?_
   exact (congrArg₂ (· &&& ·) (hx.value a b) (hy.value a b)).trans (he a b)
 
-private theorem runXor (hs : Safe s) (hx : Holds s w x) (hy : Holds s u y)
+private theorem run_xor (hs : Safe s) (hx : Holds s w x) (hy : Holds s u y)
     (hf : Independent f) (he : ∀ a b, x a b ^^^ y a b = f a b) :
     Runs s (Word.xor w u) 1 0 f := by
   obtain ⟨t, e, h, v⟩ := Word.run_xor s hx.valid hy.valid
   refine finishGate hs e h hf fun a b => (v ![a,b]).trans ?_
   exact (congrArg₂ (· ^^^ ·) (hx.value a b) (hy.value a b)).trans (he a b)
 
-private theorem runMove {i : ℕ} (hi : i+1 < k) (hs : Safe s) (hx : Holds s w x)
+private theorem run_move {i : ℕ} (hi : i+1 < k) (hs : Safe s) (hx : Holds s w x)
     (hm : Holds s u (fun _ _ => BitVec.twoPow k (i+1))) :
     Runs s (move w u) 2 1 (place (i+1) (bit x i)) := by
   obtain ⟨t, e, h, v⟩ := Word.run_shl s hx.valid 1
@@ -193,7 +205,7 @@ private theorem runMove {i : ℕ} (hi : i+1 < k) (hs : Safe s) (hx : Holds s w x
   obtain ⟨z, t, ez, hz, safe, vz⟩ := hs'
   have hp : Independent (place (i+1) (bit x i)) :=
     (hx.safe hs).map (fun a => cell (i+1) (a.getLsbD i))
-  obtain ⟨r, u', er, hr, sr, vr⟩ := runAnd safe vz (hm.after hz) hp (by
+  obtain ⟨r, u', er, hr, sr, vr⟩ := run_and safe vz (hm.after hz) hp (by
     intro a b
     rw [isolate, BitVec.getLsbD_shiftLeft]
     simp [place, bit, hi])
@@ -203,7 +215,7 @@ private theorem runMove {i : ℕ} (hi : i+1 < k) (hs : Safe s) (hx : Holds s w x
 private theorem place_safe (i : ℕ) {z : BitFn k} (h : Independent z) :
     Independent (place i z) := h.map (cell i)
 
-private theorem runExtend {i : ℕ} (hi : i+1 < k) (hs : Safe s)
+private theorem run_extend {i : ℕ} (hi : i+1 < k) (hs : Safe s)
     (prev : Holds s w (low (i+1))) : Runs s (extend i w) 15 6 (low (i+2)) := by
   have take := take_independent hi
   have keep := keep_independent hi
@@ -219,42 +231,42 @@ private theorem runExtend {i : ℕ} (hi : i+1 < k) (hs : Safe s)
     place_safe _ (take.map (fun z => !z.1))
   have hSafe : Independent (place (i+1) (keepArm (k := k) i)) :=
     place_safe _ (keep.map (fun z => !z.1 && z.2))
-  obtain ⟨m, s₁, e₁, h₁, safe₁, vm⟩ := runConst hs (BitVec.twoPow k (i+1))
-  obtain ⟨a, s₂, e₂, h₂, safe₂, va⟩ := runMove hi safe₁ (holds_first _) vm
-  obtain ⟨b, s₃, e₃, h₃, safe₃, vb⟩ := runMove hi safe₂ (holds_second _) (vm.after h₂)
+  obtain ⟨m, s₁, e₁, h₁, safe₁, vm⟩ := run_const hs (BitVec.twoPow k (i+1))
+  obtain ⟨a, s₂, e₂, h₂, safe₂, va⟩ := run_move hi safe₁ (holds_first _) vm
+  obtain ⟨b, s₃, e₃, h₃, safe₃, vb⟩ := run_move hi safe₂ (holds_second _) (vm.after h₂)
   have h₂₃ := h₂.trans h₃
-  obtain ⟨c, s₄, e₄, h₄, safe₄, vc⟩ := runMove hi safe₃
+  obtain ⟨c, s₄, e₄, h₄, safe₄, vc⟩ := run_move hi safe₃
     (prev.after (h₁.trans h₂₃)) (vm.after h₂₃)
   have old : bit (low (k := k) (i+1)) i = bit goubinPhi i :=
     funext fun x => funext (low_bit (by omega) (Nat.lt_succ_self i) x)
   rw [old] at vc
   have vm₄ := vm.after (h₂₃.trans h₄)
-  obtain ⟨p, s₅, e₅, h₅, safe₅, vp⟩ := runAnd safe₄ (holds_first _) vm₄ padSafe
+  obtain ⟨p, s₅, e₅, h₅, safe₅, vp⟩ := run_and safe₄ (holds_first _) vm₄ padSafe
     (fun x _ => isolate x (i+1))
-  obtain ⟨t, s₆, e₆, h₆, safe₆, vt⟩ := runXor safe₅ (vb.after (h₄.trans h₅)) vp takeSafe
+  obtain ⟨t, s₆, e₆, h₆, safe₆, vt⟩ := run_xor safe₅ (vb.after (h₄.trans h₅)) vp takeSafe
     (fun x y => cell_xor (i+1) (right i x y) (left (i+1) x y))
-  obtain ⟨u, s₇, e₇, h₇, safe₇, vu⟩ := runXor safe₆ (vc.after (h₅.trans h₆)) (vp.after h₆)
+  obtain ⟨u, s₇, e₇, h₇, safe₇, vu⟩ := run_xor safe₆ (vc.after (h₅.trans h₆)) (vp.after h₆)
     keepSafe (fun x y => cell_xor (i+1) (bit goubinPhi i x y) (left (i+1) x y))
   have h₅₇ := (h₅.trans h₆).trans h₇
   have va₇ := va.after ((h₃.trans h₄).trans h₅₇)
-  obtain ⟨g, s₈, e₈, h₈, safe₈, vg⟩ := runAnd safe₇ va₇ (vt.after h₇) gSafe
+  obtain ⟨g, s₈, e₈, h₈, safe₈, vg⟩ := run_and safe₇ va₇ (vt.after h₇) gSafe
     (fun x y => cell_and (i+1) (left i x y) (takeData i x y))
-  obtain ⟨n, s₉, e₉, h₉, safe₉, vn⟩ := runXor safe₈ (va₇.after h₈)
+  obtain ⟨n, s₉, e₉, h₉, safe₉, vn⟩ := run_xor safe₈ (va₇.after h₈)
     (vm₄.after (h₅₇.trans h₈)) negSafe (by
       intro x y
       change cell (k := k) (i+1) (left i x y) ^^^ cell (i+1) true = cell (i+1) (!left i x y)
       rw [cell_xor, Bool.xor_true])
-  obtain ⟨h, s₁₀, e₁₀, h₁₀, safe₁₀, vh⟩ := runAnd safe₉ vn (vu.after (h₈.trans h₉)) hSafe
+  obtain ⟨h, s₁₀, e₁₀, h₁₀, safe₁₀, vh⟩ := run_and safe₉ vn (vu.after (h₈.trans h₉)) hSafe
     (fun x y => cell_and (i+1) (!left i x y) (keepData i x y))
   have outSafe := place_safe (i+1) (bit_reachable hi).independent
   obtain ⟨out, s₁₁, e₁₁, h₁₁, safe₁₁, vo⟩ :=
-    runXor safe₁₀ (vg.after (h₉.trans h₁₀)) vh outSafe (by
+    run_xor safe₁₀ (vg.after (h₉.trans h₁₀)) vh outSafe (by
       rw [bit_succ hi]
       exact fun x y => cell_xor _ (takeArm i x y) (keepArm i x y))
   have before := (((h₁.trans h₂₃).trans h₄).trans h₅₇).trans
     ((h₈.trans h₉).trans (h₁₀.trans h₁₁))
   obtain ⟨z, s₁₂, e₁₂, h₁₂, safe₁₂, vz⟩ :=
-    runXor safe₁₁ (prev.after before) vo (low_safe (i+2)) (low_succ hi)
+    run_xor safe₁₁ (prev.after before) vo (low_safe (i+2)) (low_succ hi)
   refine ⟨z, s₁₂, ?_, before.trans h₁₂, safe₁₂, vz⟩
   simp only [extend, BuildM.bind_apply, e₁, e₂, e₃, e₄, e₅, e₆, e₇, e₈, e₉, e₁₀, e₁₁, e₁₂]
 
@@ -272,18 +284,18 @@ private theorem low_zero : low (k := k) 0 = fun _ _ => 0 := by
   intro i hi
   simp [low]
 
-private theorem runCollect (hs : Safe s) (n : ℕ) (hn : n ≤ k) :
+private theorem run_collect (hs : Safe s) (n : ℕ) (hn : n ≤ k) :
     Runs s (collect k n) (gates n) (nonlinear n) (low n) := by
   induction n with
   | zero =>
     rw [low_zero]
-    exact runConst hs _
+    exact run_const hs _
   | succ n ih =>
     cases n with
     | zero =>
-      obtain ⟨m, t, em, hm, st, vm⟩ := runConst hs (BitVec.twoPow k 0)
+      obtain ⟨m, t, em, hm, st, vm⟩ := run_const hs (BitVec.twoPow k 0)
       obtain ⟨z, u, ez, hz, su, vz⟩ :=
-        runAnd st (holds_first _) vm (low_safe 1) (by
+        run_and st (holds_first _) vm (low_safe 1) (by
           intro a b
           have h := low_succ (show 0 < k from hn) a b
           simp [low_zero, bit_zero hn] at h
@@ -292,7 +304,7 @@ private theorem runCollect (hs : Safe s) (n : ℕ) (hn : n ≤ k) :
       simp only [collect, BuildM.bind_apply, em, ez]
     | succ i =>
       obtain ⟨p, t, ep, hp, st, vp⟩ := ih (by omega)
-      obtain ⟨z, u, ez, hz, su, vz⟩ := runExtend hn st vp
+      obtain ⟨z, u, ez, hz, su, vz⟩ := run_extend hn st vp
       refine ⟨z, u, ?_, (hp.trans hz).cast ?_ rfl ?_, su, vz⟩
       · simp only [collect, BuildM.bind_apply, ep, ez]
       · simp only [gates]
@@ -300,20 +312,24 @@ private theorem runCollect (hs : Safe s) (n : ℕ) (hn : n ≤ k) :
       · simp only [nonlinear]
         omega
 
+private theorem empty_safe (k : ℕ) : Safe (BuildState.empty (wordSignature k) 2) := by
+  let s := BuildState.empty (wordSignature k) 2
+  change Safe s
+  intro i hi
+  change i < 2 at hi
+  rcases show i = 0 ∨ i = 1 by omega with rfl | rfl
+  · rw [show read s 0 = first from funext fun a => funext ((holds_first s).value a)]
+    exact first_independent k
+  · rw [show read s 1 = second from funext fun a => funext ((holds_second s).value a)]
+    exact second_independent k
+
 private theorem body_run (k : ℕ) :
     ∃ w t, (wordBody k).run' = ([[w,1]], t) ∧ t.size = gates k ∧
       t.ok = true ∧ t.nextRand = 0 ∧ Safe t ∧ Holds t w goubinPhi ∧
       countOps t.program (fun op => !op.IsXorAffine) = nonlinear k := by
   let s := BuildState.empty (wordSignature k) 2
-  have hs : Safe s := by
-    intro i hi
-    change i < 2 at hi
-    rcases show i = 0 ∨ i = 1 by omega with rfl | rfl
-    · rw [show read s 0 = first from funext fun a => funext ((holds_first s).value a)]
-      exact first_independent k
-    · rw [show read s 1 = second from funext fun a => funext ((holds_second s).value a)]
-      exact second_independent k
-  obtain ⟨w, t, e, h, st, v⟩ := runCollect hs k le_rfl
+  have hs : Safe s := empty_safe k
+  obtain ⟨w, t, e, h, st, v⟩ := run_collect hs k le_rfl
   have hl : low (k := k) k = goubinPhi := by funext a b; simp [low]
   rw [hl] at v
   refine ⟨w, t, ?_, ?_, h.ok, h.rand, st, v, ?_⟩
@@ -335,7 +351,7 @@ theorem wordCircuit_buildOk (k : ℕ) :
   · exact v.valid
   · exact (holds_second t).valid
 
-/-- The initial bit costs two gates. Each additional bit costs fifteen. -/
+/-- Width zero costs one constant. The first bit costs two gates and each later bit costs fifteen. -/
 theorem wordCircuit_size (k : ℕ) :
     (wordCircuit k).size = if k = 0 then 1 else 2 + 15 * (k-1) := by
   obtain ⟨w, t, e, h, _⟩ := body_run k
@@ -345,7 +361,8 @@ theorem wordCircuit_size (k : ℕ) :
   rw [h]
   cases k <;> simp [gates]
 
-/-- The initial bit uses one AND. Each additional bit uses six AND gates. -/
+/-- The `xorNonlinearCount` is zero at width zero. It counts one operation for the
+first bit and six for each later bit. Inspection of the builder identifies these as ANDs. -/
 theorem wordCircuit_xorNonlinearCount (k : ℕ) :
     (wordCircuit k).xorNonlinearCount = if k = 0 then 0 else 1 + 6 * (k-1) := by
   obtain ⟨_, t, e, _, _, _, _, _, h⟩ := body_run k
@@ -399,36 +416,48 @@ private def samples (s : Fin 1 → BitVec k) : BitVec k ≃ Samples s where
       change (p.1 0).1 0 ^^^ s 0 = (p.1 0).1 1
       simpa [← BitVec.xor_assoc] using congrArg ((p.1 0).1 0 ^^^ ·) h.symm
 
-private theorem wire_safe (w : Option (Wire 2 (wordBody k).run'.2.size)) :
+private abbrev Body (k : ℕ) := BuildM (wordSignature k) (1 * 2 + 0) (List (List WireId))
+
+private theorem wire_safe_of_body (body : Body k) (safe : Safe body.run'.2)
+    (w : Option (Wire 2 body.run'.2.size)) :
     Independent (fun a b =>
-      ((wordCircuit k).toGadget (wordInterp k)).wire w (fun _ => ![a,b]) Fin.elim0) := by
+      ((MaskedCircuit.build 1 2 2 1 0 body).toGadget (wordInterp k)).wire w
+        (fun _ => ![a,b]) Fin.elim0) := by
   cases w with
   | none => exact fun _ _ => .refl _
   | some w =>
-    have safe : Safe (wordBody k).run'.2 := by
-      obtain ⟨_, _, e, _, _, _, st, _⟩ := body_run k
-      rw [e]
-      exact st
-    have valid : Wire.toId w < 2 + (wordBody k).run'.2.size :=
+    have valid : Wire.toId w < 2 + body.run'.2.size :=
       (resolve_isSome_iff _ _ _).mp (by rw [resolve_toId]; rfl)
     have eq : (fun a b =>
-        ((wordCircuit k).toGadget (wordInterp k)).wire (some w) (fun _ => ![a,b]) Fin.elim0) =
-        read (wordBody k).run'.2 (Wire.toId w) := by
+        ((MaskedCircuit.build 1 2 2 1 0 body).toGadget (wordInterp k)).wire
+          (some w) (fun _ => ![a,b]) Fin.elim0) = read body.run'.2 (Wire.toId w) := by
       funext a b
-      have e := Word.wire_val (o := 2) (wordBody k) (fun _ => ![a,b]) Fin.elim0 (Wire.toId w)
+      have e := Word.wire_val (o := 2) body (fun _ => ![a,b]) Fin.elim0 (Wire.toId w)
       rw [resolve_toId, inputs_eq] at e
       exact e
     exact (congrArg Independent eq).mpr (safe _ valid)
 
-/-- One probe on any complete word has the same distribution for every secret. -/
-theorem wordCircuit_isProbingSecure (k : ℕ) :
-    IsProbingSecure ((wordCircuit k).toGadget (wordInterp k)) (xorEncoding 2 k) 1 := by
+private theorem wire_safe (w : Option (Wire 2 (wordBody k).run'.2.size)) :
+    Independent (fun a b =>
+      ((wordCircuit k).toGadget (wordInterp k)).wire w (fun _ => ![a,b]) Fin.elim0) := by
+  apply wire_safe_of_body (wordBody k) _ w
+  obtain ⟨_, _, e, _, _, _, st, _⟩ := body_run k
+  rw [e]
+  exact st
+
+private theorem secure_of_wires (body : Body k)
+    (safe : ∀ w, Independent (fun a b =>
+      ((MaskedCircuit.build 1 2 2 1 0 body).toGadget (wordInterp k)).wire w
+        (fun _ => ![a,b]) Fin.elim0)) :
+    IsProbingSecure ((MaskedCircuit.build 1 2 2 1 0 body).toGadget (wordInterp k))
+      (xorEncoding 2 k) 1 := by
+  let G := (MaskedCircuit.build 1 2 2 1 0 body).toGadget (wordInterp k)
   apply isProbingSecure_one_of_wire
   intro w s t
   let obs (r : Fin 1 → BitVec k) (p : Samples r) :=
-    ((wordCircuit k).toGadget (wordInterp k)).wire w (fun i => (p.1 i).1) p.2
+    G.wire w (fun i => (p.1 i).1) p.2
   have eq (r : Fin 1 → BitVec k) : obs r ∘ samples r = fun a =>
-      ((wordCircuit k).toGadget (wordInterp k)).wire w (fun _ => ![a, a ^^^ r 0]) Fin.elim0 := by
+      G.wire w (fun _ => ![a, a ^^^ r 0]) Fin.elim0 := by
     funext a
     have he : (fun i => ((samples r a).1 i).1) = fun _ => ![a, a ^^^ r 0] := by
       funext i
@@ -438,9 +467,185 @@ theorem wordCircuit_isProbingSecure (k : ℕ) :
     rfl
   have mid : SameDist (obs s ∘ samples s) (obs t ∘ samples t) := by
     rw [eq, eq]
-    exact wire_safe w (s 0) (t 0)
+    exact safe w (s 0) (t 0)
   exact ((sameDist_comp_equiv (samples s) (obs s)).symm.trans mid).trans
     (sameDist_comp_equiv (samples t) (obs t))
+
+/-- One probe on any complete word has the same distribution for every secret. -/
+theorem wordCircuit_isProbingSecure (k : ℕ) :
+    IsProbingSecure ((wordCircuit k).toGadget (wordInterp k)) (xorEncoding 2 k) 1 :=
+  secure_of_wires (wordBody k) wire_safe
+
+/-! ### Realising arbitrary valid pairs -/
+
+-- A derivation can extend any safe prefix of a program without fresh inputs.
+private def Builds (f : Value k) : Prop :=
+  ∀ s : State k, Safe s → ∃ code g d, Runs s code g d f
+
+private theorem builds_const (c : BitVec k) : Builds (fun _ _ => c) :=
+  fun _ hs => ⟨_, _, _, run_const hs c⟩
+
+private theorem Builds.combine (hx : Builds x) (hy : Builds y)
+    (op : WireId → WireId → Action k) (g d : ℕ)
+    (step : ∀ {s : State k} {w u : WireId}, Safe s → Holds s w x → Holds s u y →
+      Runs s (op w u) g d f) : Builds f := by
+  intro s hs
+  obtain ⟨cx, gx, dx, a, t, ex, hx', st, vx⟩ := hx s hs
+  obtain ⟨cy, gy, dy, b, r, ey, hy', sr, vy⟩ := hy t st
+  obtain ⟨c, v, e, h, sv, vc⟩ := step sr (vx.after hy') vy
+  refine ⟨(do let p ← cx; let q ← cy; op p q), _, _, c, v, ?_, (hx'.trans hy').trans h, sv, vc⟩
+  simp only [BuildM.bind_apply, ex, ey, e]
+
+private theorem Builds.xor (hx : Builds x) (hy : Builds y)
+    (hf : Independent f) (he : ∀ a b, x a b ^^^ y a b = f a b) : Builds f :=
+  hx.combine hy Word.xor 1 0 (fun hs h₁ h₂ => run_xor hs h₁ h₂ hf he)
+
+private theorem Builds.and (hx : Builds x) (hy : Builds y)
+    (hf : Independent f) (he : ∀ a b, x a b &&& y a b = f a b) : Builds f :=
+  hx.combine hy Word.and 1 1 (fun hs h₁ h₂ => run_and hs h₁ h₂ hf he)
+
+private theorem builds_input (i : ℕ) (w : WireId)
+    (hw : ∀ s : State k, Holds s w x) : Builds (place 0 (bit x i)) := by
+  have shift : Builds (fun a b => x a b >>> i) := by
+    intro s hs
+    have hx := hw s
+    obtain ⟨t, e, h, v⟩ := Word.run_emitL s (.shr i) [w] rfl (by simp [Word.Valid, hx.valid])
+    refine ⟨Word.shr w i, 1, 0, finishGate hs e h ((hx.safe hs).map (· >>> i)) ?_⟩
+    intro a b
+    exact (v ![a,b]).trans (congrArg (fun z : BitVec k => z >>> i) (hx.value a b))
+  have safe := (hw _).safe (empty_safe k)
+  apply shift.and (builds_const (BitVec.twoPow k 0))
+    (place_safe _ (safe.map (·.getLsbD i)))
+  intro a b
+  rw [isolate, BitVec.getLsbD_ushiftRight, Nat.add_zero]
+  rfl
+
+private theorem builds_flip {p : BitFn k} (hp : Builds (place 0 p)) (hi : Independent p)
+    (c : Bool) : Builds (place 0 (fun a b => p a b ^^ c)) :=
+  hp.xor (builds_const (cell 0 c)) (place_safe _ (hi.map (· ^^ c)))
+    (fun a b => cell_xor 0 (p a b) c)
+
+private def literal (use neg x : Bool) : Bool := (use && x) ^^ neg
+
+private theorem builds_literal {p : BitFn k} (hp : Builds (place 0 p)) (hi : Independent p)
+    (use neg : Bool) : Builds (place 0 (fun a b => literal use neg (p a b))) := by
+  cases use
+  · simp only [literal, Bool.false_and, Bool.false_xor]
+    exact builds_const (cell 0 neg)
+  · simpa [literal] using builds_flip hp hi neg
+
+-- A binary table is AND or XOR with optional input constants and complements.
+private def join (parity x y : Bool) := if parity then x ^^ y else x && y
+
+private theorem normal_form (op : Bool → Bool → Bool) :
+    ∃ parity u v m n c : Bool, ∀ a b,
+      op a b = (join parity (literal u m a) (literal v n b) ^^ c) := by
+  simp only [Bool.forall_bool]
+  cases op false false <;> cases op false true <;> cases op true false <;>
+    cases op true true <;> decide
+
+private theorem builds_table {p q : BitFn k} (op : Bool → Bool → Bool)
+    (hp : Builds (place 0 p)) (hq : Builds (place 0 q)) (ip : Independent p)
+    (iq : Independent q) (hi : Independent (gate op p q)) : Builds (place 0 (gate op p q)) := by
+  obtain ⟨parity, u, v, m, n, c, he⟩ := normal_form op
+  let l := fun a b => literal u m (p a b)
+  let r := fun a b => literal v n (q a b)
+  let z := fun a b => join parity (l a b) (r a b)
+  have eq : gate op p q = fun a b => z a b ^^ c := funext fun a => funext fun b => he _ _
+  have iz : Independent z := by
+    rw [eq] at hi
+    simpa [Bool.xor_assoc] using hi.map (· ^^ c)
+  have hl := builds_literal hp ip u m
+  have hr := builds_literal hq iq v n
+  have hz : Builds (place 0 z) := by
+    cases parity
+    · exact hl.and hr (place_safe _ iz) (fun a b => cell_and 0 (l a b) (r a b))
+    · exact hl.xor hr (place_safe _ iz) (fun a b => cell_xor 0 (l a b) (r a b))
+  rw [eq]
+  exact builds_flip hz iz c
+
+private theorem builds_bit {p : BitFn k} (h : Reachable p) : Builds (place 0 p) := by
+  induction h with
+  | leftBit i _ => exact builds_input i 0 holds_first
+  | rightBit i _ => exact builds_input i 1 holds_second
+  | combine op h₁ h₂ hi ih₁ ih₂ =>
+    exact builds_table op ih₁ ih₂ h₁.independent h₂.independent hi
+
+private theorem builds_position {p : BitFn k} (h : Reachable p) (i : ℕ) :
+    Builds (place i p) := by
+  intro s hs
+  obtain ⟨c, g, d, w, t, e, step, st, hw⟩ := builds_bit h s hs
+  obtain ⟨r, er, hr, vr⟩ := Word.run_shl t hw.valid i
+  have val (a b : BitVec k) : read r (2 + t.size) a b = place i p a b := by
+    rw [read, vr]
+    change read t w a b <<< i = _
+    rw [hw.value]
+    cases bitVal : p a b <;> simp [place, bitVal, cell, BitVec.twoPow]
+  obtain ⟨z, u, ez, hz, su, vz⟩ := finishGate st er hr (place_safe i h.independent) val
+  refine ⟨(do let v ← c; Word.shl v i), _, _, z, u, ?_, step.trans hz, su, vz⟩
+  simp only [BuildM.bind_apply, e, ez]
+
+private theorem builds_word (hi : Independent f) (hr : ∀ i < k, Reachable (bit f i)) :
+    Builds f := by
+  have build (n : ℕ) (hn : n ≤ k) : Builds (lowBits f n) := by
+    induction n with
+    | zero =>
+      have zero : lowBits f 0 = fun _ _ => 0 := by
+        funext a b
+        apply BitVec.eq_of_getLsbD_eq
+        intro i _
+        simp [lowBits]
+      rw [zero]
+      exact builds_const _
+    | succ i ih =>
+      exact (ih (by omega)).xor (builds_position (hr i hn) i)
+        (hi.map (fun z => (z.setWidth (i+1)).setWidth k)) (lowBits_succ f hn)
+  have full : lowBits f k = f := by funext a b; simp [lowBits]
+  exact full ▸ build k le_rfl
+
+private theorem builds_pair (hx : Builds x) (hy : Builds y) :
+    ∃ (body : Body k) (w u : WireId) (t : State k), body.run' = ([[w,u]], t) ∧
+      t.ok = true ∧ t.nextRand = 0 ∧ Safe t ∧ Holds t w x ∧ Holds t u y := by
+  obtain ⟨cx, gx, dx, w, t, ex, sx, st, vx⟩ := hx _ (empty_safe k)
+  obtain ⟨cy, gy, dy, u, r, ey, sy, sr, vy⟩ := hy t st
+  have h := sx.trans sy
+  refine ⟨(do let a ← cx; let b ← cy; pure [[a,b]]), w, u, r,
+    ?_, h.ok, h.rand, sr, vx.after sy, vy⟩
+  simp only [BuildM.run', BuildM.bind_apply, ex, ey, BuildM.pure_apply]
+
+/-- Every valid ordered pair has a word circuit with no random inputs. The builder
+accepts it, both output functions are exact and every single word probe is secure. -/
+theorem ValidPair.exists_wordCircuit (h : ValidPair x y) :
+    ∃ body : BuildM (wordSignature k) (1 * 2 + 0) (List (List WireId)),
+      MaskedCircuit.buildOk 1 2 2 1 0 body = true ∧
+      let c := MaskedCircuit.build 1 2 2 1 0 body
+      let G := c.toGadget (wordInterp k)
+      c.randCount = 0 ∧
+      (∀ a (ρ : Fin 0 → BitVec k), G.output a ρ 0 = ![x (a 0 0) (a 0 1), y (a 0 0) (a 0 1)]) ∧
+      Implements G (xorEncoding 2 k) (addEncoding 2 (BitVec k)) (fun s => s) ∧
+      IsProbingSecure G (xorEncoding 2 k) 1 := by
+  have bits := ((conversion_iff_valid x y).mpr h).2
+  have hx := builds_word h.2.1 (fun i hi => (bits i hi).1)
+  have hy := builds_word h.2.2 (fun i hi => (bits i hi).2)
+  obtain ⟨body, w, u, t, e, ok, rand, safe, vx, vy⟩ := builds_pair hx hy
+  let G := (MaskedCircuit.build 1 2 2 1 0 body).toGadget (wordInterp k)
+  have out (a : Fin 1 → Fin 2 → BitVec k) (ρ : Fin 0 → BitVec k) :
+      G.output a ρ 0 = ![x (a 0 0) (a 0 1), y (a 0 0) (a 0 1)] := by
+    apply List.ofFn_injective
+    refine (Word.output_list (o := 2) e rfl a ρ 0).trans ?_
+    rw [inputs_eq, List.map_cons, List.map_cons, List.map_nil]
+    change [read t w (a 0 0) (a 0 1), read t u (a 0 0) (a 0 1)] = _
+    rw [vx.value, vy.value]
+    rfl
+  refine ⟨body, Word.buildOk_single e ok rand ?_ rfl, rfl, out, ?_, ?_⟩
+  · simp [Word.Valid, vx.valid, vy.valid]
+  · intro a ρ i
+    rw [Subsingleton.elim i 0, out a ρ]
+    simp [addEncoding, xorEncoding, xorSum_two, Fin.sum_univ_two, h.1]
+  · apply secure_of_wires body
+    apply wire_safe_of_body body
+    rw [e]
+    exact safe
 
 end RandomFreeB2AAlt
 end Masking
