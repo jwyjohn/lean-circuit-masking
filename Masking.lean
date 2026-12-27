@@ -26,6 +26,18 @@ public import Masking.Gadgets.Mult
 public import Masking.Gadgets.Goubin
 public import Masking.Gadgets.BCZSimulation
 public import Masking.Gadgets.HighOrderB2A
+public import Masking.Explore.A2BCostAlt.Circuit
+public import Masking.Explore.A2BCostAlt.Carry
+public import Masking.Explore.A2BCostAlt.Wire
+public import Masking.Explore.A2BCostAlt.Execution
+public import Masking.Explore.A2BCostAlt.Bounds
+public import Masking.Explore.A2BCostAlt.Structure
+public import Masking.Explore.A2BCostAlt.Support
+public import Masking.Explore.A2BCostAlt.Variants
+public import Masking.Explore.A2BCostAlt.Serial
+public import Masking.Explore.A2BCostAlt.SerialBits
+public import Masking.Explore.A2BCostAlt.SerialProof
+public import Masking.Explore.A2BCostAlt.Table
 
 /-!
 # Masking
