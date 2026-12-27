@@ -12,19 +12,29 @@ public import Masking.Security.Folklore.LooseNI
 A gadget with `n` shares that is `(n - 1)`-PINI is `t`-PINI for each `t`. The tight form of
 non-interference has the same property.
 
-Strong non-interference and probing security do not have this property. A gadget that computes a
-function that is not constant is not `n`-SNI. A gadget whose input shares are wires is not
-`n`-probing secure.
+Strong non-interference and probing security do not have this property. The bounds in this file have
+conditions:
+
+* An SNI gadget has an order less than the number of output shares if its randomness is not empty,
+  each input secret has a sharing, and it computes a function that has two different values at one
+  output. A witness is `fullRefresh 2 1`: it is 1-SNI, and it is not 2-SNI.
+* A probing secure gadget has an order less than the number of input shares if its input shares are
+  wires, it has at least one input, its randomness is not empty, the value type has two different
+  values, and each secret has a sharing. A witness is `Gadget.wiring Unit 2 (BitVec 1)` with Boolean
+  masking: it is 1-probing secure, and it is not 2-probing secure.
+
+The test module `MaskingTest.Security.Folklore.Checks` evaluates the two witnesses.
 
 ## Main statements
 
 * `Masking.isPINI_iff_forall`: `(n - 1)`-PINI is equivalent to `t`-PINI for each `t`.
 * `Masking.isNI_iff_forall`: `(n - 1)`-NI is equivalent to `t`-NI for each `t`.
-* `Masking.IsSNI.lt_of_implements`: the order of an SNI gadget that computes a function that is not
-  constant is less than the number of output shares.
-* `Masking.IsProbingSecure.lt_of_inputsProbeable`: the order of a probing secure gadget whose input
-  shares are wires is less than the number of input shares.
-* `Masking.not_isProbingSecure_of_reach`: a method to prove that a gadget is not probing secure.
+* `Masking.IsSNI.lt_of_implements`: the bound on the order of an SNI gadget, under the conditions
+  above.
+* `Masking.IsProbingSecure.lt_of_inputsProbeable`: the bound on the order of a probing secure
+  gadget, under the conditions above.
+* `Masking.not_isProbingSecure_of_reach`: a method to prove that a gadget is not probing secure. It
+  needs a probe set with at most `t` elements and a sharing of each secret.
 -/
 
 @[expose] public section
@@ -66,9 +76,15 @@ omit [DecidableEq W] in
 theorem isNI_iff_forall {G : Gadget ι κ nI nO V R W} : IsNI G (nI - 1) ↔ ∀ t, IsNI G t :=
   ⟨IsNI.of_pred, fun h => h _⟩
 
-/-- Strong non-interference has a largest order. If a gadget computes a function that has two
-different values, its order is less than the number of output shares. The reason: all output shares
-together give the output value, and the simulation of output shares uses no input shares. -/
+/-- Strong non-interference has a largest order under three conditions: the randomness is not empty,
+each input secret has a sharing, and the gadget computes a function `f` that has two different
+values at one output `k`. Then the order is less than the number of output shares. The reason: all
+shares of the output `k` together give its value, and the simulation of output shares uses no input
+shares.
+
+Without the second condition, the statement is false. If no sharing has the secret `true`, a gadget
+with a constant output computes the identity on all secrets that have a sharing. The test module
+`MaskingTest.Security.Folklore.Checks` evaluates this example. -/
 theorem IsSNI.lt_of_implements [Nonempty R] {G : Gadget ι κ nI nO V R W} {t : ℕ} (h : IsSNI G t)
     {encIn : Encoding nI V} {encOut : Encoding nO V} {f : (ι → V) → κ → V}
     (hf : Implements G encIn encOut f) (hsurj : encIn.IsSurjective) {s s' : ι → V} {k : κ}
@@ -91,9 +107,11 @@ theorem IsSNI.lt_of_implements [Nonempty R] {G : Gadget ι κ nI nO V R W} {t : 
 /-! ### Probing security -/
 
 omit [DecidableEq W] in
-/-- To prove that a gadget is not probing secure, give a probe set `P`, a sharing `x` of the
-secrets `s`, and a random value `r`, such that no sharing of the secrets `s'` gives the same values
-on `P`. -/
+/-- To prove that a gadget is not `t`-probing secure, give a probe set `P` with at most `t`
+elements, a sharing `x` of the secrets `s`, and a random value `r`, such that no sharing of the
+secrets `s'` and no random value give the same values on `P`. Each secret in `s'` must have a
+sharing. Without a sharing of `s'`, the definition of probing security compares with an empty sample
+space, and the comparison is always true. -/
 theorem not_isProbingSecure_of_reach [Fintype ι] [DecidableEq ι] [Fintype V]
     {G : Gadget ι κ nI nO V R W} {enc : Encoding nI V} {t : ℕ} (P : Finset W) (hP : P.card ≤ t)
     {s s' : ι → V} (x : ι → Fin nI → V) (hx : ∀ i, enc.decode (x i) = s i) (r : R)
@@ -117,7 +135,9 @@ theorem not_isProbingSecure_of_reach [Fintype ι] [DecidableEq ι] [Fintype V]
   exact (Nat.mul_pos h₁ h₂).ne' e
 
 /-- Probing security has a largest order when the input shares are wires: the order is less than
-the number of input shares. The probes on all shares of one input give its secret. -/
+the number of input shares. The probes on all shares of one input give its secret. The other
+conditions are: the gadget has at least one input, the randomness is not empty, the value type has
+two different values, and each secret has a sharing. -/
 theorem IsProbingSecure.lt_of_inputsProbeable [Fintype ι] [DecidableEq ι] [Nonempty ι] [Fintype V]
     [Nontrivial V] [Nonempty R] {G : Gadget ι κ nI nO V R W} {enc : Encoding nI V} {t : ℕ}
     (h : IsProbingSecure G enc t) (hG : G.InputsProbeable) (hsurj : enc.IsSurjective) :

@@ -13,11 +13,18 @@ import Mathlib.Data.Fintype.EquivFin
 # The intersection lemma and the least simulation set
 
 An observation that is simulatable from two sets of input shares is simulatable from their
-intersection. Thus a least simulation set exists.
+intersection. This holds for each index type of the inputs. The number of shares of each input and
+the randomness are finite, as in each gadget of the library.
+
+If the number of inputs is finite, each observation has a least simulation set. It is the set of the
+shares on which the observation depends. If the number of inputs is infinite, an observation can
+have no least simulation set.
 
 The lemma needs a condition on the domain of the inputs. The domain of `Masking.Simulatable` is
-the set of all tuples of shares. The lemma is false when the domain is the set of the sharings of
-one fixed secret. This file gives a counterexample, and a condition that makes the lemma true again.
+the set of all tuples of shares. The lemma can be false when the domain is the set of the sharings
+of one fixed secret. This file gives a counterexample for Boolean masking. It also gives a
+condition that is sufficient for each solvable encoding, and the exact condition for one input with
+Boolean masking.
 
 ## Main definitions
 
@@ -30,15 +37,24 @@ one fixed secret. This file gives a counterexample, and a condition that makes t
 ## Main statements
 
 * `Masking.Simulatable.inter`: the intersection lemma.
-* `Masking.simulatable_iff_simSupport_subset`: `simSupport obs` is the least simulation set.
+* `Masking.simulatable_iff_simSupport_subset`: for a finite number of inputs, `simSupport obs` is
+  the least simulation set.
+* `Masking.eq_simSupport_of_isLeast`: for each index type of the inputs, a least simulation set is
+  equal to `simSupport obs`, if it exists.
+* `Masking.exists_not_exists_isLeast_simulatable`: for an infinite number of inputs, an observation
+  exists that has no least simulation set.
 * `Masking.isNI_iff_card_simSupport`, `Masking.isSNI_iff_card_simSupport`,
-  `Masking.isPINI_iff_card_simSupport`: each notion is a bound on the least simulation set.
-* `Masking.not_simulatableOn_inter`: the intersection lemma is false for the sharings of one fixed
-  secret, for each number of shares that is at least two.
-* `Masking.SimulatableOn.inter_of_free`: for the sharings of one fixed secret, the lemma is true
-  when the two sets together do not contain all shares of an input.
-* `Masking.exists_simSupport_empty_not_simulatable`: the least simulation set needs a finite number
-  of inputs.
+  `Masking.isPINI_iff_card_simSupport`: for a finite number of inputs, each notion is a bound on
+  `simSupport`. For NI and SNI, the bound is for each input. For PINI, the bound is for the union of
+  the supports of all inputs, without the output indices `A`.
+* `Masking.not_simulatableOn_inter`: the intersection lemma is false for the Boolean sharings of one
+  fixed secret, for each number of shares that is at least two and each word size that is at least
+  one.
+* `Masking.SimulatableOn.inter_of_free`: for a solvable encoding and one fixed secret, the lemma is
+  true when each input has a share that is in neither of the two sets.
+* `Masking.forall_simulatableOn_inter_iff`: for one input with Boolean masking and one fixed secret,
+  the lemma holds for each observation if and only if a share is in neither set, or one set contains
+  the other.
 -/
 
 @[expose] public section
@@ -120,7 +136,7 @@ theorem SimulatableOn.inter_of_between {D : Set (ι → Fin n → V)}
   exact (h₁ x hx y hy hxy).trans_same (h₂ y hy x' hx' hyx)
 
 /-- **The intersection lemma.** An observation that is simulatable from two sets of input shares
-is simulatable from their intersection. -/
+is simulatable from their intersection. The index type `ι` of the inputs is arbitrary. -/
 theorem Simulatable.inter {obs : (ι → Fin n → V) → R → Ω} {S₁ S₂ : ι → Finset (Fin n)}
     (h₁ : Simulatable obs S₁) (h₂ : Simulatable obs S₂) :
     Simulatable obs fun i => S₁ i ∩ S₂ i :=
@@ -190,22 +206,42 @@ theorem simulatable_simSupport [Finite ι] (obs : (ι → Fin n → V) → R →
   intro i j hij
   exact hx i j (by simpa using hij)
 
-/-- **The least simulation set.** An observation is simulatable from `S` if and only if `S`
-contains the shares on which the observation depends. -/
+/-- **The least simulation set.** For a finite number of inputs, an observation is simulatable from
+`S` if and only if `S` contains the shares on which the observation depends. -/
 theorem simulatable_iff_simSupport_subset [Finite ι] {obs : (ι → Fin n → V) → R → Ω}
     {S : ι → Finset (Fin n)} : Simulatable obs S ↔ ∀ i, simSupport obs i ⊆ S i :=
   ⟨fun h => h.simSupport_subset, fun h => (simulatable_simSupport obs).mono h⟩
 
-/-- A least simulation set exists. -/
+/-- For a finite number of inputs, each observation has a least simulation set. -/
 theorem exists_isLeast_simulatable [Finite ι] (obs : (ι → Fin n → V) → R → Ω) :
     ∃ S, IsLeast {S : ι → Finset (Fin n) | Simulatable obs S} S :=
   ⟨simSupport obs, simulatable_simSupport obs, fun _ h i => h.simSupport_subset i⟩
 
+open Classical in
+/-- An observation that does not depend on share `j` of input `i` is simulatable from all other
+shares. The index type of the inputs is arbitrary. -/
+theorem simulatable_of_not_dependsOnShare {obs : (ι → Fin n → V) → R → Ω} {i : ι} {j : Fin n}
+    (h : ¬ DependsOnShare obs i j) :
+    Simulatable obs fun i' => Finset.univ.filter fun j' => (i', j') ≠ (i, j) := by
+  intro x x' hx
+  by_contra hne
+  exact h ⟨x, x', fun i' j' hij => hx i' j' (by simpa using hij), hne⟩
+
+/-- For each index type of the inputs, a least simulation set is equal to the set of the shares on
+which the observation depends, if it exists. -/
+theorem eq_simSupport_of_isLeast {obs : (ι → Fin n → V) → R → Ω} {S : ι → Finset (Fin n)}
+    (h : IsLeast {S : ι → Finset (Fin n) | Simulatable obs S} S) : S = simSupport obs := by
+  funext i
+  refine Finset.Subset.antisymm (fun j hj => ?_) (h.1.simSupport_subset i)
+  by_contra hd
+  have := h.2 (simulatable_of_not_dependsOnShare (mt mem_simSupport.mpr hd)) i hj
+  simp at this
+
 end
 
-/-- The least simulation set needs a finite number of inputs. For an infinite number of inputs, an
-observation can depend on no single share and also not be simulatable from the empty set. The
-observation in the proof tells whether almost all inputs are `true`. -/
+/-- For an infinite number of inputs, an observation can depend on no single share and also not be
+simulatable from the empty set. The observation in the proof tells whether all inputs but a finite
+number of them are `true`. -/
 theorem exists_simSupport_empty_not_simulatable :
     ∃ obs : (ℕ → Fin 1 → Bool) → Unit → Bool,
       simSupport obs = (fun _ => ∅) ∧ ¬ Simulatable obs (fun _ => ∅) := by
@@ -230,6 +266,17 @@ theorem exists_simSupport_empty_not_simulatable :
     obtain ⟨N, hN⟩ := (decide_eq_decide.mp e).mp ⟨0, fun _ _ => rfl⟩
     simpa using hN N le_rfl
 
+/-- For an infinite number of inputs, an observation exists that has no least simulation set. Thus
+the hypothesis `[Finite ι]` of `exists_isLeast_simulatable` is necessary. Other observations with an
+infinite number of inputs, for example the constant ones, have a least simulation set. -/
+theorem exists_not_exists_isLeast_simulatable :
+    ∃ obs : (ℕ → Fin 1 → Bool) → Unit → Bool,
+      ¬ ∃ S, IsLeast {S : ℕ → Finset (Fin 1) | Simulatable obs S} S := by
+  obtain ⟨obs, he, hn⟩ := exists_simSupport_empty_not_simulatable
+  refine ⟨obs, fun ⟨S, hS⟩ => hn ?_⟩
+  rw [← he, ← eq_simSupport_of_isLeast hS]
+  exact hS.1
+
 /-! ### The notions as bounds on the least simulation set -/
 
 section Notions
@@ -243,15 +290,17 @@ theorem simSupport_obs_mono [Finite ι] (G : Gadget ι κ nI nO V R W) {P Q : Fi
   ((simulatable_simSupport (G.obs Q)).restrict_obs h).simSupport_subset i
 
 omit [DecidableEq W] in
-/-- Non-interference is a bound on the least simulation set of each probe set. -/
+/-- For a finite number of inputs, non-interference is a bound for each input on the least
+simulation set of each probe set `P`. The bound is `|P|`. -/
 theorem isNI_iff_card_simSupport [Finite ι] {G : Gadget ι κ nI nO V R W} {t : ℕ} :
     IsNI G t ↔ ∀ P : Finset W, P.card ≤ t → ∀ i, (simSupport (G.obs P) i).card ≤ P.card := by
   refine ⟨fun h P hP i => ?_, fun h P hP => ⟨_, h P hP, simulatable_simSupport _⟩⟩
   obtain ⟨S, hS, hs⟩ := h P hP
   exact (Finset.card_le_card (hs.simSupport_subset i)).trans (hS i)
 
-/-- Strong non-interference is a bound on the least simulation set. The probes on the output shares
-do not count in the bound. -/
+/-- For a finite number of inputs, strong non-interference is a bound for each input on the least
+simulation set of the probes `P` together with the output shares `O`. The bound is `|P|`. The output
+shares in `O` do not increase it. -/
 theorem isSNI_iff_card_simSupport [Finite ι] {G : Gadget ι κ nI nO V R W} {t : ℕ} :
     IsSNI G t ↔ ∀ (P : Finset W) (O : Finset (κ × Fin nO)), P.card + O.card ≤ t →
       ∀ i, (simSupport (G.obs (P ∪ G.outWires O)) i).card ≤ P.card := by
@@ -259,8 +308,9 @@ theorem isSNI_iff_card_simSupport [Finite ι] {G : Gadget ι κ nI nO V R W} {t 
   obtain ⟨S, hS, hs⟩ := h P O hP
   exact (Finset.card_le_card (hs.simSupport_subset i)).trans (hS i)
 
-/-- Probe-isolating non-interference is a bound on the share indices of the least simulation set
-that are not in the set `A` of the output indices. -/
+/-- For a finite number of inputs and of outputs, probe-isolating non-interference is a bound on the
+union of the least simulation sets of all inputs. The share indices in the set `A` of the output
+indices do not count. The bound is `|P|`. -/
 theorem isPINI_iff_card_simSupport [Fintype ι] [Fintype κ] {G : Gadget ι κ n n V R W} {t : ℕ} :
     IsPINI G t ↔ ∀ (P : Finset W) (A : Finset (Fin n)), P.card + A.card ≤ t →
       ((Finset.univ.biUnion (simSupport (G.obs (P ∪ G.outWiresAt A)))) \ A).card ≤ P.card := by
@@ -289,8 +339,14 @@ instance secretDomain.decidable [Fintype ι] [DecidableEq V] (enc : Encoding n V
     DecidablePred (· ∈ secretDomain enc s) :=
   fun x => decidable_of_iff (∀ i, enc.decode (x i) = s i) Iff.rfl
 
-/-- For the sharings of one fixed secret, the intersection lemma is true when each input has a
-share that is in neither of the two sets. This share corrects the secret of the mixed input. -/
+/-- For the sharings of one fixed secret for each input, the intersection lemma is true under two
+conditions: the encoding is solvable, and each input has a share that is in neither of the two sets.
+This share corrects the secret of the mixed input.
+
+Without the first condition, the statement is false. An example: three shares on bits, and the
+secret is `x 0 ⊕ x 1`. For the secret zero, share 0 is equal to share 1. Thus the sets `{0}` and
+`{1}` each simulate a probe on share 0, and the empty set does not, although share 2 is in neither
+set. The test module `MaskingTest.Security.Folklore.Checks` evaluates this example. -/
 theorem SimulatableOn.inter_of_free [Fintype R] [DecidableEq Ω] {enc : Encoding n V}
     (henc : enc.IsSolvable) {s : ι → V} {obs : (ι → Fin n → V) → R → Ω}
     {S₁ S₂ : ι → Finset (Fin n)} (h₁ : SimulatableOn (secretDomain enc s) obs S₁)
@@ -307,8 +363,9 @@ theorem SimulatableOn.inter_of_free [Fintype R] [DecidableEq Ω] {enc : Encoding
     have hne : l ≠ j i := fun e => hj₂ i (e ▸ hl)
     simpa only [Function.update_of_ne hne] using agreeOn_mix_right hx i l hl
 
-/-- For the sharings of one fixed secret, the intersection lemma is true for two sets that have
-less than `n` shares of each input together. -/
+/-- For a solvable encoding and the sharings of one fixed secret for each input, the intersection
+lemma is true if `|S₁ i| + |S₂ i| < n` for each input `i`. This condition is sufficient. It gives a
+share of each input that is in neither set. -/
 theorem SimulatableOn.inter_of_card [Fintype R] [DecidableEq Ω] {enc : Encoding n V}
     (henc : enc.IsSolvable) {s : ι → V} {obs : (ι → Fin n → V) → R → Ω}
     {S₁ S₂ : ι → Finset (Fin n)} (h₁ : SimulatableOn (secretDomain enc s) obs S₁)
@@ -321,10 +378,11 @@ theorem SimulatableOn.inter_of_card [Fintype R] [DecidableEq Ω] {enc : Encoding
       simpa using (Finset.card_union_le _ _).trans_lt (hcard i))
   exact ⟨j, by simpa using hj⟩
 
-/-- **The intersection lemma is false for the sharings of one fixed secret.**
-The observation is a probe on share 0 of the input `i`. It is a function of share 0. For a fixed
-secret, it is also a function of all other shares. But it is not constant.
-The statement holds for each secret and for each number of shares that is at least two. -/
+/-- **The intersection lemma is false for the Boolean sharings of one fixed secret.**
+The observation is a probe on share 0 of a selected input `i`. It is a function of share 0. For a
+fixed secret, it is also a function of all other shares. But it is not constant.
+The statement holds for each secret, for each number of shares that is at least two, and for each
+word size that is at least one. -/
 theorem not_simulatableOn_inter (n k : ℕ) (hk : 1 ≤ k) (s : ι → BitVec k) (i : ι) :
     SimulatableOn (secretDomain (xorEncoding (n + 2) k) s)
         ((Gadget.wiring ι (n + 2) (BitVec k)).wire (i, 0)) (fun _ => {0}) ∧
@@ -356,5 +414,101 @@ theorem not_simulatableOn_inter (n k : ℕ) (hk : 1 ≤ k) (s : ι → BitVec k)
     have e := e.eq_of_const
     rw [hx₀, hx₀'] at e
     exact one_ne_zero_bitVec hk e.symm
+
+/-- **The exact condition for one input with Boolean masking and one fixed secret.** The
+intersection lemma holds for each observation if and only if a share is in neither of the two sets,
+or one set contains the other.
+
+In all other cases, the two sets contain all shares together, and each set has a share that the
+other set does not have. Then the XOR of the shares that are not in `S₂` is a function of the shares
+in `S₁`. For the fixed secret, it is also a function of the shares in `S₂`. But it is not a function
+of the shares in `S₁ ∩ S₂`. -/
+theorem forall_simulatableOn_inter_iff {k : ℕ} (hk : 1 ≤ k) (s : BitVec k)
+    (S₁ S₂ : Finset (Fin n)) :
+    (∀ obs : (Unit → Fin n → BitVec k) → Unit → BitVec k,
+      SimulatableOn (secretDomain (xorEncoding n k) fun _ => s) obs (fun _ => S₁) →
+      SimulatableOn (secretDomain (xorEncoding n k) fun _ => s) obs (fun _ => S₂) →
+      SimulatableOn (secretDomain (xorEncoding n k) fun _ => s) obs fun _ => S₁ ∩ S₂) ↔
+      (∃ j, j ∉ S₁ ∧ j ∉ S₂) ∨ S₁ ⊆ S₂ ∨ S₂ ⊆ S₁ := by
+  constructor
+  · intro h
+    by_contra hne
+    push Not at hne
+    obtain ⟨hcov, h₁₂, h₂₁⟩ := hne
+    obtain ⟨a, ha₁, ha₂⟩ := Finset.not_subset.mp h₁₂
+    obtain ⟨b, hb₂, hb₁⟩ := Finset.not_subset.mp h₂₁
+    have hab : b ≠ a := fun e => ha₂ (e ▸ hb₂)
+    -- The observation is the XOR of the shares that are not in `S₂`.
+    let part (x : Fin n → BitVec k) : BitVec k := xorSum fun j => if j ∈ S₂ then 0 else x j
+    let rest (x : Fin n → BitVec k) : BitVec k := xorSum fun j => if j ∈ S₂ then x j else 0
+    have hsplit (x : Fin n → BitVec k) : part x ^^^ rest x = xorSum x := by
+      change xorSum _ ^^^ xorSum _ = _
+      rw [← xorSum_xor]
+      refine congrArg xorSum (funext fun j => ?_)
+      by_cases hj : j ∈ S₂ <;> simp [hj]
+    have spec := h (fun x _ => part (x ())) ?_ ?_
+    · -- Two sharings of `s` that differ at the shares `a` and `b` only.
+      let x : Unit → Fin n → BitVec k := fun _ => Function.update (fun _ => 0) a s
+      let x' : Unit → Fin n → BitVec k := fun _ =>
+        Function.update (Function.update (fun _ => 0) a (s ^^^ 1)) b 1
+      have hx : x ∈ secretDomain (xorEncoding n k) fun _ => s := fun _ => xorSum_update_zero a s
+      have hx' : x' ∈ secretDomain (xorEncoding n k) fun _ => s := by
+        intro _
+        change xorSum (Function.update _ b 1) = s
+        rw [xorSum_update, xorSum_update_zero, Function.update_of_ne hab, zero_xor_word,
+          BitVec.xor_assoc, BitVec.xor_self, BitVec.xor_zero]
+      have hagree : AgreeOn (fun _ => S₁ ∩ S₂) x x' := by
+        intro _ j hj
+        obtain ⟨hj₁, hj₂⟩ := Finset.mem_inter.mp hj
+        have hja : j ≠ a := fun e => ha₂ (e ▸ hj₂)
+        have hjb : j ≠ b := fun e => hb₁ (e ▸ hj₁)
+        simp [x, x', hja, hjb]
+      have e : part (x ()) = part (x' ()) := (spec x hx x' hx' hagree).eq_of_const
+      have hp (v : BitVec k) (y : Fin n → BitVec k) (hya : y a = v)
+          (hy : ∀ j, j ∉ S₂ → j ≠ a → y j = 0) : part y = v := by
+        rw [← xorSum_update_zero a v]
+        refine congrArg xorSum (funext fun j => ?_)
+        by_cases hja : j = a
+        · subst hja
+          simp [ha₂, hya]
+        · by_cases hj : j ∈ S₂
+          · simp [hj, hja]
+          · simp [hj, hja, hy j hj hja]
+      rw [hp s (x ()) (Function.update_self _ _ _) fun j _ hja => Function.update_of_ne hja _ _,
+        hp (s ^^^ 1) (x' ()) ?_ ?_] at e
+      · refine one_ne_zero_bitVec hk ?_
+        have e := congrArg (s ^^^ ·) e
+        simpa [← BitVec.xor_assoc] using e.symm
+      · exact (Function.update_of_ne hab.symm _ _).trans (Function.update_self _ _ _)
+      · intro j hj hja
+        have hjb : j ≠ b := fun e => hj (e ▸ hb₂)
+        exact (Function.update_of_ne hjb _ _).trans (Function.update_of_ne hja _ _)
+    · intro x _ x' _ hx
+      have e : part (x ()) = part (x' ()) := by
+        refine congrArg xorSum (funext fun j => ?_)
+        by_cases hj : j ∈ S₂
+        · simp [hj]
+        · have hj₁ : j ∈ S₁ := by
+            by_contra hj₁
+            exact hj (hcov j hj₁)
+          simp [hj, hx () j hj₁]
+      simp only [e]
+      exact SameDist.refl _
+    · intro x hx x' hx' hxx
+      have hr : rest (x ()) = rest (x' ()) := by
+        refine congrArg xorSum (funext fun j => ?_)
+        by_cases hj : j ∈ S₂
+        · simp [hj, hxx () j hj]
+        · simp [hj]
+      have e : part (x ()) = part (x' ()) := by
+        have h := (hsplit (x ())).trans (((hx ()).trans (hx' ()).symm).trans (hsplit (x' ())).symm)
+        rw [hr] at h
+        exact (BitVec.xor_left_inj _).mp h
+      simp only [e]
+      exact SameDist.refl _
+  · rintro (⟨j, hj⟩ | h | h) obs h₁ h₂
+    · exact h₁.inter_of_free (xorEncoding_isSolvable n k) h₂ fun _ => ⟨j, hj⟩
+    · rwa [Finset.inter_eq_left.mpr h]
+    · rwa [Finset.inter_eq_right.mpr h]
 
 end Masking

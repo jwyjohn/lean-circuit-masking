@@ -11,13 +11,17 @@ public import Masking.Security.Folklore.Separations
 # The effect of fan-out on non-interference
 
 In a fan-out, one sharing goes to two or more inputs. This file gives the general statements.
-The file `Masking.Security.Folklore.FanOutInstances` shows that they are exact.
 
-* Without fan-out, non-interference is closed under composition, also for a gadget with two
-  inputs.
-* With a fan-out of one sharing to at most `m` inputs, a probe set `P` needs at most `m * |P|`
-  shares. Thus a `t`-NI gadget stays `t`-probing secure if the encoding is private against
-  `m * t` probes.
+* Without fan-out, non-interference is closed under the composition of a two-input gadget with two
+  gadgets in parallel. The two gadgets have different input sharings and independent randomness,
+  and each one has one output sharing.
+* Take a `t`-NI gadget with a finite number of inputs, and give each sharing to at most `m` of
+  them. Then `m * |P|` shares of each sharing are sufficient for each probe set `P` with `|P| ≤ t`.
+  Thus the result is `t`-probing secure if the encoding is private against `m * t` probes.
+
+The number `m * |P|` is an upper bound. The least simulation set can be smaller. The file
+`Masking.Security.Folklore.FanOutInstances` gives two families of gadgets with `m = 2` for which the
+condition on the order of probing security is exact.
 
 ## Main definitions
 
@@ -27,17 +31,21 @@ The file `Masking.Security.Folklore.FanOutInstances` shows that they are exact.
 
 * `Masking.IsNI.comp_par`: two NI gadgets on different inputs, and then a two-input NI gadget, give
   an NI gadget.
-* `Masking.IsNI.exists_simulatable_mapInputs`: the number of shares after a fan-out.
+* `Masking.IsNI.exists_simulatable_mapInputs`: an upper bound on the number of shares after a
+  fan-out.
 * `Masking.IsNI.mapInputs_isProbingSecure`: probing security after a fan-out.
 * `Masking.IsNI.mapInputs_of_injective`: a re-indexing of the inputs without fan-out keeps NI.
 * `Masking.isNI_dup`, `Masking.isPINI_dup`: the copy gadget is NI and PINI for each order.
-* `Masking.IsProbingSecure.of_comp_dup`: a composition with the copy gadget is a fan-out.
+* `Masking.IsProbingSecure.of_comp_dup`: probing security goes from the composition with the copy
+  gadget to the re-indexing `Gadget.mapInputs`.
+* `Masking.isProbingSecure_comp_dup_iff`: the two forms of a fan-out are equivalent for probing
+  security, if the input shares of the gadget are wires and the gadget has at least one input.
 
 ## References
 
 * S. Belaïd, *Security of Cryptosystems Against Power-Analysis Attacks*, PhD thesis, 2015,
-  Section 4.2.3. The thesis examines the circuit `G(x, x)` for a gadget `G` with two inputs. It gives
-  the bound of two shares of `x` for each observation.
+  Section 4.2.3. The thesis examines the circuit `G(x, x)` for a gadget `G` with two inputs. It
+  gives the bound of two shares of `x` for each observation.
 * G. Cassiers, F.-X. Standaert, *Trivially and Efficiently Composing Masked Gadgets With Probe
   Isolating Non-Interference*, IEEE TIFS 2020, Proposition 1 and Figure 3.
 -/
@@ -54,9 +62,10 @@ private theorem out_mem_outWiresAt [Fintype κ] [DecidableEq W] (G : Gadget ι �
     (A : Finset (Fin nM)) (k : κ) (j : Fin nM) (hj : j ∈ A) : G.out k j ∈ G.outWiresAt A :=
   Finset.mem_image.mpr ⟨(k, j), Finset.mem_product.mpr ⟨Finset.mem_univ k, hj⟩, rfl⟩
 
-/-- **Without fan-out, non-interference is closed under composition.** The gadget `G` has two
-inputs. The gadgets `G₁` and `G₂` give these inputs. They have different input sharings and
-independent randomness. If the three gadgets are `t`-NI, the composition is `t`-NI. -/
+/-- **Without fan-out, non-interference is closed under this composition.** The gadget `G` has two
+inputs. The gadgets `G₁` and `G₂` give these inputs. Each one has one output sharing. They have
+different input sharings and independent randomness. If the three gadgets are `t`-NI, the
+composition is `t`-NI. -/
 theorem IsNI.comp_par {ι₁ ι₂ κ₁ κ₂ R₁ R₂ R₃ W₁ W₂ W₃ : Type*} [Unique κ₁] [Unique κ₂]
     [Fintype R₁] [Fintype R₂] [Fintype R₃] [DecidableEq V] [DecidableEq W₁] [DecidableEq W₂]
     [DecidableEq W₃] {G : Gadget (κ₁ ⊕ κ₂) μ nM nO V R₃ W₃} {G₁ : Gadget ι₁ κ₁ nI nM V R₁ W₁}
@@ -106,8 +115,9 @@ section FanOut
 
 variable [Fintype ι] [DecidableEq ι'] [Fintype R] [DecidableEq V]
 
-/-- After a fan-out, the simulator needs the union of the shares for all inputs that get the same
-sharing. -/
+/-- After a fan-out, the union of the shares for all inputs that get the same sharing is sufficient
+for the simulator. This union can be larger than the least simulation set. For example, the XOR of
+the same share of two inputs that get the same sharing is constant. -/
 theorem Simulatable.mapInputs {G : Gadget ι κ nI nO V R W} {P : Finset W}
     {S : ι → Finset (Fin nI)} (h : Simulatable (G.obs P) S) (f : ι → ι') :
     Simulatable ((G.mapInputs f).obs P)
@@ -115,8 +125,9 @@ theorem Simulatable.mapInputs {G : Gadget ι κ nI nO V R W} {P : Finset W}
   fun x x' hx => h (fun i => x (f i)) (fun i => x' (f i)) fun i j hj =>
     hx (f i) j (Finset.mem_biUnion.mpr ⟨i, by simp, hj⟩)
 
-/-- **The cost of a fan-out.** If each sharing goes to at most `m` inputs of a `t`-NI gadget, each
-set `P` of at most `t` probes is simulatable from at most `m * |P|` shares of each sharing. -/
+/-- **The cost of a fan-out.** Let `G` be a `t`-NI gadget with a finite number of inputs. If each
+sharing goes to at most `m` inputs of `G`, each set `P` of at most `t` probes is simulatable from at
+most `m * |P|` shares of each sharing. This number is an upper bound. -/
 theorem IsNI.exists_simulatable_mapInputs {G : Gadget ι κ nI nO V R W} {t m : ℕ} (h : IsNI G t)
     {f : ι → ι'} (hf : ∀ i', (Finset.univ.filter fun i => f i = i').card ≤ m) (P : Finset W)
     (hP : P.card ≤ t) :
@@ -163,8 +174,9 @@ theorem isNI_dup [DecidableEq V] (t : ℕ) : IsNI (Gadget.dup κ n V) t :=
 theorem isPINI_dup [DecidableEq V] [Fintype κ] (t : ℕ) : IsPINI (Gadget.dup κ n V) t :=
   (isPINI_wiring t).comapOutputs _
 
-/-- A composition with the copy gadget is a fan-out: if the composition is probing secure, the
-gadget with the same sharing on each input is probing secure. -/
+/-- From the composition with the copy gadget to the re-indexing: if the composition is probing
+secure, the gadget with the same sharing on each input is probing secure. The theorem
+`IsProbingSecure.comp_dup` is the converse. It has a condition. -/
 theorem IsProbingSecure.of_comp_dup [Fintype V] [DecidableEq V] [Fintype R] [DecidableEq W]
     {G : Gadget κ μ n nO V R W} {enc : Encoding n V} {t : ℕ}
     (h : IsProbingSecure (G.comp (Gadget.dup κ n V)) enc t) :
@@ -183,5 +195,50 @@ theorem IsProbingSecure.of_comp_dup [Fintype V] [DecidableEq V] [Fintype R] [Dec
   have hv := hc v
   rw [← Fintype.card_congr (e s), ← Fintype.card_congr (e s')] at hv
   exact (congrArg (· * _) (he s v)).trans (hv.trans (congrArg (· * _) (he s' v)).symm)
+
+/-- A change of the two sample spaces by equivalences keeps the equality of the distributions. -/
+private theorem SameDist.of_equiv {A A' B B' Ω : Type*} [Fintype A] [Fintype A'] [Fintype B]
+    [Fintype B'] [DecidableEq Ω] {f : A → Ω} {g : B → Ω} {f' : A' → Ω} {g' : B' → Ω}
+    (h : SameDist f g) (e : A ≃ A') (e' : B ≃ B') (hf : ∀ a, f' (e a) = f a)
+    (hg : ∀ b, g' (e' b) = g b) : SameDist f' g' := by
+  intro v
+  have hv := h v
+  rw [show f = f' ∘ e from (funext hf).symm, show g = g' ∘ e' from (funext hg).symm,
+    count_comp_equiv, count_comp_equiv, Fintype.card_congr e, Fintype.card_congr e'] at hv
+  exact hv
+
+/-- From the re-indexing to the composition with the copy gadget: if the gadget with the same
+sharing on each input is probing secure, the composition is probing secure. The input shares of `G`
+must be wires of `G`. A probe on a wire of the copy gadget then has the same value as a probe on a
+wire of `G`. -/
+theorem IsProbingSecure.comp_dup [Nonempty κ] [Fintype V] [DecidableEq V] [Fintype R]
+    [DecidableEq W] {G : Gadget κ μ n nO V R W} {enc : Encoding n V} {t : ℕ}
+    (hG : G.InputsProbeable) (h : IsProbingSecure (G.mapInputs fun _ => ()) enc t) :
+    IsProbingSecure (G.comp (Gadget.dup κ n V)) enc t := by
+  intro P hP s s'
+  choose w hw using hG (Classical.arbitrary κ)
+  let φ : (Unit × Fin n) ⊕ W → W := Sum.elim (fun p => w p.2) id
+  let post (v : P.image φ → V) (p : P) : V := v ⟨φ p.1, Finset.mem_image_of_mem φ p.2⟩
+  have hc := (h (P.image φ) (Finset.card_image_le.trans hP) s s').comp post
+  have hobs (x : Unit → Fin n → V) (r : R) :
+      post ((G.mapInputs fun _ => ()).obs (P.image φ) x r) =
+        (G.comp (Gadget.dup κ n V)).obs P x ((), r) := by
+    funext p
+    obtain ⟨⟨_, j⟩ | w', hp⟩ := p
+    · exact hw j _ r
+    · rfl
+  exact hc.of_equiv ((Equiv.refl _).prodCongr (Equiv.punitProd R).symm)
+    ((Equiv.refl _).prodCongr (Equiv.punitProd R).symm)
+    (fun p => (hobs (fun i => (p.1 i).1) p.2).symm) fun p => (hobs (fun i => (p.1 i).1) p.2).symm
+
+/-- **The two forms of a fan-out are equivalent for probing security.** The gadget `G` has at least
+one input, and its input shares are wires. The first form is the composition with the copy gadget.
+The second form is the re-indexing `Gadget.mapInputs`. -/
+theorem isProbingSecure_comp_dup_iff [Nonempty κ] [Fintype V] [DecidableEq V] [Fintype R]
+    [DecidableEq W] {G : Gadget κ μ n nO V R W} {enc : Encoding n V} {t : ℕ}
+    (hG : G.InputsProbeable) :
+    IsProbingSecure (G.comp (Gadget.dup κ n V)) enc t ↔
+      IsProbingSecure (G.mapInputs fun _ => ()) enc t :=
+  ⟨IsProbingSecure.of_comp_dup, IsProbingSecure.comp_dup hG⟩
 
 end Masking

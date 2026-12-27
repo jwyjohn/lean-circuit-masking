@@ -26,13 +26,15 @@ public import Mathlib.Algebra.Group.End
 ## Main statements
 
 * `Masking.permGadget_isNI`: the permutation gadget is NI for each order.
-* `Masking.permGadget_isPINI_iff`: it is `t`-PINI only for `t = 0` or for the identity.
+* `Masking.permGadget_isPINI_iff`: it is `t`-PINI only for `t = 0` or for the identity. The number
+  of inputs is finite and not zero, and the value type has two different values.
 * `Masking.isProbingSecure_of_shift`: a sufficient condition for probing security with Boolean
   masking.
 * `Masking.crossXor_isProbingSecure`: the gadget `crossXor n k` is probing secure for the order
-  `n + 1`. This is the largest order that is possible with `n + 2` shares
-  (`Masking.crossXor_isProbingSecure_iff`).
-* `Masking.crossXor_not_isNI`: it is not NI for any order that is at least one.
+  `n + 1`, for each word size `k`.
+* `Masking.crossXor_isProbingSecure_iff`: for `k ≥ 1`, this is the largest order. The input shares
+  of `crossXor n k` are wires. Thus no order from `n + 2` on is possible with `n + 2` shares.
+* `Masking.crossXor_not_isNI`: for `k ≥ 1`, it is not NI for any order that is at least one.
 -/
 
 @[expose] public section
@@ -89,6 +91,7 @@ theorem isPINI_zero [Fintype R] [DecidableEq W] [Fintype κ] (G : Gadget ι κ n
   exact Finset.empty_subset _
 
 /-- The permutation gadget is `t`-PINI only when `t = 0` or when the permutation is the identity.
+The number of inputs is finite and not zero, and the value type has two different values.
 The reason: the output share `j` is the input share `e j`, and the simulator has only the input
 shares with the index `j`. -/
 theorem permGadget_isPINI_iff [Fintype ι] [DecidableEq ι] [Nonempty ι] [Nontrivial V]
@@ -120,8 +123,9 @@ theorem permGadget_isPINI_iff [Fintype ι] [DecidableEq ι] [Nonempty ι] [Nontr
     · exact isPINI_zero _
     · exact fun P A hP => isPINI_wiring (ι := ι) (n := n) (V := V) t P A hP
 
-/-- **NI does not give PINI.** The gadget that exchanges the shares `0` and `1` is NI for each
-order, and it is not 1-PINI. -/
+/-- **NI does not give PINI.** The gadget with `n + 2` shares that exchanges the shares `0` and `1`
+is NI for each order, and it is not 1-PINI. The number of inputs is finite and not zero, and the
+value type has two different values. -/
 theorem swapShares_isNI_not_isPINI [Fintype ι] [DecidableEq ι] [Nonempty ι] [Nontrivial V]
     (n : ℕ) : (∀ t, IsNI (permGadget ι (Equiv.swap (0 : Fin (n + 2)) 1) V) t) ∧
       ¬ IsPINI (permGadget ι (Equiv.swap (0 : Fin (n + 2)) 1) V) 1 := by
@@ -131,7 +135,8 @@ theorem swapShares_isNI_not_isPINI [Fintype ι] [DecidableEq ι] [Nonempty ι] [
   · have h := congrArg (fun e : Equiv.Perm (Fin (n + 2)) => e 0) h
     simp at h
 
-/-- The permutation gadget is not SNI: an output share is an input share. -/
+/-- The permutation gadget is not `t`-SNI for `t ≥ 1`: an output share is an input share. The gadget
+has at least one input and at least one share, and the value type has two different values. -/
 theorem permGadget_not_isSNI [DecidableEq ι] [Nonempty ι] [Nontrivial V]
     (e : Equiv.Perm (Fin (n + 1))) {t : ℕ} (ht : 1 ≤ t) : ¬ IsSNI (permGadget ι e V) t := by
   intro h
@@ -202,8 +207,10 @@ private theorem update_zero_of_notMem {A : Finset (Fin n)} {i j : Fin n} (hi : i
     (v : BitVec k) : Function.update (fun _ => (0 : BitVec k)) i v j = 0 :=
   Function.update_of_ne (fun e : j = i => hi (e ▸ hj)) _ _
 
-/-- The gadget `crossXor n k` with `n + 2` shares is `(n + 1)`-probing secure. Thus it has the
-largest order that is possible for `n + 2` shares. The adversary can also probe the input shares. -/
+/-- The gadget `crossXor n k` with `n + 2` shares is `(n + 1)`-probing secure, for each word size
+`k`. The adversary can also probe the input shares. For `k ≥ 1`, the order `n + 1` is the largest
+order (`crossXor_isProbingSecure_iff`). For `k = 0`, all values are equal, and each order is
+possible. -/
 theorem crossXor_isProbingSecure (n k : ℕ) :
     IsProbingSecure (crossXor n k) (xorEncoding (n + 2) k) (n + 1) := by
   apply isProbingSecure_of_shift
@@ -293,7 +300,8 @@ theorem crossXor_isProbingSecure (n k : ℕ) :
       fun l hl => update_zero_of_notMem hi hl _, fun l hl => update_zero_of_notMem hj hl _,
       fun h => absurd h hnone⟩
 
-/-- The gadget `crossXor n k` is `t`-probing secure exactly for `t ≤ n + 1`. -/
+/-- For words of at least one bit, the gadget `crossXor n k` is `t`-probing secure exactly for
+`t ≤ n + 1`. -/
 theorem crossXor_isProbingSecure_iff (n k : ℕ) (hk : 1 ≤ k) {t : ℕ} :
     IsProbingSecure (crossXor n k) (xorEncoding (n + 2) k) t ↔ t ≤ n + 1 := by
   refine ⟨fun h => ?_, fun h => (crossXor_isProbingSecure n k).mono h⟩
@@ -301,8 +309,8 @@ theorem crossXor_isProbingSecure_iff (n k : ℕ) (hk : 1 ≤ k) {t : ℕ} :
   exact Nat.le_of_lt_succ (h.lt_of_inputsProbeable (crossXor_inputsProbeable n k)
     (xorEncoding_isSurjective (n + 1) k))
 
-/-- The gadget `crossXor n k` is not non-interfering: the wire `a 0 ⊕ b 0 ⊕ b 1` needs two shares
-of `b`. -/
+/-- For words of at least one bit and for `t ≥ 1`, the gadget `crossXor n k` is not
+`t`-non-interfering: the wire `a 0 ⊕ b 0 ⊕ b 1` needs two shares of `b`. -/
 theorem crossXor_not_isNI (n k : ℕ) (hk : 1 ≤ k) {t : ℕ} (ht : 1 ≤ t) :
     ¬ IsNI (crossXor n k) t := by
   intro h
@@ -332,8 +340,9 @@ theorem crossXor_not_isNI (n k : ℕ) (hk : 1 ≤ k) {t : ℕ} (ht : 1 ≤ t) :
   · refine key 0 h₀ ?_
     rw [Function.update_of_ne h01.symm, Function.update_self, xor_zero_word]
 
-/-- The gadget `crossXor n k` is also not non-interfering in the loose form, for each order from
-one to `n + 1`. -/
+/-- For words of at least one bit, the gadget `crossXor n k` is also not non-interfering in the
+loose form, for each order from one to `n + 1`. From the order `n + 2` on, `isLooseNI_of_le`
+applies. -/
 theorem crossXor_not_isLooseNI (n k : ℕ) (hk : 1 ≤ k) {t : ℕ} (ht : 1 ≤ t) (htn : t ≤ n + 1) :
     ¬ IsLooseNI (crossXor n k) t := fun h =>
   crossXor_not_isNI n k hk ht (h.isNI (by omega) (crossXor_inputsProbeable n k))

@@ -44,6 +44,10 @@ abbrev iswSquare (n : Nat) := (gadget 1 (iswMul n 1)).mapInputs fun _ => ()
 /-- The linear instance on bits with the same sharing on its two inputs. -/
 abbrev linearReuse (n : Nat) := (permXor n 1 Fin.revPerm).mapInputs fun _ => ()
 
+/-- The linear instance on bits as an explicit composition with the copy gadget. -/
+abbrev linearCopy (n : Nat) (e : Equiv.Perm (Fin n)) :=
+  (permXor n 1 e).comp (Gadget.dup (Unit ⊕ Unit) n (BitVec 1))
+
 -- Two shares: `2 * t < 2` is false for the order 1.
 #guard !decide (IsProbingSecure ((domAnd.toGadget boolInterp).mapInputs fun _ => ())
   (boolEncoding 2) 1)
@@ -59,5 +63,14 @@ abbrev linearReuse (n : Nat) := (permXor n 1 Fin.revPerm).mapInputs fun _ => ()
 #guard !secureTwo (linearReuse 4)
 -- Five shares: `2 * t < 5` is true for the order 2.
 #guard secureTwo (linearReuse 5)
+
+-- The explicit composition with two shares: not secure for the order 1, and the output share 0 is
+-- the secret of each sharing.
+#guard !secureOne (linearCopy 2 (Equiv.swap 0 1))
+#guard decide (∀ (x : Fin 2 → BitVec 1) r,
+  (linearCopy 2 (Equiv.swap 0 1)).output (fun _ => x) r 0 0 = (xorEncoding 2 1).decode x)
+-- The explicit composition with three shares: the same orders as `linearReuse 3`.
+#guard secureOne (linearCopy 3 Fin.revPerm)
+#guard !secureTwo (linearCopy 3 Fin.revPerm)
 
 end MaskingTest

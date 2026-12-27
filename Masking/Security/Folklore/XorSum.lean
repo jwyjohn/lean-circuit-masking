@@ -142,7 +142,8 @@ theorem xorEncoding_isSolvable (n k : ℕ) : (xorEncoding n k).IsSolvable := by
   rw [xorSum_update, ← BitVec.xor_assoc (x j), BitVec.xor_self, BitVec.zero_xor,
     ← BitVec.xor_assoc, BitVec.xor_self, BitVec.zero_xor]
 
-/-- Arithmetic masking in a commutative group is solvable. -/
+/-- Arithmetic masking in an additive commutative group is solvable. The library defines
+`addEncoding` for each additive commutative monoid. This proof uses the subtraction of the group. -/
 theorem addEncoding_isSolvable (n : ℕ) (V : Type*) [AddCommGroup V] :
     (addEncoding n V).IsSolvable := by
   intro x j s

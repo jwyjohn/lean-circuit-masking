@@ -11,10 +11,10 @@ public import Masking.Gadgets.Mult
 /-!
 # Fan-out breaks composition: two families of instances
 
-A gadget with two inputs gets the same sharing on its two inputs. The theorem
-`Masking.IsNI.mapInputs_isProbingSecure` gives probing security for each order `t` with
-`2 * t < n`. This file gives two families of gadgets for which this bound is exact, for each number
-of shares `n`.
+A gadget with two inputs gets the same sharing on its two inputs. The encoding is Boolean masking
+with `n` shares. For an `(n - 1)`-NI gadget, the theorem `Masking.IsNI.fanOut_two_isProbingSecure`
+gives probing security for each order `t` with `2 * t < n`. This file gives two families of gadgets
+for which this condition is exact, for each number of shares `n ≥ 1` and each word size `k ≥ 1`.
 
 * The ISW multiplication. It is `(n - 1)`-SNI. With the same sharing on its two inputs, it is
   `t`-probing secure if and only if `2 * t < n`.
@@ -22,8 +22,13 @@ of shares `n`.
   share-wise XOR. Each of the three gadgets is NI for each order. The result is `t`-probing secure
   if and only if `2 * t < n`.
 
-For two shares and the order one, these are the two minimal instances. The reversal of two shares
-is the exchange of the two shares, and the output share 0 is the secret.
+The smallest parameters with `1 ≤ t < n` and `n ≤ 2 * t` are two shares and the order one. This file
+gives the instance of each family for these parameters. The reversal of two shares is the exchange
+of the two shares, and the output share 0 is the secret. The file does not claim that these
+instances have the smallest number of gates or wires.
+
+Each family has two forms of the fan-out: the re-indexing `Gadget.mapInputs`, and the composition
+with the copy gadget `Gadget.dup`. The exact orders are the same.
 
 ## Main definitions
 
@@ -34,15 +39,18 @@ is the exchange of the two shares, and the output share 0 is the secret.
 
 ## Main statements
 
-* `Masking.not_isProbingSecure_of_pairs`: the attack with one probe for each pair of shares.
+* `Masking.not_isProbingSecure_of_pairs`: the attack with one probe for each pair of shares, and one
+  probe on the middle share if `n` is odd.
 * `Masking.iswMul_fanOut_isProbingSecure_iff`, `Masking.permXor_fanOut_isProbingSecure_iff`:
-  the exact orders of the two families.
+  the exact orders of the two families for the re-indexing `Gadget.mapInputs`.
+* `Masking.iswMul_comp_dup_isProbingSecure_iff`, `Masking.permXor_comp_dup_isProbingSecure_iff`:
+  the exact orders of the two families for the composition with the copy gadget.
 * `Masking.iswMul_two_fanOut`, `Masking.domAnd_fanOut`, `Masking.swap_two_fanOut`: the instances
   with two shares.
-* `Masking.iswMul_comp_dup_not_isNI`: the theorem `Masking.IsNI.comp` is false for a middle type
-  with two sharings.
-* `Masking.comp_refresh_not_isNI_of_isNI`: the theorem `Masking.IsNI.comp_refresh` is false for a
-  gadget `Rf` that is NI and not SNI.
+* `Masking.iswMul_comp_dup_not_isNI`: a counterexample to the statement of `Masking.IsNI.comp`
+  without the condition `[Unique κ]` on the middle type.
+* `Masking.comp_refresh_not_isNI_of_isNI`: a counterexample to the statement of
+  `Masking.IsNI.comp_refresh` with NI in place of SNI for the gadget `Rf`.
 -/
 
 @[expose] public section
@@ -58,8 +66,9 @@ variable {κ R W : Type*} {n nO k : ℕ}
 /-- The attack on a fan-out. The adversary puts one probe on each pair of the shares `j` and
 `n - 1 - j`. The probe gives a function `f` of the two shares. If the value of the probe is `f c c`,
 the two shares are equal. If `n` is odd, the adversary also puts one probe on the share in the
-middle. When each probe has this value, the secret is zero. Thus the gadget is not `t`-probing
-secure for `n ≤ 2 * t`. -/
+middle. The adversary waits for this result: each pair probe reads `f c c`, and the probe on the
+middle share reads zero. Then the secret is zero. This result is possible for the secret zero. Thus
+the gadget is not `t`-probing secure for `n ≤ 2 * t`. -/
 theorem not_isProbingSecure_of_pairs [Fintype R] [Nonempty R]
     {G : Gadget Unit κ n nO (BitVec k) R W} (hk : 1 ≤ k) (hn : 1 ≤ n) (c : BitVec k)
     (f : BitVec k → BitVec k → BitVec k) (hf : ∀ a b, f a b = f c c → a = b)
@@ -115,8 +124,9 @@ theorem not_isProbingSecure_of_pairs [Fintype R] [Nonempty R]
         exact h.trans (ite_eq_left hj)
     exact one_ne_zero_bitVec hk ((hx' ()).symm.trans h₀)
 
-/-- For a two-input gadget that is `(n - 1)`-NI, the gadget with the same sharing on its two inputs
-is `t`-probing secure for `2 * t < n`. -/
+/-- For a gadget with at most two inputs that is `(n - 1)`-NI, the gadget with the same sharing on
+each input is `t`-probing secure for `2 * t < n`. The encoding is Boolean masking with `n`
+shares. -/
 theorem IsNI.fanOut_two_isProbingSecure {ι : Type*} [Fintype ι] [Fintype R] [DecidableEq W]
     {G : Gadget ι κ n nO (BitVec k) R W} (h : IsNI G (n - 1)) (hι : Fintype.card ι ≤ 2) {t : ℕ}
     (ht : 2 * t < n) : IsProbingSecure (G.mapInputs fun _ => ()) (xorEncoding n k) t := by
@@ -213,7 +223,9 @@ theorem iswMul_inputsProbeable (n k : ℕ) :
 
 /-- **The ISW multiplication with the same sharing on its two inputs.** The gadget is
 `(n - 1)`-SNI (`iswMul_isSNI`). With the same sharing on its two inputs, it is `t`-probing secure
-if and only if `2 * t < n`. The attack uses the products `a j ∧ a (n - 1 - j)`. -/
+if and only if `2 * t < n`. The number of shares and the word size are at least one. The attack uses
+the products `a j ∧ a (n - 1 - j)`. If `n` is odd, it also uses the input wire of the middle
+share. -/
 theorem iswMul_fanOut_isProbingSecure_iff (n k : ℕ) (hn : 1 ≤ n) (hk : 1 ≤ k) {t : ℕ} :
     IsProbingSecure (((iswMul n k).toGadget (wordInterp k)).mapInputs fun _ => ())
       (xorEncoding n k) t ↔ 2 * t < n := by
@@ -238,6 +250,14 @@ theorem iswMul_fanOut_isProbingSecure_iff (n k : ℕ) (hn : 1 ≤ n) (hk : 1 ≤
       exact ⟨w, fun x ρ => hw (fun _ => x ()) ρ⟩
   · exact (iswMul_isSNI n k).isNI.fanOut_two_isProbingSecure (by simp)
 
+/-- The ISW multiplication after the copy gadget has the same exact orders as the ISW
+multiplication with the same sharing on its two inputs. -/
+theorem iswMul_comp_dup_isProbingSecure_iff (n k : ℕ) (hn : 1 ≤ n) (hk : 1 ≤ k) {t : ℕ} :
+    IsProbingSecure (((iswMul n k).toGadget (wordInterp k)).comp (Gadget.dup (Fin 2) n (BitVec k)))
+      (xorEncoding n k) t ↔ 2 * t < n :=
+  (isProbingSecure_comp_dup_iff (iswMul_inputsProbeable n k)).trans
+    (iswMul_fanOut_isProbingSecure_iff n k hn hk)
+
 /-- **Instance with two shares, nonlinear.** The ISW multiplication with two shares is 1-SNI. With
 the same sharing on its two inputs, it is not 1-probing secure. -/
 theorem iswMul_two_fanOut (k : ℕ) (hk : 1 ≤ k) :
@@ -251,7 +271,8 @@ theorem iswMul_two_fanOut (k : ℕ) (hk : 1 ≤ k) :
 product `a 0 ∧ a 1` has the value `true` only when the secret is `false`. -/
 theorem domAnd_fanOut :
     IsSNI (domAnd.toGadget boolInterp) 1 ∧
-      ¬ IsProbingSecure ((domAnd.toGadget boolInterp).mapInputs fun _ => ()) (boolEncoding 2) 1 := by
+      ¬ IsProbingSecure ((domAnd.toGadget boolInterp).mapInputs fun _ => ())
+        (boolEncoding 2) 1 := by
   refine ⟨domAnd_isSNI, ?_⟩
   refine not_isProbingSecure_of_reach {some (.gate (1 : Fin 8))} (by simp) (s := fun _ => false)
     (s' := fun _ => true) (fun _ _ => true) (fun _ => rfl) (fun _ => false)
@@ -321,15 +342,25 @@ theorem permXor_implements (n k : ℕ) (e : Equiv.Perm (Fin n)) :
     funext (permXor_output n k e x r l)]
   exact (xorSum_xor _ _).trans (congrArg _ (xorSum_comp_equiv _ e))
 
-/-- With different sharings on its two inputs, the composition is non-interfering for each
-order. -/
+/-- With two separate input positions, the composition is non-interfering for each order. The
+simulator gets a separate set of shares for each input position. The values of the two input
+sharings can be equal. -/
 theorem permXor_isNI (n k : ℕ) (e : Equiv.Perm (Fin n)) (t : ℕ) : IsNI (permXor n k e) t :=
   (xorPair_isNI n k t).comp_par (isNI_wiring t) (permGadget_isNI e t)
 
-/-- **Linear gadgets with the same sharing on the two inputs.** Copy a sharing, reverse the sequence
-of the shares of one copy, and apply the share-wise XOR. The three gadgets are NI for each order
-(`isNI_dup`, `permGadget_isNI`, `xorPair_isNI`). The result is `t`-probing secure if and only if
-`2 * t < n`. The attack uses the output shares `x j ⊕ x (n - 1 - j)`. -/
+/-- The input shares of the composition are wires. -/
+theorem permXor_inputsProbeable (n k : ℕ) (e : Equiv.Perm (Fin n)) :
+    (permXor n k e).InputsProbeable
+  | .inl i, j => ⟨.inl (.inl (i, j)), fun _ _ => rfl⟩
+  | .inr i, j => ⟨.inl (.inr (i, j)), fun _ _ => rfl⟩
+
+/-- **Linear gadgets with the same sharing on the two inputs.** Reverse the sequence of the shares
+of the second input, and apply the share-wise XOR. The re-indexing `Gadget.mapInputs` gives the same
+sharing to the two inputs. The gadgets are NI for each order (`permGadget_isNI`, `xorPair_isNI`).
+The result is `t`-probing secure if and only if `2 * t < n`. The number of shares and the word size
+are at least one. The attack uses the output shares `x j ⊕ x (n - 1 - j)`. If `n` is odd, it also
+uses the input wire of the middle share. The theorem `permXor_comp_dup_isProbingSecure_iff` has the
+copy gadget as an explicit part of the composition. -/
 theorem permXor_fanOut_isProbingSecure_iff (n k : ℕ) (hn : 1 ≤ n) (hk : 1 ≤ k) {t : ℕ} :
     IsProbingSecure ((permXor n k Fin.revPerm).mapInputs fun _ => ()) (xorEncoding n k) t ↔
       2 * t < n := by
@@ -345,13 +376,24 @@ theorem permXor_fanOut_isProbingSecure_iff (n k : ℕ) (hn : 1 ≤ n) (hk : 1 �
     · exact fun j _ => ⟨.inl (.inl ((), j)), fun _ _ => rfl⟩
   · exact (permXor_isNI n k _ (n - 1)).fanOut_two_isProbingSecure (by simp)
 
+/-- **A composition of three linear gadgets.** Copy a sharing, reverse the sequence of the shares of
+one copy, and apply the share-wise XOR. The three gadgets are NI for each order (`isNI_dup`,
+`permGadget_isNI`, `xorPair_isNI`). The composition is `t`-probing secure if and only if
+`2 * t < n`. -/
+theorem permXor_comp_dup_isProbingSecure_iff (n k : ℕ) (hn : 1 ≤ n) (hk : 1 ≤ k) {t : ℕ} :
+    IsProbingSecure ((permXor n k Fin.revPerm).comp (Gadget.dup (Unit ⊕ Unit) n (BitVec k)))
+      (xorEncoding n k) t ↔ 2 * t < n :=
+  (isProbingSecure_comp_dup_iff (permXor_inputsProbeable n k _)).trans
+    (permXor_fanOut_isProbingSecure_iff n k hn hk)
+
 /-- The reversal of two shares is the exchange of the two shares. -/
 theorem revPerm_two : (Fin.revPerm : Equiv.Perm (Fin 2)) = Equiv.swap 0 1 := by
   decide
 
 /-- **Instance with two shares, linear.** Copy a sharing, exchange the two shares of one copy, and
-apply the share-wise XOR. Each of the three gadgets is NI for each order. The output share 0 is
-the secret. Thus the result is not 1-probing secure. -/
+apply the share-wise XOR. The copy gadget is an explicit part of the composition. Each of the three
+gadgets is NI for each order. The output share 0 is the secret. Thus the result is not 1-probing
+secure. -/
 theorem swap_two_fanOut (k : ℕ) (hk : 1 ≤ k) :
     (∀ t, IsNI (Gadget.dup (Unit ⊕ Unit) 2 (BitVec k)) t) ∧
       (∀ t, IsNI (permGadget Unit (Equiv.swap (0 : Fin 2) 1) (BitVec k)) t) ∧
@@ -371,9 +413,10 @@ theorem swap_two_fanOut (k : ℕ) (hk : 1 ≤ k) :
 
 /-! ### The conditions of the composition theorems are necessary -/
 
-/-- The theorem `IsNI.comp` needs a middle type with one sharing. For the ISW multiplication after
-the copy gadget, the two gadgets are `(n - 1)`-NI, and the composition is not `t`-NI for
-`n ≤ 2 * t` and `t < n`. For two shares, the order is one. -/
+/-- **A counterexample to the statement of `IsNI.comp` without the condition `[Unique κ]`.** The
+theorem `IsNI.comp` itself is true: it has one sharing between the two gadgets. Here the copy gadget
+gives two sharings to the ISW multiplication. The two gadgets are `(n - 1)`-NI, and the composition
+is not `t`-NI for `n ≤ 2 * t`, `t < n`, and `k ≥ 1`. For two shares, the order is one. -/
 theorem iswMul_comp_dup_not_isNI (n k t : ℕ) (hk : 1 ≤ k) (ht : n ≤ 2 * t) (htn : t < n) :
     IsSNI ((iswMul n k).toGadget (wordInterp k)) (n - 1) ∧
       IsNI (Gadget.dup (Fin 2) n (BitVec k)) (n - 1) ∧
@@ -384,9 +427,10 @@ theorem iswMul_comp_dup_not_isNI (n k t : ℕ) (hk : 1 ≤ k) (ht : n ≤ 2 * t)
   have := (iswMul_fanOut_isProbingSecure_iff (m + 1) k (by omega) hk).mp hsec
   omega
 
-/-- The theorem `IsNI.comp_refresh` needs an SNI gadget `Rf`. The gadget `Rf` that reverses the
-sequence of the shares is NI for each order. The composition of the theorem with this gadget is not
-`t`-NI for `n ≤ 2 * t` and `t < n`. -/
+/-- **A counterexample to the statement of `IsNI.comp_refresh` with NI in place of SNI.** The
+theorem `IsNI.comp_refresh` itself is true: its gadget `Rf` is SNI. Here `Rf` reverses the sequence
+of the shares. It is NI for each order. The composition of the theorem with this gadget is not
+`t`-NI for `n ≤ 2 * t`, `t < n`, and `k ≥ 1`. -/
 theorem comp_refresh_not_isNI_of_isNI (n k t : ℕ) (hk : 1 ≤ k) (ht : n ≤ 2 * t) (htn : t < n) :
     IsNI (xorPair n k) t ∧ IsNI (permGadget Unit (Fin.revPerm (n := n)) (BitVec k)) t ∧
       ¬ IsNI (((xorPair n k).comp ((Gadget.wiring.{0, 0, 0} Unit n (BitVec k)).par
