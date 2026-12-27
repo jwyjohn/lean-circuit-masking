@@ -237,10 +237,39 @@ theorem xorGadget_isNI (n k t : ℕ) : IsNI ((xorGadget n k).toGadget (wordInter
 theorem xorGadget_isPINI (n k t : ℕ) : IsPINI ((xorGadget n k).toGadget (wordInterp k)) t := by
   exact (xor_spec n k).pini t
 
+/-- Simulation gives, for each random value, a random value with the same probed values. -/
+private theorem exists_rand_of_simulatable {ι κ V R W : Type*} {nI nO : ℕ} [Fintype R]
+    [DecidableEq V] {G : Gadget ι κ nI nO V R W} {P : Finset W} {S : ι → Finset (Fin nI)}
+    (h : Simulatable (G.obs P) S) {x x' : ι → Fin nI → V} (hx : AgreeOn S x x') (r : R) :
+    ∃ r', ∀ w ∈ P, G.wire w x' r' = G.wire w x r := by
+  obtain ⟨e, he⟩ := (h x x' hx).exists_equiv
+  exact ⟨e r, fun w hw => congrFun (he r) ⟨w, hw⟩⟩
+
+private theorem one_ne_zero_word {k : ℕ} (hk : 1 ≤ k) : (1 : BitVec k) ≠ 0 := by
+  intro h
+  have h := congrArg BitVec.toNat h
+  have hp : 1 < 2 ^ k := Nat.one_lt_two_pow (by omega)
+  simp [Nat.mod_eq_of_lt hp] at h
+
 /-- The share-wise XOR is not SNI: one output share uses one share of each input. -/
 theorem xorGadget_not_isSNI (n k : ℕ) (hn : 1 ≤ n) (hk : 1 ≤ k) :
     ¬ IsSNI ((xorGadget n k).toGadget (wordInterp k)) 1 := by
-  sorry
+  intro h
+  let G := (xorGadget n k).toGadget (wordInterp k)
+  let j : Fin n := ⟨0, hn⟩
+  obtain ⟨S, hS, hsim⟩ := h ∅ {(0, j)} (by simp)
+  have hx : AgreeOn S (fun _ _ => (0 : BitVec k)) (fun i _ => if i = 0 then 1 else 0) := by
+    intro i l hl
+    rw [Finset.card_eq_zero.mp (Nat.le_zero.mp (hS i))] at hl
+    simp at hl
+  obtain ⟨ρ, hρ⟩ := exists_rand_of_simulatable hsim hx (fun _ => 0)
+  have e : G.output (fun i _ => if i = 0 then 1 else 0) ρ 0 j =
+      G.output (fun _ _ => 0) (fun _ => 0) 0 j :=
+    hρ (G.out 0 j) (by simp [G, Gadget.outWires])
+  have out (x : Fin 2 → Fin n → BitVec k) (σ : Fin 0 → BitVec k) :
+      G.output x σ 0 j = x 0 j ^^^ x 1 j := congrFun ((xor_spec n k).output x σ 0) j
+  have e := (out _ ρ).symm.trans (e.trans (out _ _))
+  exact one_ne_zero_word hk (by simpa using e)
 
 theorem addGadget_buildOk (n k : ℕ) :
     MaskedCircuit.buildOk 2 n n 1 0 (addGadgetBody n k) = true := by
@@ -591,10 +620,114 @@ theorem refreshMasks_outputs_simulatable (n k : ℕ) (O : Finset (Fin 1 × Fin n
     simp only [Gadget.obs, ← hw]
     exact h
 
+/-- A set with at most one element does not contain two different elements. -/
+private theorem not_mem_or_of_card_le_one {α : Type*} {B : Finset α} (hB : B.card ≤ 1)
+    {a b : α} (hab : a ≠ b) : a ∉ B ∨ b ∉ B := by
+  by_contra h
+  push Not at h
+  exact hab (Finset.card_le_one.mp hB a h.1 b h.2)
+
+/-- The wire of the last share after the first mask. -/
+private theorem refreshMasks_first_mask (n k : ℕ) :
+    ∃ w, ∀ (x : Fin 1 → Fin (n+2) → BitVec k) (ρ : Fin (n+1) → BitVec k),
+      ((refreshMasks (n+2) k).toGadget (wordInterp k)).wire w x ρ =
+        x 0 (Fin.last (n+1)) ^^^ ρ 0 := by
+  let s := BuildState.empty (wordSignature k) (refreshN (n+1))
+  let p : List WireId × WireId := ([], n+1)
+  let res := (List.range (n+1)).foldlM (refreshStep (n+1) k) p s
+  let First := fun (l : ℕ) (u : Word.State k (refreshN (n+1))) => 0 < l →
+    ∃ a, a < refreshN (n+1) + u.size ∧
+      ∀ (x : Fin 1 → Fin (n+2) → BitVec k) (ρ : Fin (n+1) → BitVec k),
+        valAt u (inputs x ρ) a = x 0 (Fin.last (n+1)) ^^^ ρ 0
+  have init : RefreshInv (n := n+1) 0 p s := by
+    refine ⟨rfl, rfl, rfl, by simp [Valid,p], ?_, ?_, ?_⟩
+    · simp [p,s,BuildState.empty,refreshN]
+    · intro a ha hb
+      exact False.elim ((Nat.not_lt.mpr ha) hb)
+    · intro x ρ
+      simpa [p, prefixXor, shareId] using valAt_share s x ρ 0 (Fin.last (n+1))
+  have inv : RefreshInv (n := n+1) (List.range (n+1)).length res.1 res.2 ∧
+      First (List.range (n+1)).length res.2 := by
+    refine BuildM.foldlM_inv (refreshStep (n+1) k)
+      (fun xs q u => RefreshInv (n := n+1) (k := k) xs.length q u ∧ First xs.length u)
+      (List.range (n+1)) p s ⟨init, fun h => absurd h (Nat.lt_irrefl 0)⟩ ?_
+    intro ys a zs q u h hq
+    have hl : ys.length < n+1 := by
+      have he := congrArg List.length h
+      simp only [List.length_range, List.length_append, List.length_cons] at he
+      omega
+    have he := congrArg (fun xs => xs[ys.length]?) h
+    simp [List.getElem?_eq_getElem
+      (show ys.length < (List.range (n+1)).length by simpa using Nat.le_of_lt_succ hl)] at he
+    subst a
+    rw [List.length_append, List.length_singleton]
+    have next := refresh_step hl q u hq.1
+    refine ⟨next, fun _ => ?_⟩
+    by_cases h0 : ys.length = 0
+    · refine ⟨_, next.last, fun x ρ => ?_⟩
+      rw [(next.values x ρ).2, h0, prefixXor_succ ρ 0 (Nat.succ_pos n)]
+      simp [prefixXor]
+    · obtain ⟨a, ha, hv⟩ := hq.2 (Nat.pos_of_ne_zero h0)
+      have hr : randId 1 (n+2) 0 + u.nextRand < refreshN (n+1) := by
+        rw [hq.1.rand]
+        exact Nat.add_lt_add_left hl _
+      have hs : ys.length < refreshN (n+1) + u.size := by unfold refreshN; omega
+      obtain ⟨u', v, t, y, z, eu, ev, et, ht, _⟩ := run_maskPair u hr hs hq.1.last
+      simp only [refreshStep, BuildM.bind_apply, BuildM.pure_apply, eu, ev, et]
+      exact ⟨a, ht.valid ha, fun x ρ => (ht.old _ _ ha).trans (hv x ρ)⟩
+  obtain ⟨a, _, hv⟩ := inv.2 (by simp)
+  have e : (refreshMasksBody (n+2) k).run'.2 = res.2 := by
+    have ids : shareIds (n+2) 0 = List.range (n+1) ++ [n+1] := by
+      simp [shareIds, show shareId (n+2) 0 = id by funext i; simp [shareId], List.range_succ]
+    unfold refreshMasksBody
+    rw [ids, refreshLastM, List.getLast?_concat]
+    simp only [List.dropLast_concat]
+    rfl
+  refine ⟨resolve (refreshN (n+1)) (refreshMasksBody (n+2) k).run'.2.size a, fun x ρ => ?_⟩
+  refine (wire_val (o := n+2) (refreshMasksBody (n+2) k) x ρ a).trans ?_
+  rw [e]
+  exact hv x ρ
+
+/-- A gadget with an internal wire `x b ⊕ ρ q` and an output share `a` with the value
+`x a ⊕ ρ q`, `a ≠ b`, is not SNI for the order two. -/
+private theorem not_isSNI_two_of_mask {n r k : ℕ} {W : Type*} [DecidableEq W] (hk : 1 ≤ k)
+    {G : Gadget (Fin 1) (Fin 1) n n (BitVec k) (Fin r → BitVec k) W} {a b : Fin n}
+    (hab : a ≠ b) (q : Fin r) (w : W) (hw : ∀ x ρ, G.wire w x ρ = x 0 b ^^^ ρ q)
+    (ho : ∀ x ρ, G.wire (G.out 0 a) x ρ = x 0 a ^^^ ρ q) : ¬ IsSNI G 2 := by
+  intro h
+  obtain ⟨S, hS, hsim⟩ := h {w} {(0, a)} (by simp)
+  have key (m : Fin n) (hm : m ∉ S 0) (hm' : m = a ∨ m = b) : False := by
+    have hx : AgreeOn S (fun _ _ => (0 : BitVec k)) (fun _ j => if j = m then 1 else 0) := by
+      intro i j hj
+      rw [Subsingleton.elim i 0] at hj
+      have : j ≠ m := fun e => hm (e ▸ hj)
+      simp [this]
+    obtain ⟨ρ, hρ⟩ := exists_rand_of_simulatable hsim hx (fun _ => 0)
+    have e₁ := hρ w (by simp)
+    have e₂ := hρ (G.out 0 a) (by simp [Gadget.outWires])
+    rw [hw, hw] at e₁
+    rw [ho, ho] at e₂
+    rcases hm' with rfl | rfl
+    · have e₁ : ρ q = 0 := by simpa [hab.symm] using e₁
+      exact one_ne_zero_word hk (by simpa [e₁] using e₂)
+    · have e₂ : ρ q = 0 := by simpa [hab] using e₂
+      exact one_ne_zero_word hk (by simpa [e₂] using e₁)
+  rcases not_mem_or_of_card_le_one (hS 0) hab with hm | hm
+  · exact key a hm (.inl rfl)
+  · exact key b hm (.inr rfl)
+
+private theorem refreshMasks_not_isSNI_two (n k : ℕ) (hk : 1 ≤ k) :
+    ¬ IsSNI ((refreshMasks (n+2) k).toGadget (wordInterp k)) 2 := by
+  obtain ⟨w, hw⟩ := refreshMasks_first_mask n k
+  refine not_isSNI_two_of_mask hk (a := 0) (b := Fin.last (n+1)) (Fin.last_pos).ne
+    (0 : Fin (n+1)) w hw (fun x ρ => (congrFun (refresh_output x ρ 0) 0).trans ?_)
+  exact congrArg (x 0 0 ^^^ ·)
+    (Fin.snoc_castSucc (α := fun _ => BitVec k) (xorSum ρ) ρ (0 : Fin (n+1)))
+
 /-- `RefreshMasks` with three shares is not SNI for the order two. -/
 theorem refreshMasks_three_not_isSNI (k : ℕ) (hk : 1 ≤ k) :
     ¬ IsSNI ((refreshMasks 3 k).toGadget (wordInterp k)) 2 := by
-  sorry
+  exact refreshMasks_not_isSNI_two 1 k hk
 
 /-! ### The full refresh -/
 

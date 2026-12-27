@@ -422,11 +422,62 @@ theorem goubinB2A_isProbingSecure (k : ℕ) :
   exact ⟨fun h => by rw [← h]; simp [BitVec.xor_assoc],
     fun h => by rw [h]; simp [BitVec.xor_assoc]⟩
 
+/-- Simulation gives, for each random value, a random value with the same probed values. -/
+private theorem exists_rand_of_simulatable {ι κ V R W : Type*} {nI nO : ℕ} [Fintype R]
+    [DecidableEq V] {G : Gadget ι κ nI nO V R W} {P : Finset W} {S : ι → Finset (Fin nI)}
+    (h : Simulatable (G.obs P) S) {x x' : ι → Fin nI → V} (hx : AgreeOn S x x') (r : R) :
+    ∃ r', ∀ w ∈ P, G.wire w x' r' = G.wire w x r := by
+  obtain ⟨e, he⟩ := (h x x' hx).exists_equiv
+  exact ⟨e r, fun w hw => congrFun (he r) ⟨w, hw⟩⟩
+
+/-- A set with at most one element does not contain two different elements. -/
+private theorem not_mem_or_of_card_le_one {α : Type*} {B : Finset α} (hB : B.card ≤ 1)
+    {a b : α} (hab : a ≠ b) : a ∉ B ∨ b ∉ B := by
+  by_contra h
+  push Not at h
+  exact hab (Finset.card_le_one.mp hB a h.1 b h.2)
+
 /-- Goubin's conversion is not non-interfering: the output share `A` uses the two input
 shares. This is the reason for the variant `goubinSNI`. -/
 theorem goubinB2A_not_isNI (k : ℕ) (hk : 2 ≤ k) :
     ¬ IsNI ((goubinB2A k).toGadget (wordInterp k)) 1 := by
-  sorry
+  intro h
+  let G := (goubinB2A k).toGadget (wordInterp k)
+  have out (x : Fin 1 → Fin 2 → BitVec k) (γ : Fin 1 → BitVec k) :
+      G.wire (G.out 0 0) x γ = (x 0 0 ^^^ x 0 1) - x 0 1 :=
+    congrFun (goubinB2A_output k x γ) 0
+  obtain ⟨S, hS, hsim⟩ := h {G.out 0 0} (by simp)
+  have eq (x x' : Fin 1 → Fin 2 → BitVec k) (hx : AgreeOn S x x') :
+      (x' 0 0 ^^^ x' 0 1) - x' 0 1 = (x 0 0 ^^^ x 0 1) - x 0 1 := by
+    obtain ⟨γ, hγ⟩ := exists_rand_of_simulatable hsim hx (fun _ => 0)
+    exact (out x' γ).symm.trans ((hγ _ (by simp)).trans (out x _))
+  have hp : 2 ^ 2 ≤ 2 ^ k := Nat.pow_le_pow_right (by decide) hk
+  rcases not_mem_or_of_card_le_one (hS 0) (show (0 : Fin 2) ≠ 1 by decide) with hm | hm
+  · have e := eq (fun _ => ![0, 0]) (fun _ => ![1, 0]) (by
+      intro i j hj
+      rw [Subsingleton.elim i 0] at hj
+      have : j = 1 := by
+        have : j ≠ 0 := fun e => hm (e ▸ hj)
+        omega
+      subst j
+      rfl)
+    have e := congrArg BitVec.toNat (show (1 : BitVec k) = 0 by simpa using e)
+    simp [Nat.mod_eq_of_lt (show 1 < 2 ^ k by omega)] at e
+  · have e := eq (fun _ => ![1, 0]) (fun _ => ![1, 1]) (by
+      intro i j hj
+      rw [Subsingleton.elim i 0] at hj
+      have : j = 0 := by
+        have : j ≠ 1 := fun e => hm (e ▸ hj)
+        omega
+      subst j
+      rfl)
+    have e : (0 : BitVec k) - 1 = 1 := by simpa using e
+    have e : (1 : BitVec k) + 1 = 0 := by
+      calc (1 : BitVec k) + 1 = (0 - 1) + 1 := by rw [e]
+        _ = 0 := BitVec.sub_add_cancel _ _
+    have e := congrArg BitVec.toNat e
+    simp [BitVec.toNat_add, Nat.mod_eq_of_lt (show 1 < 2 ^ k by omega),
+      Nat.mod_eq_of_lt (show 2 < 2 ^ k by omega)] at e
 
 /-! ### Arithmetic to Boolean -/
 

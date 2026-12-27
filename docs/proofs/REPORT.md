@@ -53,3 +53,27 @@ The names below include private lemmas in their source files.
 * `triangular_bij`, `loopA2B_run` and `bodyA2B_run` track the carry loop and prove security for each intermediate value.
 * `BCZ.run_refreshFirst`, `BCZ.run_psis` and `BCZ.run_merge` prove the identities for one recursive step. `BCZ.run_cm` and `BCZ.run_body` propagate the costs and values to the complete circuit.
 * `BCZ.couple` and `BCZ.simulation_step` combine the simulations of two recursive calls. `BCZ.select_local` classifies the probes before recursion. `BCZ.simulate` proves the induction. `BCZ.secure_ids` and `BCZ.secure_top` transfer the result to the circuit.
+
+## Second pass
+
+The text above is the report of the first proof pass. It is unchanged.
+
+A second proof pass with a different proof agent proved the five open declarations:
+`Masking.xorGadget_not_isSNI`, `Masking.refreshMasks_three_not_isSNI`, `Masking.goubinB2A_not_isNI`, `Masking.domAnd_not_isPINI`, and `Masking.iswMul_not_isPINI`.
+
+Each proof gives one probe set and shows that no permitted set of input shares can simulate it.
+The statements and the definitions are unchanged.
+
+```text
+declarations examined: 841
+declarations that use sorry: 0
+declarations that use other axioms: 0
+result: the library obeys the trust policy
+```
+
+New private helpers:
+
+* `exists_rand_of_simulatable` (in the three gadget files): simulation gives, for each random value of one input, a random value of the other input with the same probed values.
+* `not_mem_or_of_card_le_one` (in the three gadget files): a set with at most one element does not contain two different elements.
+* `Masking/Gadgets/Linear.lean`: `one_ne_zero_word`, `refreshMasks_first_mask`, `not_isSNI_two_of_mask`, `refreshMasks_not_isSNI_two`. The last one holds for each number of shares `n + 2`; the theorem uses it for three shares.
+* `Masking/Gadgets/Mult.lean`: `not_isPINI_of_cross`, `iswMul_cross_wire`.

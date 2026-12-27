@@ -22,13 +22,13 @@ The search found no earlier machine-checked proof of these items in any proof as
 | The high-order B2A of Bettale, Coron, and Zeitoun: correctness and `(n - 1)`-SNI for each `n` and each `k`, with an exact gate count | Proved |
 | A word-level circuit model in which the same wires carry XOR and addition modulo `2^k` | Complete |
 | Cost theorems (gates, random values) adjacent to the security theorems | Proved |
-| Five negative statements (a gadget does not have a notion) | No proof yet |
+| Five negative statements (a gadget does not have a notion) | Proved |
 
 For comparison: the tools examined the high-order B2A only for `n ≤ 5`, and with the affine property of Goubin as a trusted rule.
 
 These items are **not** new in Lean 4, because cslib-frontier has them in a different model: the ISW multiplication is `t`-SNI for each order; the implications between NI, SNI, and PINI; composition for fixed wiring patterns.
 
-Work that stays for this group: the five negative statements, and a text that describes the results.
+Work that stays for this group: a text that describes the results.
 
 ## 2. Small theorems that look new
 
