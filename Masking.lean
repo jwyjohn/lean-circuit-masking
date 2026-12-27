@@ -26,6 +26,12 @@ public import Masking.Gadgets.Mult
 public import Masking.Gadgets.Goubin
 public import Masking.Gadgets.BCZSimulation
 public import Masking.Gadgets.HighOrderB2A
+public import Masking.Security.MixedPINI.Defs
+public import Masking.Security.MixedPINI.Composition
+public import Masking.Security.MixedPINI.Decoded
+public import Masking.Security.MixedPINI.BCZCore
+public import Masking.Security.MixedPINI.Conversions
+public import Masking.Security.MixedPINI.OneRand
 
 /-!
 # Masking
