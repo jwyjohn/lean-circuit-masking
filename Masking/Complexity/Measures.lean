@@ -1,0 +1,244 @@
+/-
+Copyright (c) 2026 Jwy John. All rights reserved.
+Released under the MIT license as described in the file LICENSE.
+-/
+module
+
+public import Masking.Circuit.Masked
+public import Cslib.Algorithms.Lean.TimeM
+public import Mathlib.Data.Finset.Option
+public import Mathlib.Data.Finset.Lattice.Fold
+
+/-!
+# Cost measures for circuits
+
+This file defines the cost measures of a straight-line program and of a masked circuit.
+
+## Time
+
+* `Masking.countOps p pred`: the number of gates whose operation satisfies `pred`.
+* `Masking.weightedSize p cost`: the sum of the costs of all gates.
+  With the cost one for each gate, this is the gate count.
+* `Masking.weightedDepth p cost`: the largest sum of costs on a path. This is parallel time.
+  With the cost one for non-linear gates only, this is the multiplicative depth.
+* `Masking.evalTimed`: evaluation in the cost monad `TimeM` of CSLib.
+  Its time is `weightedSize` (`Masking.evalTimed_time`).
+
+## Space
+
+* `Masking.IsLiveAt p outs t w`: the wire `w` has a value before step `t`, and a later step or
+  an output uses this value.
+* `Masking.width p outs`: the largest number of live wires. This is the number of registers
+  that a sequential evaluation in the given sequence needs.
+
+## Randomness
+
+* `Masking.MaskedCircuit.randCount`: the number of random values.
+
+The same measures are available for a masked circuit in the namespace `Masking.MaskedCircuit`.
+-/
+
+@[expose] public section
+
+namespace Masking
+
+open Cslib.Circuits
+open Cslib.Algorithms.Lean
+
+section Program
+
+variable {σ : Signature.{0}} {n g : ℕ}
+
+/-- The number of gates whose operation satisfies `pred`. -/
+def countOps (p : Program σ n g) (pred : σ.Op → Bool) : ℕ :=
+  p.foldl (fun acc line => if pred line.op then acc + 1 else acc) 0
+
+/-- The sum of the costs of all gates. -/
+def weightedSize (p : Program σ n g) (cost : σ.Op → ℕ) : ℕ :=
+  p.foldl (fun acc line => acc + cost line.op) 0
+
+/-- The weighted depth of each gate. The inputs have the depth zero. -/
+def gateDepths (p : Program σ n g) (cost : σ.Op → ℕ) : Fin g → ℕ :=
+  p.eval (depthInterpretation cost) (fun _ => 0)
+
+/-- The largest weighted depth of a gate. -/
+def weightedDepth (p : Program σ n g) (cost : σ.Op → ℕ) : ℕ :=
+  Finset.univ.sup (gateDepths p cost)
+
+/-- The gate `j` reads the wire `w`. -/
+def Reads (p : Program σ n g) (j : Fin g) (w : Wire n g) : Prop :=
+  ∃ i, (p.lines j).wires i = w
+
+instance Reads.decidable (p : Program σ n g) (j : Fin g) (w : Wire n g) :
+    Decidable (Reads p j w) := by
+  unfold Reads
+  infer_instance
+
+/-- The wire `w` has a value before step `t`. Step `t` computes gate `t`. -/
+def IsAvailableAt (t : ℕ) : Wire n g → Prop
+  | .input _ => True
+  | .gate j => j.val < t
+
+instance IsAvailableAt.decidable (t : ℕ) (w : Wire n g) : Decidable (IsAvailableAt t w) := by
+  cases w <;> unfold IsAvailableAt <;> infer_instance
+
+/-- The wire `w` is live at step `t`: it has a value before step `t`, and an output or a gate
+at step `t` or later uses this value. -/
+def IsLiveAt (p : Program σ n g) (outs : Finset (Wire n g)) (t : ℕ) (w : Wire n g) : Prop :=
+  IsAvailableAt t w ∧ (w ∈ outs ∨ ∃ j : Fin g, t ≤ j.val ∧ Reads p j w)
+
+instance IsLiveAt.decidable (p : Program σ n g) (outs : Finset (Wire n g)) (t : ℕ)
+    (w : Wire n g) : Decidable (IsLiveAt p outs t w) := by
+  unfold IsLiveAt
+  infer_instance
+
+/-- The number of live wires at step `t`. -/
+def liveCount (p : Program σ n g) (outs : Finset (Wire n g)) (t : ℕ) : ℕ :=
+  (Finset.univ.filter (IsLiveAt p outs t)).card
+
+/-- The largest number of live wires. -/
+def width (p : Program σ n g) (outs : Finset (Wire n g)) : ℕ :=
+  (Finset.range (g + 1)).sup (liveCount p outs)
+
+/-- Evaluate a program in the cost monad. Each gate adds its cost to the time. -/
+def evalTimed {U : Type} (I : Interpretation σ U) (cost : σ.Op → ℕ) (x : Fin n → U) :
+    {g : ℕ} → Program σ n g → TimeM ℕ (Fin g → U)
+  | _, .empty => pure Fin.elim0
+  | _, .gate q line => do
+      let gates ← evalTimed I cost x q
+      TimeM.tick (cost line.op)
+      pure (Fin.snoc gates (line.eval I x gates))
+
+/-! ### Statements about time -/
+
+@[simp]
+theorem countOps_empty (pred : σ.Op → Bool) : countOps (.empty : Program σ n 0) pred = 0 := rfl
+
+theorem countOps_gate (q : Program σ n g) (line : Line σ n g) (pred : σ.Op → Bool) :
+    countOps (q.gate line) pred = countOps q pred + if pred line.op then 1 else 0 := by
+  sorry
+
+@[simp]
+theorem weightedSize_empty (cost : σ.Op → ℕ) : weightedSize (.empty : Program σ n 0) cost = 0 :=
+  rfl
+
+theorem weightedSize_gate (q : Program σ n g) (line : Line σ n g) (cost : σ.Op → ℕ) :
+    weightedSize (q.gate line) cost = weightedSize q cost + cost line.op := rfl
+
+theorem countOps_le (p : Program σ n g) (pred : σ.Op → Bool) : countOps p pred ≤ g := by
+  sorry
+
+/-- A predicate and its complement count all gates. -/
+theorem countOps_add_countOps_not (p : Program σ n g) (pred : σ.Op → Bool) :
+    countOps p pred + countOps p (fun op => !pred op) = g := by
+  sorry
+
+/-- With the cost one for each gate, the weighted size is the gate count. -/
+theorem weightedSize_one (p : Program σ n g) : weightedSize p (fun _ => 1) = g := by
+  sorry
+
+theorem weightedSize_indicator (p : Program σ n g) (pred : σ.Op → Bool) :
+    weightedSize p (fun op => if pred op then 1 else 0) = countOps p pred := by
+  sorry
+
+theorem weightedSize_mono (p : Program σ n g) {cost cost' : σ.Op → ℕ}
+    (h : ∀ op, cost op ≤ cost' op) : weightedSize p cost ≤ weightedSize p cost' := by
+  sorry
+
+/-- The parallel time is at most the sequential time. -/
+theorem weightedDepth_le_weightedSize (p : Program σ n g) (cost : σ.Op → ℕ) :
+    weightedDepth p cost ≤ weightedSize p cost := by
+  sorry
+
+/-- The timed evaluation gives the value of each gate. -/
+theorem evalTimed_ret {U : Type} (I : Interpretation σ U) (cost : σ.Op → ℕ) (x : Fin n → U)
+    (p : Program σ n g) : (evalTimed I cost x p).ret = p.eval I x := by
+  sorry
+
+/-- The time of the timed evaluation is the weighted size. -/
+theorem evalTimed_time {U : Type} (I : Interpretation σ U) (cost : σ.Op → ℕ) (x : Fin n → U)
+    (p : Program σ n g) : (evalTimed I cost x p).time = weightedSize p cost := by
+  sorry
+
+/-! ### Statements about space -/
+
+theorem liveCount_le (p : Program σ n g) (outs : Finset (Wire n g)) (t : ℕ) :
+    liveCount p outs t ≤ n + g := by
+  sorry
+
+/-- The width is at most the number of wires. -/
+theorem width_le (p : Program σ n g) (outs : Finset (Wire n g)) : width p outs ≤ n + g := by
+  sorry
+
+/-- After the last step, the live wires are the outputs. -/
+theorem liveCount_last (p : Program σ n g) (outs : Finset (Wire n g)) :
+    liveCount p outs g = outs.card := by
+  sorry
+
+/-- The width is at least the number of output wires. -/
+theorem card_le_width (p : Program σ n g) (outs : Finset (Wire n g)) :
+    outs.card ≤ width p outs := by
+  sorry
+
+/-- More outputs do not decrease the width. -/
+theorem width_mono (p : Program σ n g) {outs outs' : Finset (Wire n g)} (h : outs ⊆ outs') :
+    width p outs ≤ width p outs' := by
+  sorry
+
+end Program
+
+/-! ### Measures of a masked circuit -/
+
+namespace MaskedCircuit
+
+variable {σ : Signature.{0}} {ι κ : Type*} {nI nO : ℕ}
+
+/-- The number of gates whose operation satisfies `pred`. -/
+def countOps (c : MaskedCircuit σ ι κ nI nO) (pred : σ.Op → Bool) : ℕ :=
+  Masking.countOps c.program pred
+
+/-- The sum of the costs of all gates. -/
+def weightedSize (c : MaskedCircuit σ ι κ nI nO) (cost : σ.Op → ℕ) : ℕ :=
+  Masking.weightedSize c.program cost
+
+/-- The largest weighted depth of a gate. -/
+def depth (c : MaskedCircuit σ ι κ nI nO) (cost : σ.Op → ℕ) : ℕ :=
+  Masking.weightedDepth c.program cost
+
+/-- The set of the output wires. -/
+def outSet [Fintype κ] (c : MaskedCircuit σ ι κ nI nO) : Finset (Wire c.inputCount c.size) :=
+  Finset.eraseNone ((Finset.univ : Finset (κ × Fin nO)).image fun p => c.out p.1 p.2)
+
+/-- The number of registers that a sequential evaluation needs. -/
+def width [Fintype κ] (c : MaskedCircuit σ ι κ nI nO) : ℕ :=
+  Masking.width c.program c.outSet
+
+theorem countOps_le_size (c : MaskedCircuit σ ι κ nI nO) (pred : σ.Op → Bool) :
+    c.countOps pred ≤ c.size := by
+  sorry
+
+theorem width_le [Fintype κ] (c : MaskedCircuit σ ι κ nI nO) :
+    c.width ≤ c.inputCount + c.size := by
+  sorry
+
+end MaskedCircuit
+
+/-! ### Standard cost functions for the word-level basis -/
+
+/-- The number of gates that are not affine over `GF(2)`: the cost for Boolean masking. -/
+def MaskedCircuit.xorNonlinearCount {ι κ : Type*} {nI nO k : ℕ}
+    (c : MaskedCircuit (wordSignature k) ι κ nI nO) : ℕ :=
+  c.countOps fun op => !op.IsXorAffine
+
+/-- The number of gates that are not affine over `ℤ / 2 ^ k`: the cost for arithmetic
+masking. -/
+def MaskedCircuit.addNonlinearCount {ι κ : Type*} {nI nO k : ℕ}
+    (c : MaskedCircuit (wordSignature k) ι κ nI nO) : ℕ :=
+  c.countOps fun op => !op.IsAddAffine
+
+/-- The number of AND gates of a bit-level circuit: the multiplicative complexity. -/
+def MaskedCircuit.andCount {ι κ : Type*} {nI nO : ℕ}
+    (c : MaskedCircuit boolSignature ι κ nI nO) : ℕ :=
+  c.countOps fun op => !op.IsXorAffine
+
+end Masking
