@@ -26,6 +26,12 @@ public import Masking.Gadgets.Mult
 public import Masking.Gadgets.Goubin
 public import Masking.Gadgets.BCZSimulation
 public import Masking.Gadgets.HighOrderB2A
+public import Masking.RandomProbing.FailureFunction
+public import Masking.RandomProbing.Security
+public import Masking.RandomProbing.Composability
+public import Masking.RandomProbing.Gadgets
+public import Masking.RandomProbing.GoubinWires
+public import Masking.RandomProbing.GoubinExact
 
 /-!
 # Masking
