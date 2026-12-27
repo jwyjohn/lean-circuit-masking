@@ -15,15 +15,15 @@ The project uses Lean 4 only. It has no code in other programming languages.
 ## Status
 
 All definitions are complete and the library compiles.
-The Lean kernel checks the proof of each theorem, with five exceptions.
-The five exceptions have a statement and no proof: the proof is `sorry`.
+The Lean kernel checks the proof of each theorem.
+No declaration uses `sorry`, and the library obeys the trust policy.
 
 | Item | Value |
 | --- | --- |
 | Lean toolchain | `leanprover/lean4:v4.37.1` |
 | Dependencies | Mathlib `v4.37.1`, CSLib `v4.37.1` |
 | Declarations | 841 |
-| Declarations that use `sorry` | 5 |
+| Declarations that use `sorry` | 0 |
 | Declarations that use an axiom outside the trust policy | 0 |
 
 The command `lake exe audit` gives the current values.
@@ -36,15 +36,12 @@ The proved results include, for each number of shares `n` and each word size `k`
 - the ISW multiplication (`iswMul_isSNI`);
 - the high-order conversion of Bettale, Coron, and Zeitoun (`bczB2A_implements`, `bczB2A_isSNI`).
 
-The five statements without a proof are:
+The library also proves five negative results. Each says that a gadget does **not** have a security notion:
 
-- `xorGadget_not_isSNI`
-- `refreshMasks_three_not_isSNI`
-- `goubinB2A_not_isNI`
-- `domAnd_not_isPINI`
-- `iswMul_not_isPINI`
-
-Each of the five says that a gadget does **not** have a security notion.
+- `xorGadget_not_isSNI`: the share-wise XOR is not SNI;
+- `refreshMasks_three_not_isSNI`: `RefreshMasks` with three shares is not SNI for the order two;
+- `goubinB2A_not_isNI`: the conversion of Goubin is not NI for two or more bits;
+- `domAnd_not_isPINI` and `iswMul_not_isPINI`: the two multiplication gadgets are not PINI.
 
 Each theorem statement about a concrete gadget agrees with a check by evaluation on small parameters.
 See [MaskingTest](MaskingTest.lean).
@@ -147,7 +144,7 @@ def goubinB2ABody (k : ℕ) : BuildM (wordSignature k) (1 * 2 + 1) (List (List W
 ```
 
 The library proves that this circuit is first-order probing secure for each word size.
-It states that the circuit is not non-interfering for two or more bits. This second statement has no proof yet.
+It also proves that the circuit is not non-interfering for two or more bits:
 
 ```lean
 theorem goubinB2A_isProbingSecure (k : ℕ) :

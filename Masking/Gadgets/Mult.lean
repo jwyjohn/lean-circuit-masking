@@ -1054,10 +1054,114 @@ theorem iswMul_isSNI (n k : ℕ) : IsSNI ((iswMul n k).toGadget (wordInterp k)) 
   · rw [show n - 1 = 0 by omega]
     exact isSNI_zero _
 
+/-- Simulation gives, for each random value, a random value with the same probed values. -/
+private theorem exists_rand_of_simulatable {ι κ V R W : Type*} {nI nO : ℕ} [Fintype R]
+    [DecidableEq V] {G : Gadget ι κ nI nO V R W} {P : Finset W} {S : ι → Finset (Fin nI)}
+    (h : Simulatable (G.obs P) S) {x x' : ι → Fin nI → V} (hx : AgreeOn S x x') (r : R) :
+    ∃ r', ∀ w ∈ P, G.wire w x' r' = G.wire w x r := by
+  obtain ⟨e, he⟩ := (h x x' hx).exists_equiv
+  exact ⟨e r, fun w hw => congrFun (he r) ⟨w, hw⟩⟩
+
+/-- A set with at most one element does not contain two different elements. -/
+private theorem not_mem_or_of_card_le_one {α : Type*} {B : Finset α} (hB : B.card ≤ 1)
+    {a b : α} (hab : a ≠ b) : a ∉ B ∨ b ∉ B := by
+  by_contra h
+  push Not at h
+  exact hab (Finset.card_le_one.mp hB a h.1 b h.2)
+
+/-- A gadget with a wire that carries a product of share `i` of input 0 and share `j` of
+input 1, `i ≠ j`, is not PINI. The values `z` and `o` are a zero and a nonzero idempotent. -/
+private theorem not_isPINI_of_cross {κ V R W : Type*} {n : ℕ} [Fintype κ] [Fintype R]
+    [Nonempty R] [DecidableEq V] [DecidableEq W] {G : Gadget (Fin 2) κ n n V R W}
+    (f : V → V → V) (z o : V) (hl : f z o = z) (hr : f o z = z) (hoo : f o o = o) (hne : z ≠ o)
+    {i j : Fin n} (hij : i ≠ j) (w : W) (hw : ∀ x r, G.wire w x r = f (x 0 i) (x 1 j)) :
+    ¬ IsPINI G 1 := by
+  intro h
+  obtain ⟨B, hB, hsim⟩ := h {w} ∅ (by simp)
+  have key (m : Fin n) (hm : m ∉ B)
+      (hv : f (if i = m then z else o) (if j = m then z else o) = z) : False := by
+    have hx : AgreeOn (fun _ : Fin 2 => ∅ ∪ B) (fun _ _ => o)
+        (fun _ l => if l = m then z else o) := by
+      intro _ l hl
+      have : l ≠ m := fun e => hm (by simpa [e] using hl)
+      simp [this]
+    obtain ⟨r, hr⟩ := exists_rand_of_simulatable hsim hx (Classical.arbitrary R)
+    have e := hr w (by simp)
+    rw [hw, hw, hv, hoo] at e
+    exact hne e
+  rcases not_mem_or_of_card_le_one hB hij with hm | hm
+  · exact key i hm (by simp [hij.symm, hl])
+  · exact key j hm (by simp [hij, hr])
+
+/-- The first gate of the ISW multiplication is the cross product of `a 0` and `b 1`. -/
+private theorem iswMul_cross_wire (m k : ℕ) :
+    ∃ w, ∀ x ρ, ((iswMul (m + 2) k).toGadget (wordInterp k)).wire w x ρ =
+      x 0 0 &&& x 1 1 := by
+  let n := m + 2
+  let r := n * (n - 1) / 2
+  let s := BuildState.empty (wordSignature k) (2 * n + r)
+  have hcnt := ISW.pairs_count n
+  have hlen : (iswPairs n).length = r := by omega
+  have hall : ∀ p ∈ iswPairs n, p.1 < p.2 ∧ p.2 < n := fun ⟨_, _⟩ h => ISW.mem_pairs.mp h
+  obtain ⟨table, u, eu, hu, hp⟩ := ISW.run_pairs s (iswPairs n) hall
+    (by simp [s, BuildState.empty, hlen])
+  obtain ⟨e, he⟩ := ISW.entries u table hp
+  obtain ⟨ys, t, et, ht, _⟩ := ISW.run_rows u table e he
+  have eb : (iswMulBody n k).run' = ([ys], t) := by
+    have len : (shareIds n 0).length = n := by simp [shareIds]
+    change iswMulBody n k s = _
+    simp only [iswMulBody, iswMulM, BuildM.bind_apply, BuildM.pure_apply, len, eu, et]
+  obtain ⟨rest, hrest⟩ : ∃ rest, iswPairs n = (0, 1) :: rest := by
+    simp [n, iswPairs, List.range_succ_eq_map]
+  obtain ⟨a, ha, hv⟩ : ∃ a, a < 2 * n + r + u.size ∧
+      ∀ (x : Fin 2 → Fin n → BitVec k) (ρ : Fin r → BitVec k),
+        Word.valAt u (Word.inputs x ρ) a = x 0 0 &&& x 1 1 := by
+    rw [hrest] at eu hall hlen
+    rw [List.length_cons] at hlen
+    obtain ⟨s₀, e₀, h₀⟩ := Word.run_rand s (randId 2 n 0)
+    obtain ⟨s₁, e₁, h₁, v₁⟩ := Word.run_and s₀ (ISW.valid_share s₀ 0 0) (ISW.valid_share s₀ 1 1)
+    have hr : randId 2 n 0 + s.nextRand < 2 * n + r + s₁.size := by
+      change 2 * n + 0 < _
+      omega
+    obtain ⟨s₂, e₂, h₂, _⟩ := Word.run_xor s₁ hr h₁.last
+    obtain ⟨s₃, e₃, h₃, _⟩ := Word.run_and s₂ (ISW.valid_share s₂ 0 1) (ISW.valid_share s₂ 1 0)
+    obtain ⟨s₄, e₄, h₄, _⟩ := Word.run_xor s₃ (h₃.valid h₂.last) h₃.last
+    have step := (((h₀.trans h₁).trans h₂).trans h₃).trans h₄
+    obtain ⟨table', t', et', ht', _⟩ := ISW.run_pairs s₄ rest
+      (fun p hp' => hall p (by simp [hp'])) (by
+        rw [step.rand]
+        change 0 + _ + _ ≤ _
+        omega)
+    have eai := ISW.get_share s 0 (0 : Fin n)
+    have eaj := ISW.get_share s 0 (1 : Fin n)
+    have ebi := ISW.get_share s 1 (0 : Fin n)
+    have ebj := ISW.get_share s 1 (1 : Fin n)
+    have hu' : u = t' := by
+      simp only [Fin.val_zero, Fin.val_one] at eai eaj ebi ebj e₁ e₂ e₃
+      simp only [iswPairsM, BuildM.bind_apply, BuildM.pure_apply, eai, eaj, ebi, ebj,
+        e₀, e₁, e₂, e₃, e₄, et'] at eu
+      exact (congrArg Prod.snd eu).symm
+    subst hu'
+    have keep := ((h₂.trans h₃).trans h₄).trans ht'
+    refine ⟨_, keep.valid h₁.last, fun x ρ => ?_⟩
+    rw [keep.old _ _ h₁.last, v₁, Word.valAt_share, Word.valAt_share]
+  refine ⟨resolve (2 * n + r) (iswMulBody n k).run'.2.size a, fun x ρ => ?_⟩
+  refine (Word.wire_val (o := n) (iswMulBody n k) x ρ a).trans ?_
+  rw [eb]
+  exact (ht.old _ _ ha).trans (hv x ρ)
+
 /-- The ISW multiplication is not PINI: a cross product uses two share indices. -/
 theorem iswMul_not_isPINI (n k : ℕ) (hn : 2 ≤ n) (hk : 1 ≤ k) :
     ¬ IsPINI ((iswMul n k).toGadget (wordInterp k)) 1 := by
-  sorry
+  obtain ⟨m, rfl⟩ : ∃ m, n = m + 2 := ⟨n - 2, by omega⟩
+  obtain ⟨w, hw⟩ := iswMul_cross_wire m k
+  refine not_isPINI_of_cross (· &&& ·) 0 (BitVec.allOnes k) (by simp) (by simp) (by simp) ?_
+    (i := 0) (j := 1) (by simp) w hw
+  intro h
+  have h := congrArg BitVec.toNat h
+  have hp : 1 < 2 ^ k := Nat.one_lt_two_pow (by omega)
+  simp at h
+  omega
 
 /-! ### The first-order AND gadget with domain-oriented masking -/
 
@@ -1164,6 +1268,7 @@ theorem domAnd_isProbingSecure : IsProbingSecure (domAnd.toGadget boolInterp) (b
 
 /-- The gadget is not PINI: a cross-domain product uses two share indices. -/
 theorem domAnd_not_isPINI : ¬ IsPINI (domAnd.toGadget boolInterp) 1 := by
-  sorry
+  exact not_isPINI_of_cross and false true rfl rfl rfl (by decide) (i := 0) (j := 1) (by decide)
+    (some (.gate (1 : Fin 8))) (fun _ _ => rfl)
 
 end Masking
