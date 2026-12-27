@@ -28,7 +28,9 @@ def uniformOutput {n : Nat} (c : MaskedCircuit (wordSignature 1) (Fin 1) (Fin 1)
 #guard uniformOutput (fullRefresh 3 1)
 -- `RefreshMasks` with three shares is uniform, but it is not 2-SNI.
 #guard uniformOutput (refreshMasks 3 1)
-#guard !uniformOutput (oneRandRefresh 1)
+-- For **each** input, the output sharing of `oneRandRefresh` is not a uniformly random sharing.
+#guard decide (∀ x, ¬ HasUniformOutput (gadget 1 (oneRandRefresh 1)) x 0
+  (xorEncoding 3 1) (xorSum (x 0)))
 
 /-! ### The hypotheses of the general statement -/
 
@@ -78,5 +80,42 @@ example : 1 ≤ domAnd.randCount :=
   domAnd.le_randCount_of_isSNI boolInterp domAnd_isSNI domAnd_implements
     (boolEncoding_isShareBijective 2) (boolEncoding_isShareBijective 2).isSurjective 0
     (fun v => ⟨fun _ => v, by simp⟩)
+
+-- The general statement without the hypothesis on the output encoding.
+example : 1 ≤ domAnd.randCount :=
+  domAnd.le_randCount_of_isSNI_of_surjective boolInterp domAnd_isSNI domAnd_implements
+    (boolEncoding_isShareBijective 2).isSurjective 0 (fun v => ⟨fun _ => v, by simp⟩)
+
+-- The case of equality: `refreshThree` has the smallest possible sample space. Thus each sharing
+-- of the secret comes from exactly one pair of random words.
+example (k : ℕ) (x : Fin 1 → Fin 3 → BitVec k) :
+    Function.Bijective fun r =>
+      (⟨((refreshThree k).toGadget (wordInterp k)).output x r 0,
+        refreshThree_implements k x r 0⟩ : (xorEncoding 3 k).Sharing (xorSum (x 0))) :=
+  (refreshThree_isSNI k).outputsSimulatable.bijective_output (refreshThree_implements k)
+    (xorEncoding_isShareBijective 3 k) (xorEncoding_isSurjective 2 k) 0
+    (fun v => ⟨fun _ => v, rfl⟩) (by decide) (by rw [Fintype.card_fun, Fintype.card_fin]; rfl) x
+
+/-! ### Arithmetic masking to Boolean masking on one bit
+
+On one bit, the sum and the XOR are the same operation. Thus `fullRefresh 2 1` is also a 1-SNI
+conversion from arithmetic masking to Boolean masking. -/
+
+/-- `fullRefresh 2 1` is a 1-SNI conversion from arithmetic masking to Boolean masking. -/
+theorem fullRefresh_isSNIImpl_a2b : IsSNIImpl (wordInterp 1) (addEncoding 2 (BitVec 1))
+    (xorEncoding 2 1) (fun s => s) 1 (fullRefresh 2 1) := by
+  refine ⟨MaskedCircuit.wellFormed_of_buildOk _ _ _ _ _ _ (fullRefresh_buildOk 2 1),
+    ?_, fullRefresh_isSNI 2 1⟩
+  intro x r l
+  refine (fullRefresh_implements 2 1 x r l).trans ?_
+  change xorSum (x l) = ∑ j, x l j
+  have e : ∀ a b : BitVec 1, a ^^^ b = a + b := by decide
+  rw [xorSum_two, Fin.sum_univ_two, e]
+
+example : 1 ≤ (fullRefresh 2 1).randCount :=
+  have : Nontrivial (BitVec 1) := ⟨0, 1, by decide⟩
+  (fullRefresh 2 1).le_randCount_of_isSNI _ fullRefresh_isSNIImpl_a2b.2.2
+    fullRefresh_isSNIImpl_a2b.2.1 (xorEncoding_isShareBijective 2 1)
+    (addEncoding_isSurjective 1 (BitVec 1)) 0 (fun v => ⟨fun _ => v, rfl⟩)
 
 end MaskingTest.LowerBounds.Refresh

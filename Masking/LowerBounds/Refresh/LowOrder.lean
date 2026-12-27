@@ -14,12 +14,21 @@ import Mathlib.Tactic.IntervalCases
 
 `Masking.oneRandRefresh k` is a refresh with three shares. Its output shares are
 `0`, `r`, `((x₀ ⊕ r) ⊕ x₁) ⊕ x₂`.
-It is correct and 1-SNI (`Masking.oneRandRefresh_isSNI`). It uses one random word only.
-Its first output share is constant. Thus its output shares are not uniform
-(`Masking.oneRandRefresh_not_isUniform`).
+It is correct and 1-SNI for each word size (`Masking.oneRandRefresh_isSNI`). It uses one random word
+only. Its first output share is constant.
 
-Thus, for `n = 3` shares, the uniformity statement and the lower bound `n - 1` are false for the
-order `n - 2`. This file has no statement for a larger number of shares.
+For words with `k ≥ 1` bits:
+
+* the first output share is not uniform, for each input (`Masking.oneRandRefresh_not_isUniform`);
+* the refresh is not 2-SNI (`Masking.oneRandRefresh_not_isSNI`);
+* one random word is also necessary for the order 1. Thus the smallest number of random words of a
+  1-SNI refresh with three shares is 1 (`Masking.sniComplexity_xorRefresh_three_one`).
+
+Thus, for `n = 3` shares and `k ≥ 1`, the uniformity statement and the lower bound `n - 1` are false
+for the order `n - 2`. This file has no such example for a larger number of shares.
+
+For `k = 0` a word has one value only. Then each random variable on words is uniform, and the
+refresh is SNI for each order.
 -/
 
 @[expose] public section
@@ -39,7 +48,8 @@ def oneRandRefreshBody (k : ℕ) : BuildM (wordSignature k) (1 * 3 + 1) (List (L
   let a ← Word.xor a (shareId 3 0 2)
   pure [[z, r, a]]
 
-/-- The refresh with three shares and one random word. It is 1-SNI and not 2-SNI. -/
+/-- The refresh with three shares and one random word. It is 1-SNI for each word size. It is not
+2-SNI for words with `k ≥ 1` bits. -/
 def oneRandRefresh (k : ℕ) : MaskedCircuit (wordSignature k) (Fin 1) (Fin 1) 3 3 :=
   MaskedCircuit.build 1 3 3 1 1 (oneRandRefreshBody k)
 
@@ -108,7 +118,8 @@ private theorem simulatable_share (j : Fin 3) :
   simulatable_of_pointwise fun _ _ hx _ => hx 0 j (Finset.mem_singleton_self j)
 
 /-- The random word hides a value that does not depend on it. -/
-private theorem simulatable_masked {obs : (Fin 1 → Fin 3 → BitVec k) → (Fin 1 → BitVec k) → BitVec k}
+private theorem simulatable_masked
+    {obs : (Fin 1 → Fin 3 → BitVec k) → (Fin 1 → BitVec k) → BitVec k}
     (g : (Fin 1 → Fin 3 → BitVec k) → BitVec k) (h : ∀ x ρ, obs x ρ = g x ^^^ ρ 0) :
     Simulatable obs (fun _ => ∅) := by
   apply simulatable_empty_of_isUniform
@@ -166,15 +177,17 @@ theorem oneRandRefresh_isSNI (k : ℕ) :
     obtain rfl : l = 0 := Subsingleton.elim _ _
     have e : ((oneRandRefresh k).toGadget (wordInterp k)).wire
         (((oneRandRefresh k).toGadget (wordInterp k)).out 0 j) =
-        fun x (ρ : Fin 1 → BitVec k) => (![0, ρ 0, x 0 0 ^^^ ρ 0 ^^^ x 0 1 ^^^ x 0 2] : Fin 3 → BitVec k) j :=
+        fun x (ρ : Fin 1 → BitVec k) =>
+          (![0, ρ 0, x 0 0 ^^^ ρ 0 ^^^ x 0 1 ^^^ x 0 2] : Fin 3 → BitVec k) j :=
       funext fun x => funext fun ρ => congrFun (oneRandRefresh_output x ρ) j
     rw [e]
     exact one_output j
 
 /-! ### The refresh is not uniform -/
 
-/-- The first output share of `oneRandRefresh` is not uniform. Thus the uniformity statement
-`Masking.IsSNI.isUniform_xorRefresh` is false for three shares and the order 1. -/
+/-- For words with `k ≥ 1` bits and for each input, the first output share of `oneRandRefresh` is
+not uniform. Thus the uniformity statement `Masking.IsSNI.isUniform_xorRefresh` is false for three
+shares and the order 1. -/
 theorem oneRandRefresh_not_isUniform (hk : 1 ≤ k) (x : Fin 1 → Fin 3 → BitVec k) :
     ¬ IsUniform (fun ρ => ({0} : Finset (Fin 3)).restrict
       (((oneRandRefresh k).toGadget (wordInterp k)).output x ρ 0)) := by
@@ -186,15 +199,13 @@ theorem oneRandRefresh_not_isUniform (hk : 1 ≤ k) (x : Fin 1 → Fin 3 → Bit
     have h₀ := congrFun hρ ⟨0, Finset.mem_singleton_self 0⟩
     have h₁ : (0 : BitVec k) = 1 :=
       (congrFun (oneRandRefresh_output x ρ) 0).symm.trans h₀
-    have h₂ := congrArg BitVec.toNat h₁
-    have hp : 1 < 2 ^ k := Nat.one_lt_two_pow (by omega)
-    simp [Nat.mod_eq_of_lt hp] at h₂
+    exact Nat.ne_of_gt hk ((BitVec.zero_eq_one_iff k).mp h₁)
   have hc := h fun _ => 1
   rw [hz, Nat.zero_mul] at hc
   exact absurd hc.symm (Fintype.card_pos (α := Fin 1 → BitVec k)).ne'
 
-/-- `oneRandRefresh` is not 2-SNI. The proof uses the lower bound: one random word is less than
-two. -/
+/-- For words with `k ≥ 1` bits, `oneRandRefresh` is not 2-SNI. The proof uses the lower bound: one
+random word is less than two. -/
 theorem oneRandRefresh_not_isSNI (k : ℕ) (hk : 1 ≤ k) :
     ¬ IsSNI ((oneRandRefresh k).toGadget (wordInterp k)) 2 := by
   intro h
@@ -202,13 +213,24 @@ theorem oneRandRefresh_not_isSNI (k : ℕ) (hk : 1 ≤ k) :
   rw [oneRandRefresh_randCount] at hr
   omega
 
-/-- **The lower bound `n - 1` needs the order `n - 1`.** For three shares and the order 1, one
-random word is sufficient. -/
+/-- For three shares and the order 1, one random word is sufficient, for each word size. -/
 theorem sniComplexity_xorRefresh_three_one_le (k : ℕ) :
     sniComplexity (ι := Fin 1) (κ := Fin 1) (wordInterp k) (xorEncoding 3 k) (xorEncoding 3 k)
         (fun s => s) 1 (fun c => c.randCount) ≤ 1 :=
   sniComplexity_le (cost := fun c => c.randCount) (c := oneRandRefresh k) _ _ _ _
     ⟨MaskedCircuit.wellFormed_of_buildOk _ _ _ _ _ _ (oneRandRefresh_buildOk k),
       oneRandRefresh_implements k, oneRandRefresh_isSNI k⟩
+
+/-- **The lower bound `n - 1` needs the order `n - 1`.** For three shares, the order 1, and words
+with `k ≥ 1` bits, the smallest number of random words is exactly 1. This is less than
+`n - 1 = 2`. -/
+theorem sniComplexity_xorRefresh_three_one (k : ℕ) (hk : 1 ≤ k) :
+    sniComplexity (ι := Fin 1) (κ := Fin 1) (wordInterp k) (xorEncoding 3 k) (xorEncoding 3 k)
+        (fun s => s) 1 (fun c => c.randCount) = 1 := by
+  have : Nontrivial (BitVec k) :=
+    ⟨0, 1, fun h => Nat.ne_of_gt hk ((BitVec.zero_eq_one_iff k).mp h)⟩
+  refine le_antisymm (sniComplexity_xorRefresh_three_one_le k) (le_minCost_iff.mpr fun c hc => ?_)
+  exact_mod_cast c.one_le_randCount_of_isSNI _ hc.2.2 hc.2.1 (xorEncoding_isSurjective 2 k) 0
+    (fun v => ⟨fun _ => v, rfl⟩)
 
 end Masking

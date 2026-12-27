@@ -16,11 +16,14 @@ import Mathlib.Tactic.IntervalCases
 `y₀ = x₀ ⊕ r₀`, `y₁ = x₁ ⊕ r₁`, `y₂ = x₂ ⊕ (r₀ ⊕ r₁)`.
 The circuit computes `r₀ ⊕ r₁` first. It uses 2 random words and 4 gates.
 It is 2-SNI for each word size (`Masking.refreshThree_isSNI`).
-Thus the smallest number of random words of a 2-SNI refresh with three shares is 2
-(`Masking.sniComplexity_xorRefresh_three`).
+Thus, for words with `k ≥ 1` bits, the smallest number of random words of a 2-SNI refresh with three
+shares is 2 (`Masking.sniComplexity_xorRefresh_three`). For `k = 0` the smallest number is 0.
 
-`Masking.refreshMasks 3 k` has the same output shares, but it computes `(x₂ ⊕ r₀) ⊕ r₁`. It is not
-2-SNI (`Masking.refreshMasks_three_not_isSNI`). Thus the sequence of the gates is important.
+`Masking.refreshMasks 3 k` has the same output shares. The difference is the grouping of the XOR
+operations for `y₂`: it computes `(x₂ ⊕ r₀) ⊕ r₁`. The grouping decides which intermediate wire a
+probe can read: `r₀ ⊕ r₁` here, and `x₂ ⊕ r₀` there. For `k ≥ 1`, `refreshMasks 3 k` is not 2-SNI
+(`Masking.refreshMasks_three_not_isSNI`). This comparison does not say that the gate `r₀ ⊕ r₁` must
+come before the gates of `y₀` and `y₁`. These gates do not use its result.
 
 The research notes of this project give the paper on Hardware Private Circuits (Cassiers,
 Grégoire, Levi, Standaert) as the source of this gadget. The formulas come from the notes. They
@@ -144,17 +147,21 @@ private def threeShift (d : Fin 3 → BitVec k) : Equiv.Perm (Fin 2 → BitVec k
     funext i
     simp [BitVec.xor_assoc]
 
-private theorem xor_zero_word (a : BitVec k) : a ^^^ 0 = a := by simp
+/-- The three masks after the change of the randomness. -/
+private theorem threeShift_eq {d : Fin 3 → BitVec k} (hd : d 0 ^^^ d 1 = d 2)
+    (ρ : Fin 2 → BitVec k) :
+    threeShift d ρ 0 = ρ 0 ^^^ d 0 ∧ threeShift d ρ 1 = ρ 1 ^^^ d 1 ∧
+      threeShift d ρ 0 ^^^ threeShift d ρ 1 = ρ 0 ^^^ ρ 1 ^^^ d 2 := by
+  refine ⟨rfl, rfl, ?_⟩
+  change ρ 0 ^^^ d 0 ^^^ (ρ 1 ^^^ d 1) = _
+  rw [← hd]
+  ac_rfl
 
 private theorem three_wire {d : Fin 3 → BitVec k} (hd : d 0 ^^^ d 1 = d 2)
     (x x' : Fin 1 → Fin 3 → BitVec k) (ρ : Fin 2 → BitVec k) (a : WireId) (ha : a < 9)
     (hx : x 0 (threeLabel a) = x' 0 (threeLabel a)) (hz : d (threeLabel a) = 0) :
     (threeValues x' (threeShift d ρ)).getD a 0 = (threeValues x ρ).getD a 0 := by
-  have e₀ : threeShift d ρ 0 = ρ 0 ^^^ d 0 := rfl
-  have e₁ : threeShift d ρ 1 = ρ 1 ^^^ d 1 := rfl
-  have e₂ : threeShift d ρ 0 ^^^ threeShift d ρ 1 = ρ 0 ^^^ ρ 1 ^^^ d 2 := by
-    rw [e₀, e₁, ← hd]
-    ac_rfl
+  obtain ⟨e₀, e₁, e₂⟩ := threeShift_eq hd ρ
   unfold threeValues
   rw [e₂, e₀, e₁]
   interval_cases a
@@ -162,17 +169,17 @@ private theorem three_wire {d : Fin 3 → BitVec k} (hd : d 0 ^^^ d 1 = d 2)
   · exact hx.symm
   · exact hx.symm
   · change ρ 0 ^^^ d 0 = ρ 0
-    rw [show d 0 = 0 from hz, xor_zero_word]
+    simp [show d 0 = 0 from hz]
   · change ρ 1 ^^^ d 1 = ρ 1
-    rw [show d 1 = 0 from hz, xor_zero_word]
+    simp [show d 1 = 0 from hz]
   · change ρ 0 ^^^ ρ 1 ^^^ d 2 = ρ 0 ^^^ ρ 1
-    rw [show d 2 = 0 from hz, xor_zero_word]
+    simp [show d 2 = 0 from hz]
   · change x' 0 0 ^^^ (ρ 0 ^^^ d 0) = x 0 0 ^^^ ρ 0
-    rw [show d 0 = 0 from hz, xor_zero_word, show x 0 0 = x' 0 0 from hx]
+    simp [show d 0 = 0 from hz, show x 0 0 = x' 0 0 from hx]
   · change x' 0 1 ^^^ (ρ 1 ^^^ d 1) = x 0 1 ^^^ ρ 1
-    rw [show d 1 = 0 from hz, xor_zero_word, show x 0 1 = x' 0 1 from hx]
+    simp [show d 1 = 0 from hz, show x 0 1 = x' 0 1 from hx]
   · change x' 0 2 ^^^ (ρ 0 ^^^ ρ 1 ^^^ d 2) = x 0 2 ^^^ (ρ 0 ^^^ ρ 1)
-    rw [show d 2 = 0 from hz, xor_zero_word, show x 0 2 = x' 0 2 from hx]
+    simp [show d 2 = 0 from hz, show x 0 2 = x' 0 2 from hx]
 
 private theorem unmask (a b r : BitVec k) : b ^^^ (r ^^^ (a ^^^ b)) = a ^^^ r := by
   have h : b ^^^ (r ^^^ (a ^^^ b)) = a ^^^ r ^^^ (b ^^^ b) := by ac_rfl
@@ -185,11 +192,7 @@ private theorem three_output {d : Fin 3 → BitVec k} (hd : d 0 ^^^ d 1 = d 2)
     ((refreshThree k).toGadget (wordInterp k)).output x' (threeShift d ρ) 0 j =
       ((refreshThree k).toGadget (wordInterp k)).output x ρ 0 j := by
   rw [refreshThree_output, refreshThree_output]
-  have e₀ : threeShift d ρ 0 = ρ 0 ^^^ d 0 := rfl
-  have e₁ : threeShift d ρ 1 = ρ 1 ^^^ d 1 := rfl
-  have e₂ : threeShift d ρ 0 ^^^ threeShift d ρ 1 = ρ 0 ^^^ ρ 1 ^^^ d 2 := by
-    rw [e₀, e₁, ← hd]
-    ac_rfl
+  obtain ⟨e₀, e₁, e₂⟩ := threeShift_eq hd ρ
   rw [e₂, e₀, e₁]
   fin_cases j
   · change x' 0 0 ^^^ (ρ 0 ^^^ d 0) = x 0 0 ^^^ ρ 0
@@ -222,8 +225,8 @@ theorem refreshThree_isSNI (k : ℕ) :
     have h' := wire_eq (o := 3) (three_values x' (threeShift d ρ)) w
     exact h'.2.trans ((three_wire hd x x' ρ _ h.1 hx hz).trans h.2.symm)
 
-/-- **The lower bound is exact for three shares.** The smallest number of random words of a 2-SNI
-refresh with three shares is 2. -/
+/-- **The lower bound is exact for three shares.** For words with `k ≥ 1` bits, the smallest number
+of random words of a 2-SNI refresh with three shares is 2. -/
 theorem sniComplexity_xorRefresh_three (k : ℕ) (hk : 1 ≤ k) :
     sniComplexity (ι := Fin 1) (κ := Fin 1) (wordInterp k) (xorEncoding 3 k) (xorEncoding 3 k)
         (fun s => s) 2 (fun c => c.randCount) = 2 :=
