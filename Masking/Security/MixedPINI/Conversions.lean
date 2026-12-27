@@ -16,26 +16,37 @@ shares.
 
 ## Which conversions are PINI
 
-* `Masking.goubinSNI` and `Masking.bczB2A` are PINI for each order, because a gadget with one input
-  and one output that is `(n - 1)`-SNI is PINI for each order
-  (`Masking.IsSNI.isPINI_each_order`).
-* `Masking.goubinB2A` and `Masking.goubinA2B` are not PINI for two or more bits. The first output
-  share is a function of the two input shares, and no random value hides it.
-  For one bit they are PINI, see `Masking.goubinB2A_isPINI_iff` and `Masking.goubinA2B_isPINI_iff`
-  in the file `OneRand.lean`.
+* `Masking.goubinSNI`, and `Masking.bczB2A` with `1 ≤ n` shares, are PINI for each order. The reason: a
+  gadget with one input and at most one output that is `(n - 1)`-SNI is PINI for each order
+  (`Masking.IsSNI.isPINI_each_order`). The security content is the SNI property for the order `n - 1`.
+  For the orders `n` and above, the simulator of PINI can request all the share indices. For `n = 1`
+  the order `n - 1` is zero, and the statement has no security content.
+* `Masking.goubinB2A` and `Masking.goubinA2B` are not PINI for two or more bits and an order `1 ≤ t`. The
+  first output share is a function of the two input shares, and no random value hides it.
+  The exact condition is `t = 0 ∨ k ≤ 1`, see `Masking.goubinB2A_isPINI_iff_order` and
+  `Masking.goubinA2B_isPINI_iff_order` in the file `OneRand.lean`. For `k = 0` there is only one word.
+  For `k = 1` the addition, the subtraction, and the XOR are the same operation.
 
 ## Changes of a conversion that is not PINI
 
-* **A change after the gadget is not sufficient.** The wires of the first gadget are also wires of
-  the composition (`Masking.IsNI.of_comp`). Thus no gadget after `goubinB2A` or `goubinA2B` gives a
-  non-interfering gadget, also not a refresh of the output.
-* **A refresh before the gadget is sufficient.** A uniform refresh before a gadget that is
-  first-order probing secure gives a gadget that is 1-SNI
-  (`Masking.IsProbingSecure.isSNI_one_of_uniform_refresh`).
-* **At least one random value is necessary.** A conversion with two shares and two or more bits
-  that has no random value is not PINI (`Masking.one_le_randCount_of_isPINI_b2a`,
-  `Masking.one_le_randCount_of_isPINI_a2b`). The file `OneRand.lean` gives conversions that have
-  only one random value.
+* **A second gadget is not sufficient for two or more bits.** The wires of the first gadget are also
+  wires of `Masking.Gadget.comp`. Thus a composition that is non-interfering has a first gadget that is
+  non-interfering (`Masking.IsNI.of_comp`, for a second random space that is finite and not empty). Let
+  `2 ≤ k` and `1 ≤ t`. Then no gadget with one input, one output, and two shares on each side gives a
+  `t`-PINI gadget after `goubinB2A` or `goubinA2B`. A refresh of the output is such a gadget. For
+  `k ≤ 1` the two conversions are PINI, and no change is necessary.
+* **A uniform refresh before the gadget is sufficient.** The hypotheses of
+  `Masking.IsProbingSecure.isSNI_one_of_uniform_refresh` are: the refresh is 1-NI; for each fixed input,
+  its output is a tuple of independent uniform sharings; the encoding of these sharings is surjective;
+  the second gadget is first-order probing secure for this encoding. The conclusion is 1-SNI. A
+  hypothesis on the output only is not sufficient, because the internal wires of the refresh are also
+  wires of the composition.
+* **At least one random value is necessary.** Let a correct Boolean to arithmetic or arithmetic to
+  Boolean conversion have two shares and `2 ≤ k` bits, and let it be 1-PINI. Then its random space does
+  not have only one element. A circuit over `wordSignature k` has at least one random word
+  (`Masking.one_le_randCount_of_isPINI_b2a`, `Masking.one_le_randCount_of_isPINI_a2b`). These theorems
+  are for PINI, and they give no number of random bits. For 1-SNI there is a bound in bits, see
+  `Masking.Security.MixedPINI.Randomness`.
 -/
 
 @[expose] public section
@@ -52,19 +63,32 @@ section
 
 variable [Fintype R] [DecidableEq V] [DecidableEq W] [Fintype κ]
 
-/-- A gadget with `n` shares that is `(n - 1)`-PINI is PINI for each order. -/
+/-- Each gadget is PINI for the order zero, because there is no observation. -/
+theorem MixedPINI.isPINI_zero (G : Gadget ι κ n n V R W) : IsPINI G 0 := by
+  intro P A hP
+  refine ⟨∅, Nat.zero_le _, simulatable_of_pointwise fun x x' _ r => funext fun w => ?_⟩
+  have hP' : P = ∅ := Finset.card_eq_zero.mp (by omega)
+  have hA : A = ∅ := Finset.card_eq_zero.mp (by omega)
+  subst hP' hA
+  have hw := w.property
+  simp [Gadget.outWiresAt, Gadget.outWires] at hw
+
+/-- A gadget with `n` shares that is `(n - 1)`-PINI is PINI for each order. For the orders `n` and above
+the simulator can request all the share indices. Thus these orders have no security content. -/
 theorem IsPINI.each_order {G : Gadget ι κ n n V R W} (h : IsPINI G (n - 1)) (t : ℕ) :
     IsPINI G t :=
   isPINIOn_id_iff.mp ((isPINIOn_id_iff.mpr h).of_card_le (by simp; omega) t)
 
-/-- A gadget with one input and one output that is strongly non-interfering for the order `n - 1`
-is probe-isolating non-interfering for each order. -/
+/-- A gadget with one input and at most one output that is strongly non-interfering for the order
+`n - 1` is probe-isolating non-interfering for each order. -/
 theorem IsSNI.isPINI_each_order [Unique ι] [Subsingleton κ] {G : Gadget ι κ n n V R W}
     (h : IsSNI G (n - 1)) (t : ℕ) : IsPINI G t :=
   (isPINIOn_id_iff.mp (h.isPINIOn id Function.injective_id)).each_order t
 
-/-- To prove first-order probe-isolating non-interference, examine each wire. A probe can use one
-share index. An output share can use its own index only. -/
+/-- To prove first-order probe-isolating non-interference for a gadget with one output sharing, examine
+each wire. A probe can use one share index. An output share can use its own index only.
+For two output sharings the statement is false: a request for one share index gives one output share of
+each output sharing, and their joint distribution is important. -/
 theorem isPINI_one_of_wire (G : Gadget ι (Fin 1) n n V R W)
     (hwire : ∀ w, ∃ S : Finset (Fin n), S.card ≤ 1 ∧ Simulatable (G.wire w) fun _ => S)
     (hout : ∀ j, Simulatable (G.wire (G.out 0 j)) fun _ => {j}) : IsPINI G 1 := by
@@ -98,9 +122,9 @@ theorem isPINI_one_of_wire (G : Gadget ι (Fin 1) n n V R W)
       exact simulatable_of_pointwise fun _ _ _ _ =>
         funext fun w => absurd w.property (Finset.notMem_empty _)
 
-/-- First-order probe-isolating non-interference is a property of the single wires. The decision
-procedure for the right side examines each wire one time. The decision procedure for
-`Masking.IsPINI` examines all sets of wires. -/
+/-- For a gadget with one output sharing, first-order probe-isolating non-interference is a property of
+the individual wires. A decision procedure for the right side enumerates the individual wires and the
+output indices. The decision procedure for `Masking.IsPINI` enumerates all sets of wires. -/
 theorem isPINI_one_iff_wire (G : Gadget ι (Fin 1) n n V R W) :
     IsPINI G 1 ↔
       (∀ w, ∃ S : Finset (Fin n), S.card ≤ 1 ∧ Simulatable (G.wire w) fun _ => S) ∧
@@ -116,7 +140,8 @@ theorem isPINI_one_iff_wire (G : Gadget ι (Fin 1) n n V R W) :
       (Finset.mem_image.mpr ⟨(0, j), by simp, rfl⟩)⟩
 
 omit [Fintype κ] in
-/-- First-order strong non-interference is a property of the single wires. -/
+/-- First-order strong non-interference is a property of the individual wires, for all numbers of inputs
+and outputs. -/
 theorem isSNI_one_iff_wire (G : Gadget ι κ nI nO V R W) :
     IsSNI G 1 ↔
       (∀ w, ∃ S : ι → Finset (Fin nI), (∀ i, (S i).card ≤ 1) ∧ Simulatable (G.wire w) S) ∧
@@ -138,7 +163,7 @@ theorem goubinSNI_isPINI (k t : ℕ) : IsPINI ((goubinSNI k).toGadget (wordInter
   IsSNI.isPINI_each_order (goubinSNI_isSNI k) t
 
 /-- The conversion of Bettale, Coron and Zeitoun is probe-isolating non-interfering for each
-order, each number of shares, and each word size. -/
+order, each number of shares `1 ≤ n`, and each word size. -/
 theorem bczB2A_isPINI (n k : ℕ) (hn : 1 ≤ n) (t : ℕ) :
     IsPINI ((bczB2A n k).toGadget (wordInterp k)) t :=
   (bczB2A_isSNI n k hn).isPINI_each_order t
@@ -147,7 +172,7 @@ theorem bczB2A_isPINI (n k : ℕ) (hn : 1 ≤ n) (t : ℕ) :
 
 /-- A probe that is a function `f` of the two input shares, without a random value, needs the two
 shares if `f` depends on each of its arguments. -/
-theorem not_isNI_one_of_two_shares [Fintype R] [Nonempty R] [DecidableEq V]
+theorem MixedPINI.not_isNI_one_of_two_shares [Fintype R] [Nonempty R] [DecidableEq V]
     {G : Gadget (Fin 1) κ 2 nO V R W} {w : W} {f : V → V → V}
     (hw : ∀ x r, G.wire w x r = f (x 0 0) (x 0 1)) {a a' b c d d' : V}
     (h₀ : f a b ≠ f a' b) (h₁ : f c d ≠ f c d') : ¬ IsNI G 1 := by
@@ -188,12 +213,13 @@ theorem word_two_ne_zero (hk : 2 ≤ k) : (1 : BitVec k) + 1 ≠ 0 := by
 private theorem word_one_ne_zero (hk : 2 ≤ k) : (1 : BitVec k) ≠ 0 :=
   fun h => word_two_ne_zero hk (by rw [h]; simp)
 
-/-- Goubin's arithmetic to Boolean conversion is not non-interfering for two or more bits: the
-first output share uses the two input shares. -/
+/-- Goubin's arithmetic to Boolean conversion is not non-interfering for the order one and two or more
+bits: the first output share uses the two input shares. With `Masking.IsNI.mono` this gives the same
+result for each order `1 ≤ t`. -/
 theorem goubinA2B_not_isNI (k : ℕ) (hk : 2 ≤ k) :
     ¬ IsNI ((goubinA2B k).toGadget (wordInterp k)) 1 := by
   have : Nonempty (Fin (goubinA2B k).randCount → BitVec k) := ⟨fun _ => 0⟩
-  refine not_isNI_one_of_two_shares (w := (goubinA2B k).out 0 0)
+  refine MixedPINI.not_isNI_one_of_two_shares (w := (goubinA2B k).out 0 0)
     (f := fun a b => (a + b) ^^^ b) (fun x r => congrFun (goubinA2B_output k x r) 0)
     (a := 0) (a' := 1) (b := 0) (c := 1) (d := 0) (d' := 1) ?_ ?_
   · simpa using (word_one_ne_zero hk).symm
@@ -203,17 +229,17 @@ theorem goubinA2B_not_isNI (k : ℕ) (hk : 2 ≤ k) :
     simp only [BitVec.xor_assoc, BitVec.xor_self, BitVec.xor_zero] at h
     exact word_two_ne_zero hk h.symm
 
-/-- Goubin's Boolean to arithmetic conversion is not PINI for two or more bits. -/
+/-- Goubin's Boolean to arithmetic conversion is not PINI for two or more bits and an order `1 ≤ t`. -/
 theorem goubinB2A_not_isPINI (k t : ℕ) (hk : 2 ≤ k) (ht : 1 ≤ t) :
     ¬ IsPINI ((goubinB2A k).toGadget (wordInterp k)) t :=
   fun h => goubinB2A_not_isNI k hk (h.isNI.mono ht)
 
-/-- Goubin's arithmetic to Boolean conversion is not PINI for two or more bits. -/
+/-- Goubin's arithmetic to Boolean conversion is not PINI for two or more bits and an order `1 ≤ t`. -/
 theorem goubinA2B_not_isPINI (k t : ℕ) (hk : 2 ≤ k) (ht : 1 ≤ t) :
     ¬ IsPINI ((goubinA2B k).toGadget (wordInterp k)) t :=
   fun h => goubinA2B_not_isNI k hk (h.isNI.mono ht)
 
-/-! ### A change after the gadget is not sufficient -/
+/-! ### For two or more bits, a second gadget after Goubin's conversions is not sufficient -/
 
 section
 
@@ -237,8 +263,10 @@ theorem Simulatable.fst {Ω : Type*} [DecidableEq Ω] {obs : (ι → Fin nI → 
   intro x x' hx v
   rw [count_fst (R' := R₂) (obs x), count_fst (R' := R₂) (obs x'), (h x x' hx).count_eq v]
 
-/-- If a sequential composition is non-interfering, then the first gadget is non-interfering.
-Thus a second gadget cannot repair the first gadget. -/
+/-- If a sequential composition is non-interfering, then the first gadget is non-interfering. The reason:
+the wires of the first gadget are wires of the composition. The random space of the second gadget must
+be finite and not empty. The numbers of inputs, outputs, and shares are arbitrary.
+Thus a second gadget cannot repair a first gadget that is not non-interfering. -/
 theorem IsNI.of_comp [Nonempty R₂] {G₂ : Gadget κ μ nM nO V R₂ W₂} {G₁ : Gadget ι κ nI nM V R₁ W₁}
     {t : ℕ} (h : IsNI (G₂.comp G₁) t) : IsNI G₁ t := by
   intro P hP
@@ -249,26 +277,30 @@ theorem IsNI.of_comp [Nonempty R₂] {G₂ : Gadget κ μ nM nO V R₂ W₂} {G�
 
 end
 
-/-- No gadget after `goubinB2A` gives a gadget that is PINI, for two or more bits. The gadget `G₂`
-can be a refresh of the output. -/
+/-- Let `2 ≤ k` and `1 ≤ t`. No gadget `G₂` with one input, one output, and two shares on each side gives
+a `t`-PINI gadget after `goubinB2A`. The random space of `G₂` is finite and not empty. The gadget `G₂` can
+be a refresh of the output. -/
 theorem comp_goubinB2A_not_isPINI [Fintype R₂] [Nonempty R₂] [DecidableEq W₂] (k t : ℕ)
     (hk : 2 ≤ k) (ht : 1 ≤ t) (G₂ : Gadget (Fin 1) (Fin 1) 2 2 (BitVec k) R₂ W₂) :
     ¬ IsPINI (G₂.comp ((goubinB2A k).toGadget (wordInterp k))) t :=
   fun h => goubinB2A_not_isNI k hk (h.isNI.mono ht).of_comp
 
-/-- No gadget after `goubinA2B` gives a gadget that is PINI, for two or more bits. The gadget `G₂`
-can be a refresh of the output. -/
+/-- Let `2 ≤ k` and `1 ≤ t`. No gadget `G₂` with one input, one output, and two shares on each side gives
+a `t`-PINI gadget after `goubinA2B`. The random space of `G₂` is finite and not empty. The gadget `G₂` can
+be a refresh of the output. -/
 theorem comp_goubinA2B_not_isPINI [Fintype R₂] [Nonempty R₂] [DecidableEq W₂] (k t : ℕ)
     (hk : 2 ≤ k) (ht : 1 ≤ t) (G₂ : Gadget (Fin 1) (Fin 1) 2 2 (BitVec k) R₂ W₂) :
     ¬ IsPINI (G₂.comp ((goubinA2B k).toGadget (wordInterp k))) t :=
   fun h => goubinA2B_not_isNI k hk (h.isNI.mono ht).of_comp
 
-/-! ### A refresh before the gadget is sufficient -/
+/-! ### A uniform 1-NI refresh before the gadget is sufficient -/
 
-/-- Let `G₁` be 1-NI, and let its output sharings be uniform sharings of secrets that are functions
-of the inputs. Let `G₂` be first-order probing secure. Then the composition is 1-SNI.
-Thus a uniform refresh before a conversion that is only probing secure gives a conversion that
-composes. -/
+/-- Let `G₁` be 1-NI. For each fixed input `x` of `G₁`, let its output be a tuple of independent uniform
+sharings of some secrets `s`. Let the encoding of these sharings be surjective, and let `G₂` be first-order
+probing secure for this encoding. Then the composition is 1-SNI.
+Thus a uniform refresh that is 1-NI, before a conversion that is only probing secure, gives a conversion
+that is 1-SNI. The hypothesis on the output of `G₁` says nothing about the internal wires of `G₁`. The
+hypothesis 1-NI is for these wires. -/
 theorem IsProbingSecure.isSNI_one_of_uniform_refresh [Fintype R₁] [Fintype R₂] [Fintype V]
     [DecidableEq V] [DecidableEq W₁] [DecidableEq W₂] [Fintype κ] [DecidableEq κ]
     {G₂ : Gadget κ μ nM nO V R₂ W₂} {G₁ : Gadget ι κ nI nM V R₁ W₁} {enc : Encoding nM V}
@@ -302,7 +334,7 @@ theorem IsProbingSecure.isSNI_one_of_uniform_refresh [Fintype R₁] [Fintype R�
     · exact ⟨fun _ => ∅, by simp, second w⟩
   · exact fun l j => second (G₂.out l j)
 
-/-! ### At least one random value is necessary -/
+/-! ### At least one random value is necessary for PINI, for two or more bits -/
 
 /-- Without a random value, an output share of a PINI gadget with two shares is a function of the
 input share with the same index. -/
@@ -325,8 +357,8 @@ private theorem output_eq_of_isPINI [Fintype R] [Subsingleton R] [DecidableEq V]
   rw [Subsingleton.elim (e r) r] at h
   exact h
 
-/-- A Boolean to arithmetic conversion with two shares and no random value is not PINI, for two or
-more bits. -/
+/-- Let a correct Boolean to arithmetic conversion with two shares have a random space with exactly one
+element (that is, no random value). Then it is not 1-PINI, for two or more bits. -/
 theorem not_isPINI_b2a_of_subsingleton [Fintype R] [Subsingleton R] [Nonempty R] [DecidableEq W]
     (hk : 2 ≤ k) {G : Gadget (Fin 1) (Fin 1) 2 2 (BitVec k) R W}
     (hG : Implements G (xorEncoding 2 k) (addEncoding 2 (BitVec k)) fun s => s) :
@@ -350,8 +382,8 @@ theorem not_isPINI_b2a_of_subsingleton [Fintype R] [Subsingleton R] [Nonempty R]
     _ = (u 1 0 + v 0 1) + (u 0 0 + v 0 0) := by ac_rfl
     _ = 0 := by rw [h₀, h₃]; simp
 
-/-- An arithmetic to Boolean conversion with two shares and no random value is not PINI, for two or
-more bits. -/
+/-- Let a correct arithmetic to Boolean conversion with two shares have a random space with exactly one
+element (that is, no random value). Then it is not 1-PINI, for two or more bits. -/
 theorem not_isPINI_a2b_of_subsingleton [Fintype R] [Subsingleton R] [Nonempty R] [DecidableEq W]
     (hk : 2 ≤ k) {G : Gadget (Fin 1) (Fin 1) 2 2 (BitVec k) R W}
     (hG : Implements G (addEncoding 2 (BitVec k)) (xorEncoding 2 k) fun s => s) :
@@ -375,8 +407,8 @@ theorem not_isPINI_a2b_of_subsingleton [Fintype R] [Subsingleton R] [Nonempty R]
     _ = (u 1 0 ^^^ v 0 0) ^^^ (u 0 0 ^^^ v 0 1) := by ac_rfl
     _ = 0 := by rw [h₁, h₂]; simp
 
-/-- A circuit for the Boolean to arithmetic conversion with two shares that is 1-PINI has at least
-one random word, for two or more bits. -/
+/-- A correct circuit over `wordSignature k` for the Boolean to arithmetic conversion with two shares that
+is 1-PINI has at least one random word input, for two or more bits. -/
 theorem one_le_randCount_of_isPINI_b2a (hk : 2 ≤ k)
     (c : MaskedCircuit (wordSignature k) (Fin 1) (Fin 1) 2 2)
     (hc : Implements (c.toGadget (wordInterp k)) (xorEncoding 2 k) (addEncoding 2 (BitVec k))
@@ -385,8 +417,8 @@ theorem one_le_randCount_of_isPINI_b2a (hk : 2 ≤ k)
   have : IsEmpty (Fin c.randCount) := Fin.isEmpty_iff.mpr (by omega)
   exact not_isPINI_b2a_of_subsingleton hk hc h
 
-/-- A circuit for the arithmetic to Boolean conversion with two shares that is 1-PINI has at least
-one random word, for two or more bits. -/
+/-- A correct circuit over `wordSignature k` for the arithmetic to Boolean conversion with two shares that
+is 1-PINI has at least one random word input, for two or more bits. -/
 theorem one_le_randCount_of_isPINI_a2b (hk : 2 ≤ k)
     (c : MaskedCircuit (wordSignature k) (Fin 1) (Fin 1) 2 2)
     (hc : Implements (c.toGadget (wordInterp k)) (addEncoding 2 (BitVec k)) (xorEncoding 2 k)

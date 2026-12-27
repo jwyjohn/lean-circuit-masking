@@ -29,34 +29,55 @@ shares in the domains `A` are simulatable from the input shares in the domains `
   increase at each composition step, and the usual proof of the composition theorem does not
   apply. (This is a design argument. The library has no theorem about it.)
   With labels, the middle sharing of a composition has one label function, and the composition
-  theorem has no side condition (`Masking.IsPINIOn.comp`).
-  If each output share has its own domain, the two forms are equivalent
-  (`Masking.isPINIOn_iff_relation`).
+  theorem has no condition on the labels (`Masking.IsPINIOn.comp`).
+  For `dI = id` and `dO = ρ`, where `ρ` is an injection from output indices to input indices, the
+  notion is a condition on the relation `ρ` (`Masking.isPINIOn_iff_relation`).
 * **The cost of a domain is one**, also if the domain has two or more shares. Thus a probe in a
-  gadget that folds two shares into one share stays in one domain. The price is the condition in
-  the relation to NI (`Masking.IsPINIOn.isNI`): the input labels must be injective. Without this
-  condition, the bound is the number of shares in the domains
-  (`Masking.IsPINIOn.exists_simulatable_card_le`).
-* **A domain can have shares on one side only.** An extreme case has no common domain. Then the
-  notion is SNI (`Masking.isSNI_iff_isPINIOn_disjoint`). Thus the labels interpolate between SNI
-  (no common domain) and PINI (the same domains).
+  gadget that folds two shares into one share stays in one domain. The price is a condition in
+  the relation to NI (`Masking.IsPINIOn.isNI`): injective input labels are sufficient, and the
+  implication can fail without this condition. For arbitrary labels, the bound is the number of
+  shares in the domains (`Masking.IsPINIOn.exists_simulatable_card_le`).
+* **A domain can have shares on one side only.** With the labels `Sum.inl` for the input shares and
+  `Sum.inr` for the output shares, each share has its own domain, and no domain is common to the two
+  sides. For one input and at most one output, the notion for these two labels is SNI
+  (`Masking.isSNI_iff_isPINIOn_disjoint`). It is not sufficient that the two sides have no common
+  label. If two output shares have the same label, a gadget can be SNI and not have the notion. If two
+  input shares have the same label, a gadget can have the notion and not be SNI. The test module
+  `MaskingTest.Security.MixedPINI.Notion` has an example for each case.
 
 The group of the shares does not occur in the definition. Thus the notion applies to conversions
 between Boolean masking and arithmetic masking.
+
+## The meaning of "each order"
+
+A theorem of this development can say that a gadget has the notion for each order `t`. For a large
+order this is a weak statement. If `|P| + |A|` is at least the number of the domains, the simulator can
+request all the domains that are not in `A`. Then it knows the full input, and each gadget is
+simulatable. This is the proof of `Masking.IsPINIOn.of_card_le`. For example, if all shares are in one
+common domain, then each gadget has the notion for each order. The content of such a theorem is the
+order that is one less than the number of the domains. To get probing security from the notion, the
+encoding must be private against the number of the input shares in `t` domains
+(`Masking.IsPINIOn.isProbingSecure`).
 
 ## Main statements
 
 * `Masking.isPINIOn_id_iff`: for `nI = nO` and the identity labels, the notion is `IsPINI`.
 * `Masking.IsPINIOn.isNI`, `Masking.IsPINIOn.isProbingSecure`: the relation to NI and to probing
   security.
-* `Masking.IsPINIOn.relabel`: a change of the labels.
+* `Masking.IsPINIOn.relabel`: a change of the labels by a function that is injective on the output
+  labels.
 * `Masking.IsPINIOn.of_card_le`: if there are at most `t + 1` domains, then the order `t` gives
   each order.
-* `Masking.IsSNI.isPINIOn`: for one input and one output, SNI gives the notion for all input
+* `Masking.IsPINIOn.isSNI_of_disjoint`: the notion for the labels `Sum.inl` and `Sum.inr` gives SNI,
+  for all numbers of inputs and outputs.
+* `Masking.IsSNI.isPINIOn`: for one input and at most one output, SNI gives the notion for all input
   labels and all injective output labels.
-* `Masking.IsPINIOn.decode_eq_of_agreeOn`: a limit. If the order is at least the number of output
-  domains, the output domains must contain all the input shares that have an influence on the
-  secret.
+* `Masking.MixedPINI.isPINIOn_of_isSNI`: for one input and at most one output, SNI for the order
+  `nO - 1` gives the notion for all labels, if `t` is less than the number of the output labels, or if
+  each input label is an output label.
+* `Masking.IsPINIOn.decode_eq_of_agreeOn`: a limit for a correct gadget. If the order is at least the
+  number of output domains, then two inputs that agree in the output domains have the same decoded
+  result.
 -/
 
 @[expose] public section
@@ -85,7 +106,7 @@ theorem sharesIn_id (A : Finset (Fin n)) : sharesIn id A = A := by
   ext j
   simp
 
-/-- More domains have more shares. -/
+/-- A larger set of domains contains each share of the smaller set of domains. -/
 theorem sharesIn_mono (d : Fin n → D) {A B : Finset D} (h : A ⊆ B) :
     sharesIn d A ⊆ sharesIn d B := by
   intro j hj
@@ -164,8 +185,10 @@ theorem isPINIOn_iff_isPINI {G : Gadget ι κ n n V R W} {d : Fin n → D}
     rw [mem_sharesIn, Finset.mem_union]
     exact (Finset.mem_union.mp hj).imp (mem_sharesIn d A j).mp (Finset.mem_image_of_mem d)
 
-/-- If each output share has its own domain, the notion is a condition on a relation between
-output indices and input indices. The function `ρ` gives the input index of an output index. -/
+/-- Let `ρ` be an injection from output indices to input indices. For the input labels `id` and the
+output labels `ρ`, the notion is a condition on the relation `ρ`. The function `ρ` gives the input
+index of an output index. An example without such an injection is a gadget with more output shares
+than input shares. -/
 theorem isPINIOn_iff_relation {G : Gadget ι κ nI nO V R W} {ρ : Fin nO → Fin nI}
     (hρ : Function.Injective ρ) {t : ℕ} :
     IsPINIOn G id ρ t ↔ ∀ (P : Finset W) (A : Finset (Fin nO)), P.card + A.card ≤ t →
@@ -194,8 +217,9 @@ theorem IsPINIOn.mono {G : Gadget ι κ nI nO V R W} {dI : Fin nI → D} {dO : F
     {t t' : ℕ} (h : IsPINIOn G dI dO t) (ht : t' ≤ t) : IsPINIOn G dI dO t' :=
   fun P A hP => h P A (hP.trans ht)
 
-/-- A change of the labels by a function `f` keeps the notion, if `f` does not identify two
-domains of output shares. The function `f` can identify domains of input shares. -/
+/-- A change of the labels by a function `f` keeps the notion, if `f` is injective on the range of
+`dO`. The function `f` can give the same value to two labels of input shares, or to a label of an input
+share and a label of an output share. -/
 theorem IsPINIOn.relabel {G : Gadget ι κ nI nO V R W} {dI : Fin nI → D} {dO : Fin nO → D}
     {t : ℕ} (h : IsPINIOn G dI dO t) (f : D → E) (hf : Set.InjOn f (Set.range dO)) :
     IsPINIOn G (f ∘ dI) (f ∘ dO) t := by
@@ -220,7 +244,8 @@ theorem IsPINIOn.relabel {G : Gadget ι κ nI nO V R W} {dI : Fin nI → D} {dO 
       (Finset.mem_image_of_mem f)
 
 /-- If there are at most `t + 1` domains, then the order `t` gives each order.
-For a larger order, the simulator can use all the domains. -/
+For `|P| + |A| ≥ t + 1`, the simulator can request all the domains that are not in `A`. Then it knows
+the full input. Thus the new orders have no security content. -/
 theorem IsPINIOn.of_card_le [Fintype D] {G : Gadget ι κ nI nO V R W} {dI : Fin nI → D}
     {dO : Fin nO → D} {t : ℕ} (h : IsPINIOn G dI dO t) (hD : Fintype.card D ≤ t + 1) (t' : ℕ) :
     IsPINIOn G dI dO t' := by
@@ -249,7 +274,9 @@ theorem IsPINIOn.exists_simulatable_card_le {G : Gadget ι κ nI nO V R W} {dI :
     hs.restrict_obs Finset.subset_union_left⟩
 
 /-- If each input share has its own domain, the notion gives non-interference.
-The condition is necessary, see `Masking.foldTwo_isPINIOn` and `Masking.foldTwo_not_isNI`. -/
+The implication can fail without this condition, see `Masking.foldTwo_isPINIOn` and
+`Masking.foldTwo_not_isNI`. But a gadget can have the two properties also for input labels that are not
+injective. -/
 theorem IsPINIOn.isNI {G : Gadget ι κ nI nO V R W} {dI : Fin nI → D} {dO : Fin nO → D} {t : ℕ}
     (h : IsPINIOn G dI dO t) (hd : Function.Injective dI) : IsNI G t := by
   intro P hP
@@ -269,9 +296,8 @@ theorem IsPINIOn.isProbingSecure [Fintype ι] [DecidableEq ι] [Fintype V]
 
 /-! ### The relation to strong non-interference -/
 
-/-- For one input and one output, strong non-interference gives the notion for all input labels
-and for all injective output labels. Thus the gadget can go between two sharings with arbitrary
-domains. -/
+/-- For one input and at most one output, strong non-interference gives the notion for all input labels
+and for all injective output labels. -/
 theorem IsSNI.isPINIOn [Unique ι] [Subsingleton κ] {G : Gadget ι κ nI nO V R W} {t : ℕ}
     (h : IsSNI G t) (dI : Fin nI → D) {dO : Fin nO → D} (hd : Function.Injective dO) :
     IsPINIOn G dI dO t := by
@@ -287,8 +313,9 @@ theorem IsSNI.isPINIOn [Unique ι] [Subsingleton κ] {G : Gadget ι κ nI nO V R
   rw [Unique.eq_default i] at hj
   exact Or.inr (Finset.mem_image_of_mem dI hj)
 
-/-- Without a common domain, the notion gives strong non-interference, for all numbers of inputs
-and outputs. -/
+/-- The notion for the canonical injections `Sum.inl` (input shares) and `Sum.inr` (output shares) gives
+strong non-interference, for all numbers of inputs and outputs. The statement is for these two label
+functions. It is false for arbitrary label functions without a common value. -/
 theorem IsPINIOn.isSNI_of_disjoint {G : Gadget ι κ nI nO V R W} {t : ℕ}
     (h : IsPINIOn G (Sum.inl : Fin nI → Fin nI ⊕ Fin nO) Sum.inr t) : IsSNI G t := by
   intro P O hP
@@ -305,16 +332,63 @@ theorem IsPINIOn.isSNI_of_disjoint {G : Gadget ι κ nI nO V R W} {t : ℕ}
     obtain ⟨p, _, hp⟩ := Finset.mem_image.mp hA
     exact Sum.inr_ne_inl hp
 
-/-- For one input and one output, strong non-interference is the notion without a common
-domain. -/
+/-- For one input and at most one output, strong non-interference is the notion for the canonical
+injections `Sum.inl` (input shares) and `Sum.inr` (output shares). -/
 theorem isSNI_iff_isPINIOn_disjoint [Unique ι] [Subsingleton κ] {G : Gadget ι κ nI nO V R W}
     {t : ℕ} : IsSNI G t ↔ IsPINIOn G (Sum.inl : Fin nI → Fin nI ⊕ Fin nO) Sum.inr t :=
   ⟨fun h => h.isPINIOn _ Sum.inr_injective, IsPINIOn.isSNI_of_disjoint⟩
 
+/-- For one input and at most one output, strong non-interference for the order `nO - 1` gives the
+notion for arbitrary labels, if one of two conditions is true: the order `t` is less than the number of
+the output labels, or each input label is an output label.
+
+The proof compares the number of the probes with the number of the output labels that are not in `A`.
+If there are fewer probes, then the probes and the requested output shares are in the budget of SNI.
+If not, then the second condition is true, and the simulator requests all the output labels that are
+not in `A`. Then it knows the full input. -/
+theorem MixedPINI.isPINIOn_of_isSNI [Unique ι] [Subsingleton κ] {G : Gadget ι κ nI nO V R W}
+    (h : IsSNI G (nO - 1)) (dI : Fin nI → D) (dO : Fin nO → D) {t : ℕ}
+    (ht : t < (Finset.univ.image dO).card ∨ ∀ i, dI i ∈ Finset.univ.image dO) :
+    IsPINIOn G dI dO t := by
+  intro P A hP
+  by_cases hc : P.card < (Finset.univ.image dO \ A).card
+  · -- Each output label that is not in `A` has an output share that is not in the request.
+    have hO : (sharesIn dO A).card + (Finset.univ.image dO \ A).card ≤ nO := by
+      have hsub : Finset.univ.image dO \ A ⊆ (sharesIn dO A)ᶜ.image dO := by
+        intro d hd
+        obtain ⟨hd, hA⟩ := Finset.mem_sdiff.mp hd
+        obtain ⟨j, _, rfl⟩ := Finset.mem_image.mp hd
+        exact Finset.mem_image_of_mem _
+          (Finset.mem_compl.mpr fun hj => hA ((mem_sharesIn dO A j).mp hj))
+      have h₁ := (Finset.card_le_card hsub).trans Finset.card_image_le
+      have h₂ := Finset.card_add_card_compl (sharesIn dO A)
+      rw [Fintype.card_fin] at h₂
+      omega
+    have hp : (Finset.univ ×ˢ sharesIn dO A : Finset (κ × Fin nO)).card ≤
+        (sharesIn dO A).card := by
+      rw [Finset.card_product]
+      exact (Nat.mul_le_mul_right _
+        (Fintype.card_le_one_iff_subsingleton.mpr inferInstance)).trans_eq (Nat.one_mul _)
+    obtain ⟨S, hS, hs⟩ := h P (Finset.univ ×ˢ sharesIn dO A) (by omega)
+    refine ⟨(S default).image dI, Finset.card_image_le.trans (hS _), hs.mono fun i j hj => ?_⟩
+    rw [mem_sharesIn, Finset.mem_union]
+    rw [Unique.eq_default i] at hj
+    exact Or.inr (Finset.mem_image_of_mem dI hj)
+  · have hu := Finset.card_le_card_sdiff_add_card (s := Finset.univ.image dO) (t := A)
+    have hI := ht.resolve_left (by omega)
+    refine ⟨Finset.univ.image dO \ A, by omega, ?_⟩
+    have hall : sharesIn dI (A ∪ Finset.univ.image dO \ A) = Finset.univ := by
+      ext i
+      rw [mem_sharesIn, Finset.union_sdiff_self_eq_union, Finset.mem_union]
+      exact ⟨fun _ => Finset.mem_univ i, fun _ => Or.inr (hI i)⟩
+    rw [hall]
+    exact simulatable_univ _
+
 /-! ### A sufficient condition and a limit -/
 
-/-- A gadget in which each wire uses the input shares of one domain only has the notion for each
-order. The function `idx` gives the domain of each wire. -/
+/-- Let the function `idx` give a domain to each wire, such that the wire uses only the input shares of
+this domain. For each output share `j` let the domain of its wire be `dO j`. Then the gadget has the
+notion for each order. -/
 theorem isPINIOn_of_domain_local (G : Gadget ι κ nI nO V R W) (dI : Fin nI → D)
     (dO : Fin nO → D) (idx : W → D)
     (hwire : ∀ w x x', (∀ i j, dI j = idx w → x i j = x' i j) →
@@ -331,9 +405,11 @@ theorem isPINIOn_of_domain_local (G : Gadget ι κ nI nO V R W) (dI : Fin nI →
     rw [← hw, hout]
     exact Or.inl ((mem_sharesIn dO A l).mp (Finset.mem_product.mp hl).2)
 
-/-- A limit of the notion for a correct gadget. If the order `t` is at least the number of the
-output domains, then the input shares in the output domains fix the decoded result.
-Thus these domains must contain all the input shares that have an influence on the secret. -/
+/-- A limit of the notion for a correct gadget with a random space that is not empty. If the order `t` is
+at least the number of the output domains, then two inputs that agree in the output domains have the
+same decoded result. To show that a gadget does not have the notion for given labels, find two inputs
+that agree in the output domains and have different results. For a constant function `f` the conclusion
+is always true. -/
 theorem IsPINIOn.decode_eq_of_agreeOn [Nonempty R] {G : Gadget ι κ nI nO V R W}
     {dI : Fin nI → D} {dO : Fin nO → D} {t : ℕ} (h : IsPINIOn G dI dO t)
     (ht : (Finset.univ.image dO).card ≤ t) {encIn : Encoding nI V} {encOut : Encoding nO V}
@@ -362,7 +438,7 @@ theorem IsPINIOn.decode_eq_of_agreeOn [Nonempty R] {G : Gadget ι κ nI nO V R W
 
 end
 
-/-! ### The condition in the relation to non-interference is necessary -/
+/-! ### The relation to non-interference can fail for labels that are not injective -/
 
 /-- The gadget that adds the two shares of its input. It has one output share. -/
 def foldTwo (V : Type*) [Add V] : Gadget (Fin 1) (Fin 1) 2 1 V Unit (Fin 1) where

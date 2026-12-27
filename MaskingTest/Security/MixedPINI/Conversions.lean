@@ -17,7 +17,7 @@ namespace MaskingTest
 
 open Masking Cslib.Circuits
 
-/-! ### Goubin's conversions: PINI for one bit only -/
+/-! ### Goubin's conversions: 1-PINI for one bit, not 1-PINI for two and three bits -/
 
 #guard pini1 (gadget 1 (goubinB2A 1))
 #guard !pini1 (gadget 2 (goubinB2A 2))

@@ -10,18 +10,21 @@ public import Masking.Security.Composition
 /-!
 # Composition of PINI gadgets with different numbers of shares
 
-The notion `Masking.IsPINIOn` is closed under each composition, as `Masking.IsPINI` is.
-The label function of the middle sharing is the same in the two gadgets.
-No statement has a condition on the labels.
+The notion `Masking.IsPINIOn` is closed under sequential composition, parallel composition, fan-out,
+and a selection of the outputs, as `Masking.IsPINI` is. In each composition the two gadgets use
+independent randomness.
 
 ## Main statements
 
-* `Masking.IsPINIOn.comp`: sequential composition through any number of sharings.
-* `Masking.IsPINIOn.par`: parallel composition.
+* `Masking.IsPINIOn.comp`: sequential composition through any number of sharings. The two gadgets
+  have the same label function on the middle sharings. The labels can be arbitrary functions.
+* `Masking.IsPINIOn.par`: parallel composition. The two gadgets have the same number of input shares,
+  the same number of output shares, and the same two label functions. The labels can be arbitrary
+  functions.
 * `Masking.IsPINIOn.mapInputs`: fan-out.
 * `Masking.IsPINIOn.comapOutputs`: selection of the outputs.
 * `Masking.IsPINIOn.comp_isPINI`, `Masking.IsPINI.comp_isPINIOn`: composition with a gadget that
-  is PINI in the usual sense.
+  is PINI in the usual sense. The label function of this gadget must be injective.
 
 ## Example
 
@@ -64,21 +67,24 @@ theorem IsPINIOn.comp [Fintype κ] [Fintype μ] {G₂ : Gadget κ μ nM nO V R�
     simp only [Finset.mem_union] at hd ⊢
     tauto
 
-/-- A PINI gadget after a gadget that changes the number of shares. -/
+/-- A PINI gadget after a gadget that changes the number of shares. The labels `d` of the PINI gadget
+must be injective. -/
 theorem IsPINI.comp_isPINIOn [Fintype κ] [Fintype μ] {G₂ : Gadget κ μ n n V R₂ W₂}
     {G₁ : Gadget ι κ nI n V R₁ W₁} {dI : Fin nI → D} {d : Fin n → D}
     (hd : Function.Injective d) {t : ℕ} (h₂ : IsPINI G₂ t) (h₁ : IsPINIOn G₁ dI d t) :
     IsPINIOn (G₂.comp G₁) dI d t :=
   ((isPINIOn_iff_isPINI hd).mpr h₂).comp h₁
 
-/-- A gadget that changes the number of shares after a PINI gadget. -/
+/-- A gadget that changes the number of shares after a PINI gadget. The labels `d` of the PINI gadget
+must be injective. -/
 theorem IsPINIOn.comp_isPINI [Fintype κ] [Fintype μ] {G₂ : Gadget κ μ n nO V R₂ W₂}
     {G₁ : Gadget ι κ n n V R₁ W₁} {d : Fin n → D} {dO : Fin nO → D}
     (hd : Function.Injective d) {t : ℕ} (h₂ : IsPINIOn G₂ d dO t) (h₁ : IsPINI G₁ t) :
     IsPINIOn (G₂.comp G₁) d dO t :=
   h₂.comp ((isPINIOn_iff_isPINI hd).mpr h₁)
 
-/-- The notion is closed under parallel composition. -/
+/-- The notion is closed under parallel composition. The two gadgets have the same numbers of input
+shares and output shares, and the same label functions. -/
 theorem IsPINIOn.par {ι₁ ι₂ κ₁ κ₂ : Type*} [Fintype κ₁] [Fintype κ₂]
     {G₁ : Gadget ι₁ κ₁ nI nO V R₁ W₁} {G₂ : Gadget ι₂ κ₂ nI nO V R₂ W₂} {dI : Fin nI → D}
     {dO : Fin nO → D} {t : ℕ} (h₁ : IsPINIOn G₁ dI dO t) (h₂ : IsPINIOn G₂ dI dO t) :

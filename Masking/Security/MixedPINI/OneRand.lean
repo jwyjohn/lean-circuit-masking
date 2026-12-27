@@ -5,29 +5,45 @@ Released under the MIT license as described in the file LICENSE.
 module
 
 public import Masking.Security.MixedPINI.Conversions
+public import Masking.Security.MixedPINI.Randomness
 import Mathlib.Tactic.FinCases
 
 /-!
-# First-order conversions with one random word that are PINI
+# First-order conversions with one random word that are 1-SNI
 
-The conversions of Goubin are PINI for one bit only. This file proves this characterisation, and it
-gives small changes of the two conversions that are 1-SNI, and thus PINI for each order, for each
-word size.
+For an order `1 ≤ t`, the conversions of Goubin are `t`-PINI if and only if `k ≤ 1`. This file proves
+this characterisation, and it gives small changes of the two conversions that are 1-SNI for each word
+size.
+
+A gadget with one input, one output, and two shares that is 1-SNI is PINI for each order. The security
+content is 1-SNI. For the orders two and above, the simulator of PINI can request the two share indices.
 
 ## The two variants
 
 * `Masking.goubinB2AOneRand`: the shares get the mask `γ` first, and the conversion of Goubin then
   uses the same word `γ`. After a simplification the circuit has 7 gates and one random word, as
   the original circuit. Coron's variant `Masking.goubinSNI` has 9 gates and two random words.
-* `Masking.goubinA2BOneRand`: the program is the program of Goubin with two other wires as the
-  output. The outputs are `x' ⊕ γ` and `r ⊕ γ`. The circuit has `5 * k + 5` gates and one random
-  word, as the original circuit.
+* `Masking.goubinA2BOneRand`: the program is the program of Goubin with two changes. The last gate, an
+  XOR, uses the wire 7 (`γ ⊕ (2γ ⊕ A)`) in the place of the wire 6 (`2γ ⊕ A`). The second output is the
+  wire 4 (`γ ⊕ r`) in the place of the wire 1 (`r`). All other gates are the same. Thus the outputs are
+  `x' ⊕ γ` and `r ⊕ γ`. The change of the last gate is important: in the original program this gate
+  gives `x'`, and a probe on it needs the two input shares. The
+  two programs have one random word and the same number of gates: `10 + 5 * (k - 1)` with the subtraction
+  of natural numbers. This is `5 * k + 5` for `1 ≤ k`, and `10` for `k = 0`.
 
-One random word is the minimum for a PINI conversion with two shares and two or more bits, see
-`Masking.one_le_randCount_of_isPINI_b2a` and `Masking.one_le_randCount_of_isPINI_a2b`.
+## The randomness
 
-The two variants are derivations of this project. They are not from a paper.
-The proofs are for the probing model without glitches and without transitions.
+* For 1-SNI, the random space of a correct conversion with two shares has a multiple of `2 ^ k` elements
+  (`Masking.MixedPINI.two_pow_dvd_card_of_isSNI_b2a`,
+  `Masking.MixedPINI.two_pow_dvd_card_of_isSNI_a2b`). The random space of each variant has exactly
+  `2 ^ k` elements. Thus the two variants have the smallest random space for 1-SNI
+  (`Masking.goubinB2AOneRand_card_le`, `Masking.goubinA2BOneRand_card_le`).
+* For 1-PINI and `2 ≤ k`, a correct circuit over `wordSignature k` with two shares has at least one
+  random word input (`Masking.one_le_randCount_of_isPINI_b2a`,
+  `Masking.one_le_randCount_of_isPINI_a2b`). This is not a bound in bits.
+
+The two variants are independent derivations of this project. They are not from a paper that the project
+examined. The proofs are for the probing model without glitches and without transitions.
 
 ## A separate refresh
 
@@ -37,11 +53,15 @@ random words in total: `Masking.goubinB2A_comp_refresh_isSNI`,
 
 ## Main statements
 
-* `Masking.goubinB2A_isPINI_iff`, `Masking.goubinA2B_isPINI_iff`: the conversions of Goubin are
-  PINI if and only if the word size is at most one.
+* `Masking.goubinB2A_isPINI_iff`, `Masking.goubinA2B_isPINI_iff`: for an order `1 ≤ t`, the conversions
+  of Goubin are PINI if and only if the word size is at most one.
+* `Masking.goubinB2A_isPINI_iff_order`, `Masking.goubinA2B_isPINI_iff_order`: for all orders `t`, the
+  condition is `t = 0 ∨ k ≤ 1`.
 * `Masking.goubinB2AOneRand_isSNI`, `Masking.goubinA2BOneRand_isSNI`: the variants are 1-SNI.
 * `Masking.goubinB2AOneRand_isPINI`, `Masking.goubinA2BOneRand_isPINI`: the variants are PINI for
   each order.
+* `Masking.goubinB2AOneRand_card_le`, `Masking.goubinA2BOneRand_card_le`: the variants have the smallest
+  random space for 1-SNI.
 -/
 
 @[expose] public section
@@ -75,10 +95,9 @@ def goubinB2AOneRandBody (k : ℕ) :
 def goubinB2AOneRand (k : ℕ) : MaskedCircuit (wordSignature k) (Fin 1) (Fin 1) 2 2 :=
   MaskedCircuit.build 1 2 2 1 1 (goubinB2AOneRandBody k)
 
-/-- The program of the arithmetic to Boolean conversion with one random word.
-The gates are the gates of `Masking.goubinA2BBody`, but the last gate uses the wire
-`γ ⊕ (2γ ⊕ A)` in the place of `2γ ⊕ A`, and the second output is the wire `γ ⊕ r` in the place of
-`r`. -/
+/-- The program of the arithmetic to Boolean conversion with one random word. It is the program
+`Masking.goubinA2BBody` with two changes. The last gate uses the wire 7 (`γ ⊕ (2γ ⊕ A)`) in the place of
+the wire 6 (`2γ ⊕ A`). The second output is the wire 4 (`γ ⊕ r`) in the place of the wire 1 (`r`). -/
 def goubinA2BOneRandBody (k : ℕ) :
     BuildM (wordSignature k) (1 * 2 + 1) (List (List WireId)) := do
   let a := shareId 2 0 0
@@ -788,10 +807,10 @@ end OneRand
 
 open OneRand
 
-/-! ### The conversions of Goubin are PINI for one bit only -/
+/-! ### The word sizes for which the conversions of Goubin are PINI -/
 
-/-- Goubin's Boolean to arithmetic conversion is PINI if and only if the word size is at most
-one. -/
+/-- For an order `1 ≤ t`, Goubin's Boolean to arithmetic conversion is PINI if and only if the word size
+is at most one. -/
 theorem goubinB2A_isPINI_iff (k t : ℕ) (ht : 1 ≤ t) :
     IsPINI ((goubinB2A k).toGadget (wordInterp k)) t ↔ k ≤ 1 := by
   constructor
@@ -815,8 +834,8 @@ theorem goubinB2A_isPINI_iff (k t : ℕ) (ht : 1 ≤ t) :
       rw [h]
       exact loc_second (fun b _ => b) (fun _ _ γ => γ) id_bij
 
-/-- Goubin's arithmetic to Boolean conversion is PINI if and only if the word size is at most
-one. -/
+/-- For an order `1 ≤ t`, Goubin's arithmetic to Boolean conversion is PINI if and only if the word size
+is at most one. -/
 theorem goubinA2B_isPINI_iff (k t : ℕ) (ht : 1 ≤ t) :
     IsPINI ((goubinA2B k).toGadget (wordInterp k)) t ↔ k ≤ 1 := by
   constructor
@@ -830,6 +849,26 @@ theorem goubinA2B_isPINI_iff (k t : ℕ) (ht : 1 ≤ t) :
       exact loc_first (fun a _ => a) (fun _ _ γ => γ) id_bij
     · simp only [valAt_b]
       exact loc_second (fun b _ => b) (fun _ _ γ => γ) id_bij
+
+/-- The exact condition for all orders and all word sizes, for the Boolean to arithmetic direction. -/
+theorem goubinB2A_isPINI_iff_order (k t : ℕ) :
+    IsPINI ((goubinB2A k).toGadget (wordInterp k)) t ↔ t = 0 ∨ k ≤ 1 := by
+  rcases Nat.eq_zero_or_pos t with rfl | ht
+  · exact ⟨fun _ => Or.inl rfl, fun _ => MixedPINI.isPINI_zero _⟩
+  · rw [goubinB2A_isPINI_iff k t ht]
+    exact ⟨Or.inr, fun h => h.resolve_left ht.ne'⟩
+
+/-- The exact condition for all orders and all word sizes, for the arithmetic to Boolean direction. -/
+theorem goubinA2B_isPINI_iff_order (k t : ℕ) :
+    IsPINI ((goubinA2B k).toGadget (wordInterp k)) t ↔ t = 0 ∨ k ≤ 1 := by
+  rcases Nat.eq_zero_or_pos t with rfl | ht
+  · exact ⟨fun _ => Or.inl rfl, fun _ => MixedPINI.isPINI_zero _⟩
+  · rw [goubinA2B_isPINI_iff k t ht]
+    exact ⟨Or.inr, fun h => h.resolve_left ht.ne'⟩
+
+private theorem card_one_word (k : ℕ) : Fintype.card (Fin 1 → BitVec k) = 2 ^ k := by
+  rw [Fintype.card_fun, Fintype.card_congr (BitVec.equivFin (m := k)).toEquiv, Fintype.card_fin,
+    Fintype.card_fin, Nat.pow_one]
 
 /-! ### The Boolean to arithmetic conversion with one random word -/
 
@@ -882,10 +921,21 @@ theorem goubinB2AOneRand_isSNI (k : ℕ) :
     rw [h]
     exact loc_none (fun u => u) _ fun _ b => xor_bij b
 
-/-- The conversion with one random word is PINI for each order and each word size. -/
+/-- The conversion with one random word is PINI for each order and each word size. The security content is
+1-SNI: for two shares, the simulator can request the two share indices for the orders two and above. -/
 theorem goubinB2AOneRand_isPINI (k t : ℕ) :
     IsPINI ((goubinB2AOneRand k).toGadget (wordInterp k)) t :=
   IsSNI.isPINI_each_order (goubinB2AOneRand_isSNI k) t
+
+/-- The conversion with one random word has the smallest random space. Each correct Boolean to arithmetic
+conversion `G` with two shares that is 1-SNI, with a finite random space `R` that is uniform and not
+empty, has at least as many random values. -/
+theorem goubinB2AOneRand_card_le {k : ℕ} {R W : Type*} [Fintype R] [Nonempty R] [DecidableEq W]
+    {G : Gadget (Fin 1) (Fin 1) 2 2 (BitVec k) R W}
+    (hG : Implements G (xorEncoding 2 k) (addEncoding 2 (BitVec k)) fun s => s) (h : IsSNI G 1) :
+    Fintype.card (Fin (goubinB2AOneRand k).randCount → BitVec k) ≤ Fintype.card R := by
+  refine (card_one_word k).trans_le (Nat.le_of_dvd Fintype.card_pos ?_)
+  simpa using MixedPINI.two_pow_dvd_card_of_isSNI_b2a hG h
 
 /-! ### The arithmetic to Boolean conversion with one random word -/
 
@@ -901,7 +951,8 @@ theorem goubinA2BOneRand_buildOk (k : ℕ) :
   · change 4 < 3 + u.size
     omega
 
-/-- The cost is `5 * k + 5` gates. This is the cost of Goubin's conversion. -/
+/-- For `1 ≤ k` the cost is `5 * k + 5` gates. This is the cost of Goubin's conversion. For `k = 0` the
+two programs have 10 gates. -/
 theorem goubinA2BOneRand_size (k : ℕ) (hk : 1 ≤ k) : (goubinA2BOneRand k).size = 5 * k + 5 := by
   obtain ⟨z, u, e, h, _⟩ := variantA2B_run k
   change (goubinA2BOneRandBody k).run'.2.size = _
@@ -944,10 +995,21 @@ theorem goubinA2BOneRand_isSNI (k : ℕ) :
   · simp only [vr]
     exact loc_none (fun u => u) _ fun _ b => xor_bij' b
 
-/-- The conversion with one random word is PINI for each order and each word size. -/
+/-- The conversion with one random word is PINI for each order and each word size. The security content is
+1-SNI: for two shares, the simulator can request the two share indices for the orders two and above. -/
 theorem goubinA2BOneRand_isPINI (k t : ℕ) :
     IsPINI ((goubinA2BOneRand k).toGadget (wordInterp k)) t :=
   IsSNI.isPINI_each_order (goubinA2BOneRand_isSNI k) t
+
+/-- The conversion with one random word has the smallest random space. Each correct arithmetic to Boolean
+conversion `G` with two shares that is 1-SNI, with a finite random space `R` that is uniform and not
+empty, has at least as many random values. -/
+theorem goubinA2BOneRand_card_le {k : ℕ} {R W : Type*} [Fintype R] [Nonempty R] [DecidableEq W]
+    {G : Gadget (Fin 1) (Fin 1) 2 2 (BitVec k) R W}
+    (hG : Implements G (addEncoding 2 (BitVec k)) (xorEncoding 2 k) fun s => s) (h : IsSNI G 1) :
+    Fintype.card (Fin (goubinA2BOneRand k).randCount → BitVec k) ≤ Fintype.card R := by
+  refine (card_one_word k).trans_le (Nat.le_of_dvd Fintype.card_pos ?_)
+  simpa using MixedPINI.two_pow_dvd_card_of_isSNI_a2b hG h
 
 /-! ### A separate refresh before the conversion -/
 
@@ -1001,6 +1063,11 @@ private theorem refresh_values (a b γ : BitVec k) :
   exact h.gate .sub [1, 2] rfl (by simp)
 
 end OneRand
+
+/-- The program obeys the conditions of the builder. -/
+theorem addRefreshTwo_buildOk (k : ℕ) :
+    MaskedCircuit.buildOk 1 2 2 1 1 (addRefreshTwoBody k) = true := by
+  rfl
 
 /-- The values of the output shares of the arithmetic refresh. -/
 theorem addRefreshTwo_output (k : ℕ) (x : Fin 1 → Fin 2 → BitVec k) (ρ : Fin 1 → BitVec k) :

@@ -19,6 +19,9 @@ open Masking Cslib.Circuits
 
 #guard MaskedCircuit.buildOk 1 2 2 1 1 (goubinB2AOneRandBody 8)
 #guard MaskedCircuit.buildOk 1 2 2 1 1 (goubinA2BOneRandBody 8)
+#guard MaskedCircuit.buildOk 1 2 2 1 1 (addRefreshTwoBody 8)
+-- For `k = 0` the two arithmetic to Boolean programs have 10 gates, not `5 * k + 5`.
+#guard (goubinA2BOneRand 0).size == 10 && (goubinA2B 0).size == 10
 #guard (goubinB2AOneRand 8).size == (goubinB2A 8).size
 #guard (goubinB2AOneRand 8).randCount == (goubinB2A 8).randCount
 #guard (goubinA2BOneRand 8).size == (goubinA2B 8).size
@@ -42,12 +45,12 @@ open Masking Cslib.Circuits
 #guard sni1 (gadget 3 (goubinA2BOneRand 3))
 #guard sni1 (gadget 2 (addRefreshTwo 2))
 
-/-! ### A refresh of the output is not sufficient -/
+/-! ### For two bits, a refresh of the output does not give 1-PINI -/
 
 #guard !pini1 ((gadget 2 (addRefreshTwo 2)).comp (gadget 2 (goubinB2A 2)))
 #guard !pini1 ((gadget 2 (refreshMasks 2 2)).comp (gadget 2 (goubinA2B 2)))
 
-/-! ### A refresh of the input is sufficient -/
+/-! ### For two bits, a refresh of the input gives 1-SNI -/
 
 #guard sni1 ((gadget 2 (goubinB2A 2)).comp (gadget 2 (refreshMasks 2 2)))
 #guard sni1 ((gadget 2 (goubinA2B 2)).comp (gadget 2 (addRefreshTwo 2)))

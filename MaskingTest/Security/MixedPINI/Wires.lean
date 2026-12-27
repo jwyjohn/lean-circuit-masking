@@ -8,9 +8,11 @@ import MaskingTest.Util
 # Fast and exact checks for the order one
 
 The decision procedures of `Masking.IsPINI` and `Masking.IsSNI` examine all sets of wires, and for
-each set all pairs of inputs. The functions of this file are faster for two reasons:
+each set all pairs of inputs. The functions of this file are for gadgets with one input and one output.
+They are faster for two reasons:
 
-* They examine each wire one time. A circuit with 18 wires has 262144 sets of wires.
+* They enumerate the individual wires and the output indices, not the sets of wires. For one wire they
+  can try more than one set of shares. A circuit with 18 wires has 262144 sets of wires.
 * They compare each input `x` with one other input only: the input that has the value `default` in
   the place of each share that is not in `S` (`simulatable_iff_hide`).
 
@@ -44,7 +46,7 @@ theorem simulatable_iff_hide [Inhabited V] [DecidableEq Ω] {n : Nat}
       · simp only [hide, ite_eq_right hj]
     rw [(h x).count_eq v, e, (h x').count_eq v]
 
-/-- The decision of `IsPINI G 1` with one examination of each wire. -/
+/-- The decision of `IsPINI G 1`. It enumerates the individual wires and the output indices. -/
 def pini1 [Inhabited V] {n : Nat} (G : Gadget (Fin 1) (Fin 1) n n V R W) : Bool :=
   decide ((∀ w, ∃ S : Finset (Fin n), S.card ≤ 1 ∧
       ∀ x, SameDist (G.wire w x) (G.wire w (hide (fun _ => S) x))) ∧
@@ -55,7 +57,7 @@ theorem pini1_iff [Inhabited V] {n : Nat} (G : Gadget (Fin 1) (Fin 1) n n V R W)
     pini1 G = true ↔ IsPINI G 1 := by
   simp only [pini1, decide_eq_true_iff, isPINI_one_iff_wire, simulatable_iff_hide]
 
-/-- The decision of `IsSNI G 1` with one examination of each wire. -/
+/-- The decision of `IsSNI G 1`. It enumerates the individual wires and the output indices. -/
 def sni1 [Inhabited V] {nI nO : Nat} (G : Gadget (Fin 1) (Fin 1) nI nO V R W) : Bool :=
   decide ((∀ w, ∃ S : Fin 1 → Finset (Fin nI), (∀ i, (S i).card ≤ 1) ∧
       ∀ x, SameDist (G.wire w x) (G.wire w (hide S x))) ∧

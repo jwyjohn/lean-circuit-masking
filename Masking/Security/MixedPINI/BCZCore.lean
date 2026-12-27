@@ -22,16 +22,33 @@ of input shares and output shares.
 
 ## Main statements
 
+The statements about the security and the correctness need `1 ≤ n`. The two statements that something is
+not possible, and the characterisation of the labels, need also `1 ≤ k`: for `k = 0` there is only one
+word.
+
 * `Masking.bczCore_simulate`: Lemma 7 of the paper, for the wires of the circuit. The probes can be
   input shares also.
-* `Masking.bczCore_isSNI`: the first case of Lemma 7. It is the order `n - 1` of SNI.
+* `Masking.bczCore_isSNI`: the first case of Lemma 7. It is the order `n - 1` of SNI. For `n = 1` this
+  is the order zero, which has no security content.
 * `Masking.bczCore_full_order`: the second case of Lemma 7, with `Masking.SimulatableDec`.
 * `Masking.bczCore_outputs_not_simulatable`: the second case is necessary.
-* `Masking.bczCore_isPINIOn`: the gadget is PINI with share domains for all input labels.
-* `Masking.bczCore_isPINIOn_fold`: with `n` domains, this holds for each order.
+* `Masking.bczCore_isPINIOn`: for all input labels and all injective output labels, the gadget is PINI
+  with share domains for the order `n - 1`.
+* `Masking.bczCore_isPINIOn_iff`: the exact condition for all labels and all orders.
+* `Masking.bczCore_isPINIOn_fold`: for the domains `Fin n`, the output labels `id`, and all input labels,
+  this holds for each order. It is not sufficient to have `n` labels: the output labels must cover the
+  input labels.
 * `Masking.bczCore_not_isPINIOn`: with injective input labels, the order `n` is not possible.
 * `Masking.bczCore_comp_appendZero_isPINI`: an application of the composition theorem. The sequence
   from `n` shares to `n + 1` shares to `n` shares is PINI.
+
+For the meaning of "each order", see the documentation of `Masking.Security.MixedPINI.Defs`. For the
+labels of `Masking.bczCore_isPINIOn_fold`, all `n` domains together contain all `n + 1` input shares.
+For `1 ≤ k` the Boolean encoding is not private for `n + 1` shares. Thus
+`Masking.IsPINIOn.isProbingSecure` has no application for the order `n`. The content is the order `n - 1`. For example,
+let `n = 2`, let the input labels be `0, 0, 1`, and let the order be `1`. One domain has at most two of
+the three input shares, and the Boolean encoding is private for two shares. Thus
+`Masking.IsPINIOn.isProbingSecure` gives probing security for the order one.
 
 ## References
 
@@ -338,41 +355,61 @@ section Labels
 
 variable {D : Type*} [DecidableEq D]
 
-/-- The gadget `C n` is `(n - 1)`-PINI with share domains, for all input labels and for all
+/-- The gadget `C n` is PINI with share domains for the order `n - 1`, for all input labels and for all
 injective output labels. -/
 theorem bczCore_isPINIOn (n k : ℕ) (hn : 1 ≤ n) (dI : Fin (n + 1) → D) {dO : Fin n → D}
     (hd : Function.Injective dO) :
     IsPINIOn ((bczCore n k).toGadget (wordInterp k)) dI dO (n - 1) :=
   (bczCore_isSNI n k hn).isPINIOn dI hd
 
-/-- If the domains are the `n` output indices, the gadget `C n` has the notion for each order.
-Two of the `n + 1` input shares are then in the same domain. -/
+/-- If the domains are the `n` output indices, the output labels are `id`, and each input share has one of
+these domains, then the gadget `C n` has the notion for each order. Two of the `n + 1` input shares are
+then in the same domain. For the orders `n` and above, the simulator can request all the domains. -/
 theorem bczCore_isPINIOn_fold (n k : ℕ) (hn : 1 ≤ n) (dI : Fin (n + 1) → Fin n) (t : ℕ) :
     IsPINIOn ((bczCore n k).toGadget (wordInterp k)) dI id t :=
   (bczCore_isPINIOn n k hn dI Function.injective_id).of_card_le (by simp; omega) t
 
+/-- The exact condition for the gadget `C n`, for all labels and all orders. The gadget has the notion if
+and only if the order `t` is less than the number of the output labels, or each input label is an output
+label. -/
+theorem bczCore_isPINIOn_iff (n k : ℕ) (hn : 1 ≤ n) (hk : 1 ≤ k) (dI : Fin (n + 1) → D)
+    (dO : Fin n → D) (t : ℕ) :
+    IsPINIOn ((bczCore n k).toGadget (wordInterp k)) dI dO t ↔
+      t < (Finset.univ.image dO).card ∨ ∀ i, dI i ∈ Finset.univ.image dO := by
+  refine ⟨fun h => ?_, MixedPINI.isPINIOn_of_isSNI (bczCore_isSNI n k hn) dI dO⟩
+  by_contra hc
+  push Not at hc
+  obtain ⟨ht, i, hi⟩ := hc
+  -- Request all output shares, and no probe.
+  obtain ⟨B, hB, hs⟩ := h ∅ (Finset.univ.image dO) (by simpa using ht)
+  have hB : B = ∅ := Finset.card_eq_zero.mp (by simpa using hB)
+  subst B
+  rw [Finset.union_empty] at hs
+  refine bczCore_outputs_not_simulatable n k hn hk (sharesIn dI (Finset.univ.image dO)) ?_
+    (hs.restrict_obs ?_)
+  · have hlt := Finset.card_lt_univ_of_notMem fun hm => hi ((mem_sharesIn dI _ i).mp hm)
+    rw [Fintype.card_fin] at hlt
+    omega
+  · refine fun w hw => Finset.mem_union_right _ ?_
+    obtain ⟨p, _, rfl⟩ := Finset.mem_image.mp hw
+    exact Finset.mem_image.mpr ⟨p, Finset.mem_product.mpr ⟨Finset.mem_univ _,
+      (mem_sharesIn _ _ _).mpr (Finset.mem_image_of_mem _ (Finset.mem_univ _))⟩, rfl⟩
+
 /-- If each input share has its own domain, the gadget `C n` does not have the notion for the
-order `n`: the `n` output shares fix the secret, and their domains do not contain all the input
-shares. -/
+order `n`: there are at most `n` output labels, and thus they do not contain all the `n + 1` input
+labels. -/
 theorem bczCore_not_isPINIOn (n k : ℕ) (hn : 1 ≤ n) (hk : 1 ≤ k) {dI : Fin (n + 1) → D}
     (hI : Function.Injective dI) (dO : Fin n → D) :
     ¬ IsPINIOn ((bczCore n k).toGadget (wordInterp k)) dI dO n := by
-  intro h
+  rw [bczCore_isPINIOn_iff n k hn hk]
   have hc : (Finset.univ.image dO).card ≤ n := by
     simpa using Finset.card_image_le (s := (Finset.univ : Finset (Fin n))) (f := dO)
-  let S := sharesIn dI (Finset.univ.image dO)
-  have hS : S.card ≤ n := (card_sharesIn_le dI hI _).trans hc
-  obtain ⟨y, hy, hd⟩ := (xorEncoding_isPrivate n k).exists_completion
-    (xorEncoding_isSurjective n k) S hS (fun _ => 0) (1 ^^^ xorSum fun _ : Fin (n + 1) => 0)
-  have : Nonempty (Fin (bczCore n k).randCount → BitVec k) := ⟨fun _ => 0⟩
-  have e := congrFun (h.decode_eq_of_agreeOn hc (bczCore_implements n k hn)
-    (x := fun _ _ => 0) (x' := fun _ => y) fun _ j ⟨l, hl⟩ => (hy j ((mem_sharesIn _ _ _).mpr
-      (Finset.mem_image.mpr ⟨l, Finset.mem_univ _, hl⟩))).symm) 0
-  have e : xorSum (fun _ : Fin (n + 1) => (0 : BitVec k)) =
-      1 ^^^ xorSum fun _ : Fin (n + 1) => 0 := e.trans hd
-  have e := congrArg (· ^^^ xorSum fun _ : Fin (n + 1) => (0 : BitVec k)) e
-  simp only [BitVec.xor_assoc, BitVec.xor_self, BitVec.xor_zero] at e
-  exact word_zero_ne_one hk e
+  rintro (h | h)
+  · omega
+  · have hle := Finset.card_le_card (Finset.image_subset_iff.mpr fun i _ => h i :
+      Finset.univ.image dI ⊆ Finset.univ.image dO)
+    rw [Finset.card_image_of_injective _ hI, Finset.card_univ, Fintype.card_fin] at hle
+    omega
 
 /-- An application of the composition theorem to a sequence that changes the number of shares two
 times: from `n` shares to `n + 1` shares, and then to `n` shares. The result is PINI in the usual

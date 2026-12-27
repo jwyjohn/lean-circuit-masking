@@ -24,15 +24,19 @@ secret of each input. The case of Lemma 7 is the notion for `S = ∅`.
 * `Masking.Simulatable.simulatableDec`: the usual notion gives this notion.
 * `Masking.simulatableDec_iff_exists_simulator`: the equivalence with a definition that has a
   simulator.
-* `Masking.Simulatable.inter_dec`: if an observation is simulatable from `S`, and also from `T`
-  and the secrets, then it is simulatable from `S ∩ T`, when `S ∪ T` does not fix the secret.
-* `Masking.Simulatable.empty_of_dec`: thus an observation that is simulatable from a set of
-  shares without information on the secret, and also from the secrets, needs no input at all.
-  The two cases of Lemma 7 are therefore disjoint, except for observations that are independent of
-  the input.
+* `Masking.Simulatable.inter_dec`: let the value type be finite, let the encoding be surjective and
+  private for `m` shares, and let `S i ∪ T i` have at most `m` shares for each input `i`. If an
+  observation is simulatable from `S`, and also from `T` and the secrets, then it is simulatable from
+  `S ∩ T`. It is not sufficient that the shares in `S ∪ T` do not fix the secret: they must have no
+  information on it. The hypothesis on the privacy says this.
+* `Masking.Simulatable.empty_of_dec`: the case `T i = ∅`. Then the observation is simulatable from no
+  input. The Boolean encoding with `n + 1` shares has the hypotheses for `m = n`. Thus an observation of
+  the gadget `C n` that is in the two cases of Lemma 7 at the same time is independent of the input.
 * `Masking.SimulatableDec.comp_obs`: composition. The secret of the middle sharing is a function
   of the input secrets, because the first gadget is correct. Thus the request for a middle secret
   needs no probe on the middle shares.
+* `Masking.decode_eq_of_simulatable_outputs`: if all output shares of a correct gadget are simulatable
+  from `S`, then two inputs that agree on `S` have the same decoded result.
 
 ## References
 
@@ -107,7 +111,9 @@ theorem simulatableDec_iff_exists_simulator [Inhabited V] (obs : (ι → Fin n �
     intro v
     exact ((h x v).trans (by rw [he, hd])).trans (h x' v).symm
 
-/-- For a private encoding, a small set of shares and a secret have a common sharing. -/
+/-- Let the encoding be surjective and private for `m` shares. Then for each set `U` of at most `m`
+shares, each choice of the values in `U`, and each secret, there is a sharing of this secret with these
+values. -/
 theorem Encoding.IsPrivate.exists_completion [Fintype V] [DecidableEq V] {m : ℕ}
     (hp : enc.IsPrivate m) (hs : enc.IsSurjective) (U : Finset (Fin n)) (hU : U.card ≤ m)
     (z : Fin n → V) (s : V) : ∃ y, (∀ j ∈ U, y j = z j) ∧ enc.decode y = s := by
@@ -127,8 +133,8 @@ theorem Encoding.IsPrivate.exists_completion [Fintype V] [DecidableEq V] {m : �
   exact ⟨y.1, fun j hj => congrFun hy ⟨j, hj⟩, y.2⟩
 
 /-- Two simulations give a simulation from the intersection. The first simulation uses the shares
-in `S`. The second simulation uses the shares in `T` and the secrets. The shares in `S ∪ T` must
-not fix the secrets. -/
+in `S`. The second simulation uses the shares in `T` and the secrets. The encoding must be surjective
+and private for `m` shares, and `S i ∪ T i` must have at most `m` shares for each input `i`. -/
 theorem Simulatable.inter_dec [Fintype V] [DecidableEq V] (h : Simulatable obs S)
     (h' : SimulatableDec obs enc T) {m : ℕ} (hp : enc.IsPrivate m) (hs : enc.IsSurjective)
     (hm : ∀ i, (S i ∪ T i).card ≤ m) : Simulatable obs (fun i => S i ∩ T i) := by
@@ -147,8 +153,8 @@ theorem Simulatable.inter_dec [Fintype V] [DecidableEq V] (h : Simulatable obs S
   intro v
   rw [(h x y h₁).count_eq v, (h' y x' h₂ hd).count_eq v]
 
-/-- An observation that is simulatable from a set of shares without information on the secret, and
-also from the secrets, is simulatable from no input. -/
+/-- Let the encoding be surjective and private for `m` shares. An observation that is simulatable from
+at most `m` shares of each input, and also from the secrets, is simulatable from no input. -/
 theorem Simulatable.empty_of_dec [Fintype V] [DecidableEq V] (h : Simulatable obs S)
     (h' : SimulatableDec obs enc fun _ => ∅) {m : ℕ} (hp : enc.IsPrivate m)
     (hs : enc.IsSurjective) (hm : ∀ i, (S i).card ≤ m) : Simulatable obs fun _ => ∅ := by
@@ -168,8 +174,10 @@ theorem SimulatableDec.restrict_obs [Fintype R] {G : Gadget ι κ nI nO V R W}
 
 omit [DecidableEq W₁] [DecidableEq W₂] in
 /-- Composition of simulations that use decoded secrets. The simulation of the second gadget uses
-the middle shares in `T` and the middle secrets. The probes `Q₁` on the first gadget contain the
-shares in `T` only. The middle secrets are functions of the input secrets. -/
+the middle shares in `T` and the middle secrets. The probes `Q₁` on the first gadget must contain the
+output wires for the middle shares in `T`, and they can contain other wires. The middle secrets are
+functions of the input secrets. Thus a request for only the middle secrets (`T = ∅`) adds no wire to
+`Q₁`. -/
 theorem SimulatableDec.comp_obs {G₂ : Gadget κ μ nM nO V R₂ W₂} {G₁ : Gadget ι κ nI nM V R₁ W₁}
     {encI : Encoding nI V} {encM : Encoding nM V} {f : (ι → V) → κ → V}
     (hG : Implements G₁ encI encM f) {Q₁ : Finset W₁} {Q₂ : Finset W₂}
@@ -192,9 +200,11 @@ theorem SimulatableDec.comp_obs {G₂ : Gadget κ μ nM nO V R₂ W₂} {G₁ : 
   · exact congrFun (he r.1) ⟨w, Finset.inl_mem_disjSum.mp hw⟩
   · exact congrFun ((hnext r.1).choose_spec r.2) ⟨w, Finset.inr_mem_disjSum.mp hw⟩
 
-/-- The observations on all output shares of a correct gadget fix the decoded result.
-Thus they are not simulatable from a set of shares without information on the secret.
-The second case of Lemma 7 is necessary for these observations. -/
+/-- Let the random space be not empty, and let all output shares of a correct gadget be simulatable from
+the shares in `S`. Then two inputs that agree on `S` have the same decoded result. To show that a set
+`S` is not sufficient, find two inputs that agree on `S` and have different results. For a constant
+function `f` the conclusion is always true. The application to Lemma 7 is
+`Masking.bczCore_outputs_not_simulatable`. -/
 theorem decode_eq_of_simulatable_outputs [Nonempty R₁] [Fintype κ] {G : Gadget ι κ nI nO V R₁ W₁}
     {encI : Encoding nI V} {encO : Encoding nO V} {f : (ι → V) → κ → V}
     (hG : Implements G encI encO f) {S : ι → Finset (Fin nI)}
