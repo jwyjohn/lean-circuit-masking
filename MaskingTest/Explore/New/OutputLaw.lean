@@ -2,8 +2,7 @@
 Copyright (c) 2026 Jwy John. All rights reserved.
 Released under the MIT license as described in the file LICENSE.
 -/
-import Masking.Explore.New.OneWord
-import Masking.Gadgets.HighOrderB2A
+import Masking.Explore.New.Conversions
 
 /-!
 # Exhaustive distribution checks for complete output tuples
@@ -12,6 +11,52 @@ import Masking.Gadgets.HighOrderB2A
 namespace MaskingTest
 
 open Masking
+
+private def readBit : Encoding 1 Bool := ⟨fun x => x 0⟩
+private def alwaysFalse : Encoding 1 Bool := ⟨fun _ => false⟩
+
+-- The target is attainable, but the input decoder cannot reach true.
+example : ¬ UniformOnSharings (Gadget.wiring (Fin 1) 1 Bool) alwaysFalse alwaysFalse
+    (fun _ => false) := by
+  intro h
+  obtain ⟨x, hx⟩ := h.2.1 true
+  exact Bool.false_ne_true hx
+
+-- The requested output secret has no valid sharing.
+example : ¬ UniformOnSharings (Gadget.wiring (Fin 1) 1 Bool) readBit alwaysFalse
+    (fun _ => true) := by
+  intro h
+  obtain ⟨y⟩ := h.2.2.1 true
+  exact Bool.false_ne_true y.property
+
+private def emptyCoins : Gadget (Fin 1) (Fin 1) 1 1 Bool Empty (Fin 1 × Fin 1) where
+  wire w x _ := x w.1 w.2
+  out i j := (i, j)
+
+-- Both encodings admit both secrets, but there is no coin sample.
+example : ¬ UniformOnSharings emptyCoins readBit readBit Bool.not := by
+  intro h
+  obtain ⟨r⟩ := h.1
+  exact Empty.elim r
+
+-- Both ports use the same second share. The four output positions are the wires.
+private def twoPorts :
+    Gadget (Fin 2) (Fin 2) 2 2 (BitVec 1) (BitVec 1) (Fin 2 × Fin 2) where
+  wire w x r := ![x w.1 0 + x w.1 1 - r, r] w.2
+  out i j := (i, j)
+
+private abbrev sumBit := addEncoding 2 (BitVec 1)
+
+#guard decide (Implements twoPorts sumBit sumBit id)
+#guard decide (IsSNI twoPorts 1)
+#guard decide (∀ x i, SameDist (fun r => twoPorts.output x r i)
+  (fun y : sumBit.Sharing (sumBit.decode (x i)) => y.val))
+
+private def zeroOutputs := twoPorts.output (fun _ _ => 0)
+
+#guard (Finset.univ.image zeroOutputs).card == 2
+#guard Fintype.card (Fin 2 → sumBit.Sharing 0) == 4
+#guard !decide (SameDist zeroOutputs (fun y : Fin 2 → sumBit.Sharing 0 => fun i => (y i).val))
 
 private abbrev Conversion (n k : ℕ) :=
   MaskedCircuit (wordSignature k) (Fin 1) (Fin 1) n n

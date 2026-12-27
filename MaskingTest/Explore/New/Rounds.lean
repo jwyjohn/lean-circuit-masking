@@ -29,4 +29,20 @@ private def checkChain (k : ℕ) (ps : List (BitVec k × BitVec k)) : Bool :=
 #guard checkChain 2 [(1, 2)]
 #guard checkChain 1 [(1, 0), (1, 1)]
 
+-- The two operations do not commute at width two.
+#guard decide (∀ x r, (chain 2 [(1, 0), (0, 1)]).output x r 0 =
+  ![(((x 0 0 ^^^ x 0 1) + 1) ^^^ 1) ^^^ x 0 1, x 0 1])
+
+private def checkCircuit (k : ℕ) (ps : List (BitVec k × BitVec k)) (gates coins : ℕ) : Bool :=
+  let c := circuit ps
+  c.size == gates && c.randCount == coins &&
+    decide (∀ x (r : Fin 1 → BitVec k),
+      (c.toGadget (wordInterp k)).output x (fun _ => r 0) = (chain k ps).output x r)
+
+#guard checkCircuit 2 [] 0 0
+#guard checkCircuit 0 [(0, 0)] 21 1
+#guard checkCircuit 1 [(1, 1)] 21 1
+#guard checkCircuit 2 [(1, 0), (0, 1)] 52 1
+#guard checkSharedWires ((circuit [(1, 1)]).toGadget (wordInterp 1))
+
 end MaskingTest

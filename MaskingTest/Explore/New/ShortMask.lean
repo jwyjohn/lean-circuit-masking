@@ -17,6 +17,7 @@ private def checkShortMask (d : ℕ) : Bool :=
   let G := shortMaskB2A d
   MaskedCircuit.buildOk 1 2 2 1 1 (shortMaskB2ABody d) &&
     (shortMaskB2ACircuit d).size == 9 &&
+    decide (∀ x r, G.output x r 0 = ![(x 0 0 ^^^ x 0 1) - x 0 1, x 0 1]) &&
     decide (Implements G (xorEncoding 2 k) (addEncoding 2 (BitVec k)) id) &&
     decide (IsProbingSecure G (xorEncoding 2 k) 1)
 

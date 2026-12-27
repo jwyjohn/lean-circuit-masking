@@ -21,20 +21,40 @@ namespace Masking
 variable {m n k : ℕ} {V W R : Type*}
 
 /-- A unary gadget sends a uniform sharing of `s` to a uniform sharing of `f s`.
-The equality compares the complete output tuple with a uniform valid tuple. -/
+The coins, the input sharings of each secret and the target sharings of its
+image must all be inhabited. The equality compares complete tuples. -/
 def UniformOnSharings [Fintype V] [DecidableEq V] [Fintype R]
     (G : Gadget (Fin 1) (Fin 1) m n V R W) (E : Encoding m V)
     (F : Encoding n V) (f : V → V) : Prop :=
+  Nonempty R ∧ E.IsSurjective ∧ (∀ s, Nonempty (F.Sharing (f s))) ∧
   ∀ s : Fin 1 → V, SameDist
     (fun p : ((i : Fin 1) → E.Sharing (s i)) × R => G.output (fun i => (p.1 i).val) p.2 0)
     (fun y : F.Sharing (f (s 0)) => y.val)
 
-/-- Full-order probing security gives the uniform sharing law of a conversion. -/
+/-- A correct unary gadget with inhabited coins and a surjective input decoder
+gives uniform output on uniform inputs when the secret function is surjective
+and the gadget is probing secure at order `n - 1`. -/
+theorem IsProbingSecure.uniform_on_sharings [Fintype V] [DecidableEq V] [Fintype R] [Nonempty R]
+    {G : Gadget (Fin 1) (Fin 1) m n V R W} {E : Encoding m V} {F : Encoding n V} {f : V → V}
+    (h : IsProbingSecure G E (n - 1)) (hc : Implements G E F (fun s i => f (s i)))
+    (he : E.IsSurjective) (hf : Function.Surjective f) :
+    UniformOnSharings G E F f := by
+  refine ⟨inferInstance, he, ?_, h.uniform_output hc he 0 ?_⟩
+  · intro s
+    obtain ⟨x, hx⟩ := he s
+    obtain ⟨r⟩ := ‹Nonempty R›
+    exact ⟨G.output (fun _ => x) r 0, (hc _ r 0).trans (congrArg f hx)⟩
+  · intro s
+    obtain ⟨z, hz⟩ := hf s
+    exact ⟨fun _ => z, hz⟩
+
+/-- A correct conversion with inhabited coins and a surjective input decoder
+sends uniform sharings to uniform sharings under order `n - 1` probing security. -/
 theorem IsProbingSecure.uniform_conversion [Fintype V] [DecidableEq V] [Fintype R] [Nonempty R]
     {G : Gadget (Fin 1) (Fin 1) m n V R W} {E : Encoding m V} {F : Encoding n V}
     (h : IsProbingSecure G E (n - 1)) (hc : Implements G E F id) (he : E.IsSurjective) :
     UniformOnSharings G E F id :=
-  h.uniform_output hc he 0 (fun s => ⟨fun _ => s, rfl⟩)
+  h.uniform_on_sharings hc he Function.surjective_id
 
 /-- Goubin B2A sends each uniform XOR sharing to a uniform sum sharing. -/
 theorem goubinB2A_uniform (k : ℕ) :

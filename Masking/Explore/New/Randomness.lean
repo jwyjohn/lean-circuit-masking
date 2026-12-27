@@ -12,15 +12,16 @@ public import Masking.Complexity.LowerBound
 # The random word cost of strongly non-interfering B2A
 
 For a fixed input, count the coins that lead to each arithmetic sharing.
-The counting identity gives divisibility even for a general finite random source.
-For two shares the one-word conversion attains the bound.
+For any positive input and output share counts, the counting identity gives
+divisibility for an inhabited finite uniform coin space. For `k > 0`, the
+minimum `randCount` of a well-formed 1-SNI word circuit converting two Boolean
+shares to two arithmetic shares is one. For semantic gadgets on two shares
+the divisibility condition is also sufficient at every width.
 -/
 
 @[expose] public section
 
 namespace Masking
-
-namespace Conversion
 
 /-- The last `n` coordinates freely parameterize an additive sharing. -/
 def addSharingEquiv {V : Type*} [AddCommGroup V] (n : ℕ) (s : V) :
@@ -37,17 +38,15 @@ def addSharingEquiv {V : Type*} [AddCommGroup V] (n : ℕ) (s : V) :
   right_inv y := by funext j; simp
 
 /-- There are `2^k` words, including the singleton alphabet at width zero. -/
-theorem word_card (k : ℕ) : Fintype.card (BitVec k) = 2 ^ k := by
+theorem Conversion.word_card (k : ℕ) : Fintype.card (BitVec k) = 2 ^ k := by
   rw [Fintype.card_congr (BitVec.equivFin (m := k)).toEquiv, Fintype.card_fin]
 
+open Conversion
+
 /-- Each additive sharing space has one free word per share after the first. -/
-theorem addSharing_card (n k : ℕ) (s : BitVec k) :
+theorem card_sharing_addEncoding (n k : ℕ) (s : BitVec k) :
     Fintype.card ((addEncoding (n + 1) (BitVec k)).Sharing s) = (2 ^ k) ^ n := by
   rw [Fintype.card_congr (addSharingEquiv n s), Fintype.card_fun, Fintype.card_fin, word_card]
-
-end Conversion
-
-open Conversion
 
 variable {m n k : ℕ} {R W : Type*}
   {G : Gadget (Fin 1) (Fin 1) (m + 1) (n + 1) (BitVec k) R W}
@@ -76,7 +75,7 @@ theorem IsSNI.b2a_count [Fintype R] [Nonempty R] [DecidableEq W]
     unfold count
     rw [Finset.card_eq_one]
     exact ⟨y, by ext z; simp [Subtype.ext_iff]⟩
-  rwa [hy, one_mul, addSharing_card] at e
+  rwa [hy, one_mul, card_sharing_addEncoding] at e
 
 /-- A B2A with `n + 1` output shares and order `n` SNI needs a multiple
 of `(2^k)^n` equally likely random choices. -/
@@ -87,6 +86,36 @@ theorem IsSNI.b2a_dvd_card [Fintype R] [Nonempty R] [DecidableEq W]
   let x : Fin 1 → Fin (m + 1) → BitVec k := fun _ _ => 0
   let y := (addSharingEquiv n (xorSum (x 0))).symm (fun _ => 0)
   exact ⟨_, (h.b2a_count hc x y).symm.trans (Nat.mul_comm _ _)⟩
+
+/-- A finite inhabited uniform coin space supports a correct 1-SNI conversion
+from two Boolean shares to two arithmetic shares exactly when its size is a
+multiple of the word alphabet size. The witness keeps every circuit wire. -/
+theorem exists_b2a_isSNI_iff (k : ℕ) (R : Type*) [Fintype R] [Nonempty R] :
+    (∃ (W : Type) (_ : DecidableEq W) (G : Gadget (Fin 1) (Fin 1) 2 2 (BitVec k) R W),
+      Implements G (xorEncoding 2 k) (addEncoding 2 (BitVec k)) id ∧ IsSNI G 1) ↔
+    2 ^ k ∣ Fintype.card R := by
+  constructor
+  · rintro ⟨W, inst, G, hc, h⟩
+    simpa only [pow_one] using h.b2a_dvd_card hc
+  rintro ⟨m, hm⟩
+  let C := Fin 1 → BitVec k
+  let e : R ≃ C × Fin m := Fintype.equivOfCardEq (by
+    simp only [C, Fintype.card_prod, Fintype.card_fun, Fintype.card_fin, word_card, pow_one]
+    exact hm)
+  have : Nonempty (C × Fin m) := Nonempty.map e ‹Nonempty R›
+  let W := Option (Cslib.Circuits.Wire 3 7)
+  let G : Gadget (Fin 1) (Fin 1) 2 2 (BitVec k) C W := (oneWordB2A k).toGadget (wordInterp k)
+  let H : Gadget (Fin 1) (Fin 1) 2 2 (BitVec k) R W :=
+    { wire := fun w x r => G.wire w x (e r).1, out := G.out }
+  refine ⟨W, inferInstance, H, fun x r => oneWordB2A_implements k x (e r).1, ?_⟩
+  have law (P : Finset W) (x : Fin 1 → Fin 2 → BitVec k) :
+      SameDist (H.obs P x) (G.obs P x) :=
+    (sameDist_comp_equiv e (fun p => G.obs P x p.1)).trans (sameDist_fst (G.obs P x))
+  intro P O hPO
+  obtain ⟨S, hS, hs⟩ := oneWordB2A_isSNI k P O hPO
+  refine ⟨S, hS, fun x y hxy => ?_⟩
+  exact (law (P ∪ G.outWires O) x).trans
+    ((hs x y hxy).trans (law (P ∪ G.outWires O) y).symm)
 
 /-- The random word count is at least the SNI order for a B2A with one
 more output share than that order and a positive word width. -/
@@ -99,8 +128,8 @@ theorem b2a_sni_randCount_le (hk : 0 < k)
   rw [Fintype.card_fun, Fintype.card_fin, word_card] at he
   exact (Nat.pow_le_pow_iff_right (Nat.one_lt_two_pow hk.ne')).mp he
 
-/-- The minimum number of fresh words for a two-share 1-SNI B2A is one
-at every positive word width. -/
+/-- For `k > 0`, the minimum `randCount` of a well-formed 1-SNI word circuit
+converting two Boolean shares to two arithmetic shares is one. -/
 theorem b2a_sni_randCount_eq_one (k : ℕ) (hk : 0 < k) :
     sniComplexity (wordInterp k) (xorEncoding 2 k) (addEncoding 2 (BitVec k))
       (id : (Fin 1 → BitVec k) → Fin 1 → BitVec k) 1 MaskedCircuit.randCount = 1 := by

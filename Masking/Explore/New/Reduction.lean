@@ -63,7 +63,7 @@ theorem bczB2A_setWidth (hj : j ≤ k) (x : Fin 1 → Fin (n + 1) → BitVec k) 
     (bczB2A_implements (n + 1) k (by omega)) hj x
   have g := bczB2A_uniform_fixed (n := n) (fun l i => (x l i).setWidth j)
   have ne : Nonempty ((addEncoding (n + 1) (BitVec j)).Sharing ((xorSum (x 0)).setWidth j)) :=
-    ⟨(Conversion.addSharingEquiv n _).symm (fun _ => 0)⟩
+    ⟨(addSharingEquiv n _).symm (fun _ => 0)⟩
   refine h.trans (SameDist.symm ?_)
   rw [← xorSum_setWidth (x 0) j]
   exact g

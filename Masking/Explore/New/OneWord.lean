@@ -23,7 +23,8 @@ namespace Masking
 
 open Cslib.Circuits
 
-/-- Convert two Boolean shares to two arithmetic shares with a fresh second share. -/
+/-- Five XORs and two subtractions convert two Boolean shares to two arithmetic
+shares with a fresh second share. -/
 def oneWordB2ABody (k : ℕ) : BuildM (wordSignature k) (1 * 2 + 1) (List (List WireId)) := do
   let a := shareId 2 0 0
   let b := shareId 2 0 1
@@ -48,26 +49,53 @@ theorem oneWordB2A_buildOk (k : ℕ) :
 /-- The circuit uses one random word. -/
 theorem oneWordB2A_randCount (k : ℕ) : (oneWordB2A k).randCount = 1 := rfl
 
-/-- The program has five XOR gates and two subtractions. -/
+/-- The program has seven gates in total. -/
 theorem oneWordB2A_size (k : ℕ) : (oneWordB2A k).size = 7 := rfl
 
-/-- The subtractions are the two gates outside the XOR-affine basis. -/
+/-- The program contains exactly five XORs and two subtractions. -/
+theorem oneWordB2A_countOps (k : ℕ) :
+    (oneWordB2A k).countOps (fun op => op matches .xor) = 5 ∧
+    (oneWordB2A k).countOps (fun op => op matches .sub) = 2 := ⟨rfl, rfl⟩
+
+/-- `WordOp.IsXorAffine` classifies two operations outside the XOR-affine
+basis by their names at every width. -/
 theorem oneWordB2A_xorNonlinearCount (k : ℕ) : (oneWordB2A k).xorNonlinearCount = 2 := rfl
 
-/-- With unit cost for each gate, the longest path contains four gates. -/
-theorem oneWordB2A_depth (k : ℕ) : (oneWordB2A k).depth (fun _ => 1) = 4 := by
-  let I := depthInterpretation (σ := wordSignature k) (fun _ => 1)
+private def values {k : ℕ} {V : Type} (I : Interpretation (wordSignature k) V)
+    (a b r : V) : List V :=
+  let v := I .xor ![b,r]
+  let x := I .xor ![a,v]
+  let u := I .sub ![v,a]
+  let t := I .xor ![u,x]
+  let g := I .xor ![a,r]
+  let p := I .sub ![b,g]
+  [a,b,r,v,x,u,t,g,p,I .xor ![p,t]]
+
+private theorem oneWordTrace {k : ℕ} {V : Type} [Inhabited V]
+    (I : Interpretation (wordSignature k) V) (x : Fin 3 → V) :
+    Word.TraceList I (oneWordB2ABody k).run'.2 x (values I (x 0) (x 1) (x 2)) := by
   let s := (freshRand (σ := wordSignature k) 2 (BuildState.empty _ 3)).2
-  have h : Word.TraceList I s (fun _ => 0) [0,0,0] :=
-    Word.TraceList.inputs I s rfl (fun _ => 0)
+  have h : Word.TraceList I s x [x 0, x 1, x 2] := Word.TraceList.inputs I s rfl x
   have h := h.push .xor [1,2] rfl (by simp)
   have h := h.push .xor [0,3] rfl (by simp)
   have h := h.push .sub [3,0] rfl (by simp)
   have h := h.push .xor [5,4] rfl (by simp)
   have h := h.push .xor [0,2] rfl (by simp)
   have h := h.push .sub [1,7] rfl (by simp)
+  have h := h.push .xor [8,6] rfl (by simp)
+  have args (vs : List V) (a b : WireId) :
+      (fun i : Fin 2 => vs.getD ([a,b].getD i.val 0) default) =
+        ![vs.getD a default, vs.getD b default] := by
+    funext i
+    fin_cases i <;> rfl
+  simp only [args] at h
+  exact h
+
+/-- With unit cost for each gate, the longest path contains four gates. -/
+theorem oneWordB2A_depth (k : ℕ) : (oneWordB2A k).depth (fun _ => 1) = 4 := by
+  let I := depthInterpretation (σ := wordSignature k) (fun _ => 1)
   have t : Word.TraceList I (oneWordB2ABody k).run'.2 (fun _ => 0)
-      [0,0,0,1,2,2,3,1,2,4] := h.push .xor [8,6] rfl (by simp)
+      [0,0,0,1,2,2,3,1,2,4] := oneWordTrace I (fun _ => 0)
   have he : gateDepths (oneWordB2A k).program (fun _ => 1) =
       (fun i : Fin 7 => [0,0,0,1,2,2,3,1,2,4][3 + i.val]'(by simp; omega)) :=
     funext (fun i => t.gate i)
@@ -92,33 +120,12 @@ private theorem convert (a b r : BitVec k) :
       show a ^^^ (b ^^^ r) ^^^ r = a ^^^ b by simp [BitVec.xor_assoc]] at h
   exact h
 
-private def values (a b r : BitVec k) : List (BitVec k) :=
-  let v := b ^^^ r
-  let x := a ^^^ v
-  let u := v - a
-  let t := u ^^^ x
-  let g := a ^^^ r
-  let p := b - g
-  [a,b,r,v,x,u,t,g,p,p ^^^ t]
-
 private theorem gateValues (i : Fin 7) :
     ((oneWordB2A k).toGadget (wordInterp k)).wire (some (.gate i)) =
       (fun x (r : Fin 1 → BitVec k) =>
-        (values (x 0 0) (x 0 1) (r 0)).getD (3 + i.val) 0) := by
+        (values (wordInterp k) (x 0 0) (x 0 1) (r 0)).getD (3 + i.val) 0) := by
   funext x r
-  change Fin 1 → BitVec k at r
-  let s := (freshRand (σ := wordSignature k) 2 (BuildState.empty _ 3)).2
-  let v := (oneWordB2A k).inputVec x r
-  have h : Word.TraceList (wordInterp k) s v [x 0 0, x 0 1, r 0] :=
-    Word.TraceList.inputs (wordInterp k) s rfl v
-  have h := h.push .xor [1,2] rfl (by simp)
-  have h := h.push .xor [0,3] rfl (by simp)
-  have h := h.push .sub [3,0] rfl (by simp)
-  have h := h.push .xor [5,4] rfl (by simp)
-  have h := h.push .xor [0,2] rfl (by simp)
-  have h := h.push .sub [1,7] rfl (by simp)
-  have t : Word.TraceList (wordInterp k) (oneWordB2ABody k).run'.2 v
-      (values (x 0 0) (x 0 1) (r 0)) := h.push .xor [8,6] rfl (by simp)
+  have t := oneWordTrace (wordInterp k) ((oneWordB2A k).inputVec x r)
   exact (t.gate i).trans (List.getElem_eq_getD _)
 
 /-- Each choice of coins gives the unique arithmetic pair with second share `r 0`. -/
@@ -139,8 +146,7 @@ theorem oneWordB2A_implements (k : ℕ) :
   simp [addEncoding, Fin.sum_univ_two, xorEncoding, xorSum_two]
 
 private theorem readCoin : Function.Bijective (fun r : Fin 1 → BitVec k => r 0) :=
-  ⟨fun _ _ h => funext fun i => by rw [Subsingleton.elim i 0]; exact h,
-    fun a => ⟨fun _ => a, rfl⟩⟩
+  (Equiv.funUnique (Fin 1) (BitVec k)).bijective
 
 private theorem outputSim (j : Fin 2) :
     Simulatable (((oneWordB2A k).toGadget (wordInterp k)).wire ((oneWordB2A k).out 0 j))

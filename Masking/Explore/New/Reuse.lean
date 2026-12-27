@@ -66,7 +66,7 @@ theorem UniformOnSharings.shared_sample {Ω : Type*} [DecidableEq Ω]
   obtain ⟨r₀⟩ := ‹Nonempty R›
   let y := fun a : A => G.output (fun i => (a i).val) r₀ 0
   have law : SameDist y (fun b : Fin 1 → F.Sharing (f (s 0)) => (b 0).val) := by
-    have h := hu s
+    have h := hu.2.2.2 s
     simp_rw [fun x r => hd x r r₀] at h
     exact ((sameDist_fst (R' := R) y).symm.trans h).trans
       (sameDist_comp_equiv (Equiv.funUnique (Fin 1) _) Subtype.val).symm

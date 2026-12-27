@@ -22,7 +22,8 @@ namespace Masking
 
 open Cslib.Circuits
 
-/-- The program clears the high bit of the second share before the mixed branch. -/
+/-- Five XORs and two subtractions compute the two branches. A constant
+and an AND clear the high bit of the second share before the mixed branch. -/
 def shortMaskB2ABody (d : ℕ) :
     BuildM (wordSignature (d + 2)) (1 * 2 + 1) (List (List WireId)) := do
   let a := shareId 2 0 0
@@ -54,7 +55,7 @@ def shortMaskB2A (d : ℕ) :
 theorem shortMaskB2A_buildOk (d : ℕ) :
     MaskedCircuit.buildOk 1 2 2 1 1 (shortMaskB2ABody d) = true := rfl
 
-/-- The count includes the constant gate and the AND with that constant. -/
+/-- The program has nine gates in total. -/
 theorem shortMaskB2A_size (d : ℕ) : (shortMaskB2ACircuit d).size = 9 := rfl
 
 /-- The low `k` bits of the second argument suffice at width `k + 1`. -/
@@ -154,11 +155,8 @@ private def Safe (f : Shares d → Coin d → Data d) : Prop :=
   ∀ s t, SameDist (fun p : Data d × Coin d => f (pair s p.1) p.2)
     (fun p : Data d × Coin d => f (pair t p.1) p.2)
 
-private def xorPerm {k : ℕ} (a : BitVec k) : Equiv.Perm (BitVec k) where
-  toFun b := a ^^^ b
-  invFun b := a ^^^ b
-  left_inv b := by simp [← BitVec.xor_assoc]
-  right_inv b := by simp [← BitVec.xor_assoc]
+private def xorPerm {k : ℕ} (a : BitVec k) : Equiv.Perm (BitVec k) :=
+  Function.Involutive.toPerm (a ^^^ ·) (fun x => by simp [← BitVec.xor_assoc])
 
 private theorem first (f : Data d → Coin d → Data d) :
     Safe (fun x r => f (x 0 0) r) := by

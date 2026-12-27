@@ -16,6 +16,9 @@ Its sample size may depend on the experiment.
 If every projection that omits one share has the same law across experiments,
 every valid sharing has the same probability. The proof only uses that a share
 and a secret have the same finite type. It needs no algebra on this type.
+
+For joint uniformity, bundle all ports at each share index. This requires
+a common joint law after dropping the same index from every port.
 -/
 
 @[expose] public section
@@ -157,8 +160,9 @@ theorem IsSNI.uniform_output_map {U : Type*} [Fintype U] [DecidableEq U]
       (fun v (j : others i) => φ j.val (readOutput G o (others i) v j))
   exact (hu.sameDist (isUniform_of_bijective Function.bijective_id)).comp Subtype.val
 
-/-- At order `n - 1`, SNI gives a uniform output sharing for each fixed
-input tuple if the output secret attains every value. -/
+/-- For a correct gadget with inhabited coins, order `n - 1` SNI gives a uniform
+sharing at the selected port for each fixed input. The secret at this port
+must attain every value as the actual input tuples vary. -/
 theorem IsSNI.uniform_output (h : IsSNI G (n - 1)) (hc : Implements G E F f)
     (o : κ) (hs : Function.Surjective (fun x : ι → Fin m → V =>
       f (fun i => E.decode (x i)) o)) (x : ι → Fin m → V) :
@@ -167,9 +171,36 @@ theorem IsSNI.uniform_output (h : IsSNI G (n - 1)) (hc : Implements G E F f)
   h.uniform_output_map o (fun _ => id) F _ (fun z r => hc z r o) hs x
 
 omit [DecidableEq W] in
-/-- At order `n - 1`, probing security gives the complete uniform output law
-when the inputs are independent uniform sharings. Only the selected output
-secret must be surjective. -/
+/-- A correct gadget with inhabited coins gives independent uniform output
+sharings at fixed input if the secret vector is jointly surjective and each
+joint projection omitting one common share index has an input-independent law. -/
+theorem uniform_outputs_of_projections [Fintype κ] [DecidableEq κ]
+    (hc : Implements G E F f)
+    (hs : Function.Surjective (fun x : ι → Fin m → V => f (fun i => E.decode (x i))))
+    (hp : ∀ (i : Fin n) (x y : ι → Fin m → V),
+      SameDist (fun r (j : ↥(Finset.univ.erase i)) o => G.output x r o j.val)
+        (fun r (j : ↥(Finset.univ.erase i)) o => G.output y r o j.val))
+    (x : ι → Fin m → V) :
+    SameDist (G.output x)
+      (fun y : (o : κ) → F.Sharing (f (fun i => E.decode (x i)) o) => fun o => (y o).val) := by
+  let s := fun z : ι → Fin m → V => f (fun i => E.decode (z i))
+  let D : Encoding n (κ → V) := ⟨fun v o => F.decode (fun j => v j o)⟩
+  let Y (z : ι → Fin m → V) (r : R) : D.Sharing (s z) :=
+    ⟨fun j o => G.output z r o j, funext (hc z r)⟩
+  let bundle : ((o : κ) → F.Sharing (s x o)) ≃ D.Sharing (s x) :=
+    { toFun := fun y => ⟨fun j o => (y o).val j, funext fun o => (y o).property⟩
+      invFun := fun v o => ⟨fun j => v.val j o, congrFun v.property o⟩
+      left_inv := fun _ => rfl
+      right_inv := fun _ => rfl }
+  have hu := uniformSharing_of_projections (R := fun _ => R) Y hs hp x
+  exact (hu.sameDist (isUniform_of_bijective bundle.bijective)).comp
+    (fun v o j => v.val j o)
+
+omit [DecidableEq W] in
+/-- A correct gadget with inhabited coins and a surjective input decoder gives
+a uniform output sharing under order `n - 1` probing security. The inputs are
+independent uniform sharings. Among the output functions, only the selected
+one must be surjective. -/
 theorem IsProbingSecure.uniform_output [Fintype ι] [DecidableEq ι]
     (h : IsProbingSecure G E (n - 1)) (hc : Implements G E F f) (he : E.IsSurjective)
     (o : κ) (hs : Function.Surjective (fun s => f s o)) (s : ι → V) :
