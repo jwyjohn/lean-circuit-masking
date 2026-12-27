@@ -26,6 +26,11 @@ public import Masking.Gadgets.Mult
 public import Masking.Gadgets.Goubin
 public import Masking.Gadgets.BCZSimulation
 public import Masking.Gadgets.HighOrderB2A
+public import Masking.LowerBounds.MultRandomness.Condition
+public import Masking.LowerBounds.MultRandomness.Proposition
+public import Masking.LowerBounds.MultRandomness.Linear
+public import Masking.LowerBounds.MultRandomness.Comparison
+public import Masking.LowerBounds.MultRandomness.FirstOrder
 
 /-!
 # Masking
