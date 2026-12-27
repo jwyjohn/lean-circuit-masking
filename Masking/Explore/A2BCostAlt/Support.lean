@@ -32,7 +32,7 @@ theorem neg_depends {i j : ℕ} (hji : j ≤ i) (hi : i < k) :
   rw [BitVec.neg_eq_neg_one_mul, BitVec.neg_one_eq_allOnes, ← BitVec.shiftLeft_eq_mul_twoPow]
   simp [hi, Nat.not_lt.mpr hji]
 
-/-- Two addition gates can carry through the whole word. Each gate is secure. -/
+/-- Both the sum of the masks and the sum with the first share are secure. -/
 theorem masked_sum_secure (k : ℕ) :
     Secure (k := k) (fun _ r γ => r + γ) ∧ Secure (k := k) (fun a r γ => a + (r + γ)) := by
   refine ⟨secure_second (· + ·), ?_⟩
@@ -42,8 +42,8 @@ theorem masked_sum_secure (k : ℕ) :
   exact ⟨fun _ _ h => add_left_cancel (add_left_cancel h),
     fun y => ⟨-r + (-a + y), by simp⟩⟩
 
-/-- At mask zero, changing bit `j` of the first share can change any bit `i ≥ j`
-of the second addition gate. -/
+/-- For some `r, γ`, changing bit `j` of `a` changes bit `i ≥ j` of the second addition.
+The proof takes the fresh word to be zero. -/
 theorem masked_sum_depends {i j : ℕ} (hji : j ≤ i) (hi : i < k) :
     ∃ r γ : BitVec k, ((0 : BitVec k) + (r + γ)).getLsbD i ≠
       (BitVec.twoPow k j + (r + γ)).getLsbD i := by
@@ -83,7 +83,8 @@ def Agree (S : Finset ℕ) (x y : Fin n → BitVec k) : Prop :=
   ∀ a j, j ∈ S → (x a).getLsbD j = (y a).getLsbD j
 
 /-- A single set of at most `2 ^ s` bit positions suffices for all wires at position
-`i` in a program with `s` shifts and no arithmetic gates. -/
+`i` in a program with `s` shifts and no arithmetic gates. Each shift doubles the
+uniform upper bound by taking the union for the current and source positions. -/
 theorem bit_support (p : Program (wordSignature k) n g) (ha : countOps p arithmetic = 0)
     (i : ℕ) :
     ∃ S : Finset ℕ, S.card ≤ 2 ^ countOps p shift ∧ ∀ x y, Agree S x y →

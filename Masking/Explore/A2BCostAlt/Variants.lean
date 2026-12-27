@@ -40,7 +40,7 @@ private theorem correct_bit (a r : BitVec k) (i n : ℕ) (hi : i < k) :
   rw [getLsbD_add_eq_carry a r i hi, BitVec.getLsbD_xor, BitVec.getLsbD_xor,
     Bool.xor_right_inj]
 
-/-- The two output shares decode to the low `w` bits of the secret. -/
+/-- Truncating the decoded result to `w` bits gives the truncated sum. -/
 theorem low_bits (e m w : ℕ) (hw : w ≤ k) (h : w ≤ 2 + m * 2 ^ e) (a r γ : BitVec k) :
     ((xorEncoding 2 k).decode (((circuit k e m).toGadget (wordInterp k)).output
       (fun _ => ![a,r]) (fun _ => γ) 0)).setWidth w = (a + r).setWidth w := by

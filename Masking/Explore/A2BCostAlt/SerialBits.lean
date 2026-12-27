@@ -11,8 +11,9 @@ public import Masking.Explore.A2BCostAlt.Wire
 
 Use the secret and the second share as coordinates. A bit taken from a triangular
 permutation at position `i` and a bit taken from another such permutation at
-position `i+1` can be read from a single permutation. This gives the joint
-distribution needed for the two nonlinear gates.
+position `i+1` can be read from a single permutation. The proof of
+`safe_adjacent` uses this construction to prove security of the result of
+any word valued operation on these bits.
 -/
 
 @[expose] public section
@@ -126,7 +127,7 @@ private theorem blend_bit (a b : BitVec k) (i j : ℕ) (hj : j < k) :
     simp [blend, hj]
   · simp [blend, h, Ne.symm h, hj]
 
-/-- One permutation can provide two adjacent bits from different triangular maps. -/
+/-- Any word valued operation on these two adjacent bits has a secure result. -/
 theorem safe_adjacent {f g : Obs k} (hf : ∀ x, Triangular (f x))
     (hg : ∀ x, Triangular (g x)) (i : ℕ) (hi : i+1 < k)
     (op : BitVec k → BitVec k → BitVec k) :
@@ -159,7 +160,7 @@ private theorem previous : Earlier (fun r : BitVec k => r <<< 1) := by
   | zero => simp
   | succ i => simp [h i (by omega)]
 
-/-- The two inputs of the OR gate have a joint distribution independent of the secret. -/
+/-- The OR result has the same distribution at every secret. -/
 theorem safe_or (i : ℕ) (hi : i+1 < k) : Safe (k := k) (fun x r => right i x r ||| delta i r) := by
   have h := safe_adjacent (f := fun x r => x ^^^ (x-r)) (g := fun _ r => r ^^^ (r <<< 1))
     rightTri (fun _ => triangular_id.xor previous) i hi (· ||| ·)

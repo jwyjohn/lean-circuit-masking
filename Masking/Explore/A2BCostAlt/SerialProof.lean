@@ -12,17 +12,17 @@ public import Masking.Complexity.LowerBound
 import Mathlib.Tactic.FinCases
 
 /-!
-# Verification of the serial conversion
+# Verification of the serial conversion and selection by word width
 
 The invariant gives each register as a function of the secret and the second
 share. Each step preserves single wire security for the entire program.
+Forwarding handles widths zero and one for both carry circuits. The shift
+lower bound and the cost of `fast` bound the minimum in the restricted basis.
 -/
 
 @[expose] public section
 
 namespace Masking.A2BCostAlt.Serial
-
-open Cslib.Circuits
 
 variable {k : ℕ}
 
@@ -84,25 +84,25 @@ private theorem gate (h : Word.Step s t 1 0 l) (hf : Safe f)
 private def Run (s : Word.State k 2) (p : Builder k WireId) (n l : ℕ) (f : Obs k) : Prop :=
   ∃ b t, p s = (b,t) ∧ More s t n l ∧ Has t b f
 
-private theorem rx (ha : Has s a f) (hb : Has s b g)
+private theorem runXor (ha : Has s a f) (hb : Has s b g)
     (hs : Safe (fun x r => f x r ^^^ g x r)) :
     Run s (Word.xor a b) 1 0 (fun x r => f x r ^^^ g x r) := by
   obtain ⟨t,e,h,v⟩ := Word.run_xor s ha.lt hb.lt
   exact ⟨_, t, e, gate h hs fun x r => (v _).trans (congrArg₂ (· ^^^ ·) (ha.eq x r) (hb.eq x r))⟩
 
-private theorem ra (ha : Has s a f) (hb : Has s b g)
+private theorem runAnd (ha : Has s a f) (hb : Has s b g)
     (hs : Safe (fun x r => f x r &&& g x r)) :
     Run s (Word.and a b) 1 1 (fun x r => f x r &&& g x r) := by
   obtain ⟨t,e,h,v⟩ := Word.run_and s ha.lt hb.lt
   exact ⟨_, t, e, gate h hs fun x r => (v _).trans (congrArg₂ (· &&& ·) (ha.eq x r) (hb.eq x r))⟩
 
-private theorem ro (ha : Has s a f) (hb : Has s b g)
+private theorem runOr (ha : Has s a f) (hb : Has s b g)
     (hs : Safe (fun x r => f x r ||| g x r)) :
     Run s (Word.or a b) 1 1 (fun x r => f x r ||| g x r) := by
   obtain ⟨t,e,h,v⟩ := Word.run_emitL s .or [a,b] rfl (by simp [Word.Valid, ha.lt, hb.lt])
   exact ⟨_, t, e, gate h hs fun x r => (v _).trans (congrArg₂ (· ||| ·) (ha.eq x r) (hb.eq x r))⟩
 
-private theorem rl (ha : Has s a f) (i : ℕ) (hf : Safe f) :
+private theorem runShl (ha : Has s a f) (i : ℕ) (hf : Safe f) :
     Run s (Word.shl a i) 1 0 (fun x r => f x r <<< i) := by
   obtain ⟨t,e,h,v⟩ := Word.run_shl s ha.lt i
   exact ⟨_, t, e, gate h (hf.map (· <<< i)) fun x r =>
@@ -114,7 +114,7 @@ private theorem readBit (ha : Has s a f) (hb : Has s b (fun _ _ => 1)) (i : ℕ)
   change Word.shr a i s = _ at e
   obtain ⟨h₁,v₁⟩ := gate h (hf.map (· >>> i)) (fun x r =>
     (v _).trans (congrArg (fun w : BitVec k => w >>> i) (ha.eq x r)))
-  obtain ⟨d,u,e₂,h₂,v₂⟩ := ra v₁ (hb.keep h₁) (hf.map (fun w => (w >>> i) &&& 1))
+  obtain ⟨d,u,e₂,h₂,v₂⟩ := runAnd v₁ (hb.keep h₁) (hf.map (fun w => (w >>> i) &&& 1))
   exact ⟨d, u, by simp only [extract, BuildM.bind_apply, e, e₂], h₁.trans h₂,
     v₂.as (fun x r => extract_eq (f x r) i)⟩
 
@@ -137,8 +137,8 @@ private theorem initial (s : Word.State k 2) :
   obtain ⟨t,e,h,v⟩ := Word.run_const s 1
   have hs : Safe (fun _ _ : BitVec k => (1 : BitVec k)) := fun _ _ => SameDist.refl _
   obtain ⟨h₁,v₁⟩ := gate h hs (fun x r => v (vec x r))
-  obtain ⟨j,u,e₂,h₂,v₂⟩ := ra (inputR t) v₁ (safeR.map (· &&& 1))
-  obtain ⟨l,z,e₃,h₃,v₃⟩ := ra (inputA u) (v₁.keep h₂) (safeA.map (· &&& 1))
+  obtain ⟨j,u,e₂,h₂,v₂⟩ := runAnd (inputR t) v₁ (safeR.map (· &&& 1))
+  obtain ⟨l,z,e₃,h₃,v₃⟩ := runAnd (inputA u) (v₁.keep h₂) (safeA.map (· &&& 1))
   have vj : Has z j (fun _ r => bit 0 r) := (v₂.keep h₃).as
     (fun _ _ => BitVec.and_one_eq_setWidth_ofBool_getLsbD)
   have vl : Has z l (left 0) := v₃.as (fun x r =>
@@ -153,47 +153,47 @@ private theorem advance {p : Registers} {i : ℕ} (v : Ready s p i) (hi : i+1 < 
   obtain ⟨r',s₁,e₁,h₁,v₁⟩ := readBit (inputR s) v.one (i+1) safeR
   obtain ⟨_,_,e₂,h₂,v₂⟩ := readBit (inputA s₁) (v.one.keep h₁) (i+1) safeA
   have h₁₂ := h₁.trans h₂
-  obtain ⟨_,_,e₃,h₃,v₃⟩ := rx (v.r.keep h₁₂) (v₁.keep h₂) (safeR.map (delta i))
+  obtain ⟨_,_,e₃,h₃,v₃⟩ := runXor (v.r.keep h₁₂) (v₁.keep h₂) (safeR.map (delta i))
   have h₁₃ := h₁₂.trans h₃
-  obtain ⟨_,_,e₄,h₄,v₄⟩ := ro (v.v.keep h₁₃) v₃ (safe_or i hi)
+  obtain ⟨_,_,e₄,h₄,v₄⟩ := runOr (v.v.keep h₁₃) v₃ (safe_or i hi)
   have ht : Safe (fun x r : BitVec k => left i x r ^^^ delta i r) := by
     simp only [pad_eq _ _ i hi]
     exact (safePad (· <<< 1)).map (bit (i+1))
-  obtain ⟨_,_,e₅,h₅,v₅⟩ := rx (v.u.keep (h₁₃.trans h₄)) (v₃.keep h₄) ht
+  obtain ⟨_,_,e₅,h₅,v₅⟩ := runXor (v.u.keep (h₁₃.trans h₄)) (v₃.keep h₄) ht
   have h₁₅ := h₁₃.trans (h₄.trans h₅)
   have hc : Safe (fun x r : BitVec k => right i x r &&& (left i x r ^^^ delta i r)) := by
     simp only [pad_eq _ _ i hi]
     exact safe_and i hi
-  obtain ⟨_,_,e₆,h₆,v₆⟩ := ra (v.v.keep h₁₅) v₅ hc
+  obtain ⟨_,_,e₆,h₆,v₆⟩ := runAnd (v.v.keep h₁₅) v₅ hc
   have hv : Safe (fun x r : BitVec k => (right i x r ||| delta i r) ^^^
       (right i x r &&& (left i x r ^^^ delta i r))) := by
     simp only [right_step _ _ i hi]
     exact safe_right (i+1)
-  obtain ⟨b,_,e₇,h₇,v₇⟩ := rx (v₄.keep (h₅.trans h₆)) v₆ hv
+  obtain ⟨b,_,e₇,h₇,v₇⟩ := runXor (v₄.keep (h₅.trans h₆)) v₆ hv
   have vb : Has _ b (right (i+1)) := v₇.as fun x r => right_step x r i hi
   have h₃₇ := (((h₃.trans h₄).trans h₅).trans h₆).trans h₇
   have h₁₇ := h₁₂.trans h₃₇
-  obtain ⟨_,_,e₈,h₈,v₈⟩ := rx (v₂.keep h₃₇) (v.r.keep h₁₇) (safe_aligned i hi)
+  obtain ⟨_,_,e₈,h₈,v₈⟩ := runXor (v₂.keep h₃₇) (v.r.keep h₁₇) (safe_aligned i hi)
   have hw : Safe (fun x r : BitVec k =>
       bit (i+1) (x-r) ^^^ bit i r ^^^ right (i+1) x r) := by
     simp only [bridge]
     exact (safePad (· >>> 1)).map (bit i)
-  obtain ⟨_,_,e₉,h₉,v₉⟩ := rx v₈ (vb.keep h₈) hw
+  obtain ⟨_,_,e₉,h₉,v₉⟩ := runXor v₈ (vb.keep h₈) hw
   have vw : Has _ _ (fun x r => bit i ((x >>> 1) ^^^ r)) := v₉.as fun x r => bridge x r i
   have hu : Safe (fun x r : BitVec k => bit i ((x >>> 1) ^^^ r) ^^^ delta i r) := by
     simp only [left_step]
     exact (safePad id).map (bit (i+1))
   have h₄₉ := (((h₄.trans h₅).trans h₆).trans h₇).trans (h₈.trans h₉)
-  obtain ⟨a,_,e₁₀,h₁₀,v₁₀⟩ := rx vw (v₃.keep h₄₉) hu
+  obtain ⟨a,_,e₁₀,h₁₀,v₁₀⟩ := runXor vw (v₃.keep h₄₉) hu
   have va : Has _ a (left (i+1)) := v₁₀.as fun x r => left_step x r i
-  obtain ⟨_,_,e₁₁,h₁₁,v₁₁⟩ := rl va (i+1) ((safePad id).map (bit (i+1)))
+  obtain ⟨_,_,e₁₁,h₁₁,v₁₁⟩ := runShl va (i+1) ((safePad id).map (bit (i+1)))
   have h₈₁₁ := (h₈.trans h₉).trans (h₁₀.trans h₁₁)
   have h₁₁₁ := h₁₇.trans h₈₁₁
   have ha : Safe (fun x r : BitVec k =>
       part (i+1) (x ^^^ r) ||| (left (i+1) x r <<< (i+1))) := by
     simp only [left, part_succ]
     exact (safePad id).map (part (i+1+1))
-  obtain ⟨acc,u,e₁₂,h₁₂',v₁₂⟩ := ro (v.acc.keep h₁₁₁) v₁₁ ha
+  obtain ⟨acc,u,e₁₂,h₁₂',v₁₂⟩ := runOr (v.acc.keep h₁₁₁) v₁₁ ha
   have h := h₁₁₁.trans h₁₂'
   refine ⟨⟨p.one,r',a,b,acc⟩, u, ?_, h, ⟨v.one.keep h,
     v₁.keep (((h₂.trans h₃₇).trans h₈₁₁).trans h₁₂'), va.keep (h₁₁.trans h₁₂'),
@@ -284,59 +284,18 @@ theorem implements (k : ℕ) :
   rw [Subsingleton.elim i 0, output k y ρ]
   simp [addEncoding, xorEncoding, Fin.sum_univ_two, xorSum_two, BitVec.xor_assoc]
 
-private def samples (x : Fin 1 → BitVec k) :
-    BitVec k ≃ (((i : Fin 1) → (addEncoding 2 (BitVec k)).Sharing (x i)) ×
-      (Fin 0 → BitVec k)) where
-  toFun r := (fun i => ⟨![x i - r, r], by simp [addEncoding, Fin.sum_univ_two]⟩, fun _ => 0)
-  invFun p := (p.1 0).1 1
-  left_inv _ := rfl
-  right_inv p := by
-    refine Prod.ext (funext fun i => Subtype.ext ?_) (funext fun j => Fin.elim0 j)
-    rw [Subsingleton.elim i 0]
-    funext j
-    fin_cases j
-    · have hx := (p.1 0).property
-      simp only [addEncoding, Fin.sum_univ_two] at hx
-      exact (eq_sub_iff_add_eq.mpr hx).symm
-    · rfl
-
-private theorem inputs_samples (x : Fin 1 → BitVec k) (r : BitVec k) :
-    (fun i => ((samples x r).1 i).1) = fun _ => ![x 0 - r, r] := by
-  funext i
-  rw [Subsingleton.elim i 0]
-  rfl
-
-private theorem secure_of_clean (b : Builder k (List (List WireId))) (hs : Clean b.run'.2) :
+private theorem secure_zero (b : Builder k (List (List WireId))) (hs : Clean b.run'.2) :
     IsProbingSecure ((MaskedCircuit.build 1 2 2 1 0 b).toGadget (wordInterp k))
       (addEncoding 2 (BitVec k)) 1 := by
-  apply isProbingSecure_one_of_wire
-  intro w x y
-  have matchWire (w : Option (Wire 2 b.run'.2.size)) :
-      ∃ d : Equiv.Perm (BitVec k), ∀ r,
-        (MaskedCircuit.build 1 2 2 1 0 b).wireValue (wordInterp k)
-          (fun i => ((samples y (d r)).1 i).1) (samples y (d r)).2 w =
-        (MaskedCircuit.build 1 2 2 1 0 b).wireValue (wordInterp k)
-          (fun i => ((samples x r).1 i).1) (samples x r).2 w := by
-    cases w with
-    | none => exact ⟨Equiv.refl _, fun _ => rfl⟩
-    | some w =>
-      have hw : Wire.toId w < 2 + b.run'.2.size :=
-        (resolve_isSome_iff _ _ _).mp (by rw [resolve_toId]; rfl)
-      obtain ⟨d, hd⟩ := (hs _ hw (x 0) (y 0)).exists_equiv
-      refine ⟨d, fun r => ?_⟩
-      rw [← resolve_toId w, inputs_samples, inputs_samples, Word.wire_val, Word.wire_val]
-      exact hd r
-  obtain ⟨d, hd⟩ := matchWire w
-  apply sameDist_of_equiv ((samples x).symm.trans (d.trans (samples y)))
-  intro z
-  obtain ⟨r, rfl⟩ := (samples x).surjective z
-  simp only [Equiv.trans_apply, Equiv.symm_apply_apply]
-  exact hd r
+  let e : BitVec k ≃ BitVec k × (Fin 0 → BitVec k) :=
+    ⟨fun r => (r, fun _ => 0), Prod.fst, fun _ => rfl,
+      fun _ => Prod.ext rfl (Subsingleton.elim _ _)⟩
+  exact secure_of_clean e b hs
 
 /-- The circuit is secure against one probe with no fresh random words. -/
 theorem isProbingSecure (k : ℕ) :
     IsProbingSecure ((circuit k).toGadget (wordInterp k)) (addEncoding 2 (BitVec k)) 1 := by
-  apply secure_of_clean (body k)
+  apply secure_zero (body k)
   obtain ⟨_,_,e,_,_,_,h,_⟩ := runBody k
   rw [e]
   exact h
@@ -364,7 +323,7 @@ private theorem runLow (k m : ℕ) (hm : m < k) :
   obtain ⟨t₁,e₁,h₁,v₁⟩ := Word.run_const t mask
   have hs : Safe (fun _ _ : BitVec k => mask) := fun _ _ => SameDist.refl _
   obtain ⟨h₁',v₁'⟩ := gate h₁ hs (fun x r => v₁ (vec x r))
-  obtain ⟨j,u,e₂,h₂,v₂⟩ := ra (inputR t₁) v₁' (safeR.map (· &&& mask))
+  obtain ⟨j,u,e₂,h₂,v₂⟩ := runAnd (inputR t₁) v₁' (safeR.map (· &&& mask))
   have he := h₁'.trans h₂
   have hu := h.trans he
   refine ⟨p.acc,j,u,?_,hu.step.ok.trans rfl,hu.step.rand.trans rfl,?_,
@@ -412,7 +371,7 @@ theorem low_secure (k m : ℕ) (hm : m < k) :
     change Fin 0 → BitVec k at ρ
     rw [Subsingleton.elim i 0, low_output k m hm y ρ]
     simp [part, addEncoding, xorEncoding, Fin.sum_univ_two, xorSum_two, BitVec.xor_assoc]
-  · apply secure_of_clean (lowBody k m)
+  · apply secure_zero (lowBody k m)
     obtain ⟨_,_,_,e,_,_,_,h,_⟩ := runLow k m hm
     rw [e]
     exact h
@@ -423,7 +382,7 @@ theorem forward_spec (k : ℕ) :
     IsProbingSecure ((forward k).toGadget (wordInterp k)) (addEncoding 2 (BitVec k)) 1 := by
   let p : Builder k (List (List WireId)) := pure [[0,1]]
   exact ⟨rfl, rfl, MaskedCircuit.wellFormed_of_buildOk 1 2 2 1 0 p rfl,
-    secure_of_clean p (cleanEmpty k)⟩
+    secure_zero p (cleanEmpty k)⟩
 
 /-- Forwarding also converts all secrets of widths zero and one. -/
 theorem forward_secure (k : ℕ) (hk : k ≤ 1) :
@@ -471,5 +430,63 @@ theorem fast_spec (k : ℕ) :
       conversion_size k, fun _ => smaller k (by omega), ?_⟩
     rw [conversion_size]
     exact logarithmic k
+
+/-- Forwarding and the selected carry circuit both use only bitwise gates and shifts. -/
+theorem fast_no_arithmetic (k : ℕ) : (fast k).countOps arithmetic = 0 := by
+  unfold fast
+  split
+  · rfl
+  · exact no_arithmetic k (exponent k) (rounds k (exponent k))
+
+/-- Minimum gate count for secure conversion without negation, addition or subtraction. -/
+noncomputable def restrictedCost (k : ℕ) : ℕ∞ :=
+  minCost (fun c : MaskedCircuit (wordSignature k) (Fin 1) (Fin 1) 2 2 =>
+    IsProbingSecureImpl (wordInterp k) (addEncoding 2 (BitVec k)) (xorEncoding 2 k)
+      (fun s => s) 1 c ∧ c.countOps arithmetic = 0) MaskedCircuit.size
+
+/-- The shift bound and the cost of `fast` bound the minimum at every width. -/
+theorem restrictedCost_bounds (k : ℕ) :
+    ↑(Nat.clog 2 k) ≤ restrictedCost k ∧
+      restrictedCost k ≤ ↑(18 + 16 * Nat.clog 2 (k - 2) : ℕ) := by
+  constructor
+  · apply le_minCost_iff.mpr
+    rintro c ⟨hc, ha⟩
+    have h := (Nat.clog_le_iff_le_pow (by decide : 1 < 2)).mpr
+      (size_lower_bound c ha hc.2.1)
+    exact_mod_cast h
+  · obtain ⟨h, _, _, _, hs⟩ := fast_spec k
+    exact le_trans (b := ↑(fast k).size)
+      (minCost_le (a := fast k) ⟨h, fast_no_arithmetic k⟩) (by exact_mod_cast hs)
+
+/-- Forward widths zero and one. Use the selected circuit with shared products otherwise. -/
+def reuse (k : ℕ) := if k ≤ 1 then Serial.forward k else Reuse.conversion k
+
+/-- The circuit with shared products is correct and secure at every width.
+Its exact counts use the selected parameters and it costs at most as much as `fast`. -/
+theorem reuse_spec (k : ℕ) :
+    IsProbingSecureImpl (wordInterp k) (addEncoding 2 (BitVec k)) (xorEncoding 2 k)
+      (fun s : Fin 1 → BitVec k => s) 1 (reuse k) ∧
+    (reuse k).randCount = (if k ≤ 1 then 0 else 1) ∧
+    (reuse k).size = (if k ≤ 1 then 0 else Reuse.gates k) ∧
+    (reuse k).countOps arithmetic = 0 ∧ (reuse k).size ≤ (fast k).size := by
+  unfold reuse fast
+  split
+  next hk => exact ⟨Serial.forward_secure k hk, rfl, rfl, rfl, le_rfl⟩
+  next =>
+    refine ⟨Reuse.conversion_secure k, rfl, Reuse.conversion_size k,
+      Reuse.no_arithmetic _ _ _, ?_⟩
+    rw [Reuse.conversion_size, conversion_size]
+    exact Reuse.gates_le_original k
+
+/-- At width two the masked generate word already contains the only visible carry. -/
+theorem reuse_two : (reuse 2).size = 9 := by
+  rw [(reuse_spec 2).2.2.1]
+  decide
+
+/-- At width 32 three squares and four updates give 78 gates. -/
+theorem reuse_32 :
+    Reuse.exponent 32 = 3 ∧ rounds 32 (Reuse.exponent 32) = 4 ∧ (reuse 32).size = 78 := by
+  rw [(reuse_spec 32).2.2.1]
+  decide
 
 end Masking.A2BCostAlt

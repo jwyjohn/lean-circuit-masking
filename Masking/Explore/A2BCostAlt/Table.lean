@@ -8,10 +8,10 @@ public import Masking.Circuit.Basis
 public import Cslib.Computability.Circuit.Program
 
 /-!
-# Reading a table of independent input words
+# Reading a table in separate input slots
 
 The word signature has fan in at most two. We bound the number of distinct
-input words that can affect one output, then apply the bound to an indexed
+input slots that can affect one output, then apply the bound to an indexed
 read that must work for every assignment of the table entries.
 -/
 
@@ -93,8 +93,8 @@ theorem support_card (p : Program (wordSignature k) n g) (w : Wire n g) :
   obtain ⟨_, h, ht⟩ := support_set p {w}
   exact (Finset.card_le_card (ht w (by simp))).trans (by simpa [Nat.add_comm] using h)
 
-/-- An indexed read of an arbitrary table of `2 ^ w` input words requires at least
-`2 ^ w` gates when the address is another input word. -/
+/-- Reading `2 ^ w` separate input slots with a separate address input requires
+at least `2 ^ w` gates. The slots have arbitrary values, including repeats. -/
 theorem table_read_lower_bound (p : Program (wordSignature k) n g) (z : Wire n g)
     (w : ℕ) (hw : 0 < w) (hwidth : w ≤ k)
     (addr : Fin n) (entry : Fin (2 ^ w) ↪ Fin n) (hd : ∀ j, addr ≠ entry j)

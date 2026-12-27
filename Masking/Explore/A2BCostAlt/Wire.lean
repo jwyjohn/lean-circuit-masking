@@ -9,9 +9,10 @@ public import Masking.Explore.A2BCostAlt.Carry
 /-!
 # Distributions of the carry wires
 
-Two permutations suffice for the proof. At a fixed secret, the propagate share
-is a permutation of the second input share. At fixed input shares, each accumulator
-is a permutation of the fresh word. Both permutations preserve low prefixes.
+At a fixed secret, the propagate share masked by `r` is a permutation of `r`.
+At fixed input shares, both XOR results of `combine` are permutations of the
+fresh word under the hypotheses of `runCombine`. These permutations preserve
+low prefixes. The final output XOR cancels the shifted fresh mask.
 -/
 
 @[expose] public section

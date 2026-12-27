@@ -14,7 +14,7 @@ public import Mathlib.Data.Nat.Log
 
 The generate word already accounts for one carry step. Each update accounts for
 `2 ^ e` more. A chain of propagating bits witnesses the exact coverage threshold.
-The minimum in this file ranges over the two parameters of `circuit` only.
+Each parameter minimum ranges over one family, either `circuit` or `Reuse.circuit`.
 -/
 
 @[expose] public section
@@ -103,19 +103,22 @@ theorem exponent_le_iff (k e : ℕ) : exponent k ≤ e ↔ rounds k e ≤ 7 := b
 
 private def price (k e : ℕ) := 13 + 16 * e + 5 * rounds k e
 
-private theorem price_min (k e : ℕ) : price k (exponent k) ≤ price k e := by
-  rcases le_total (exponent k) e with h | h
+private theorem minimum_of_steps {f : ℕ → ℕ} {a : ℕ}
+    (step : ∀ i, f i ≤ f (i+1) ↔ a ≤ i) (e : ℕ) : f a ≤ f e := by
+  rcases le_total a e with h | h
   · induction e, h using Nat.le_induction with
     | base => exact le_rfl
-    | succ e he ih =>
-      have h₇ := (exponent_le_iff k e).mp he
-      exact ih.trans (by unfold price; rw [rounds_succ]; omega)
+    | succ e he ih => exact ih.trans ((step e).mpr he)
   · induction h using Nat.decreasingInduction with
     | self => exact le_rfl
     | of_succ e he ih =>
-      have h₇ : ¬ rounds k e ≤ 7 := fun hm =>
-        Nat.not_le_of_lt he ((exponent_le_iff k e).mpr hm)
-      exact ih.trans (by unfold price; rw [rounds_succ]; omega)
+      exact ih.trans (le_of_not_ge (fun h => Nat.not_le_of_lt he ((step e).mp h)))
+
+private theorem price_min (k e : ℕ) : price k (exponent k) ≤ price k e := by
+  apply minimum_of_steps (f := price k)
+  intro i
+  rw [exponent_le_iff, price, price, rounds_succ]
+  omega
 
 /-- The selected circuit has the stated gate count. -/
 theorem conversion_size (k : ℕ) : (conversion k).size = gates k := size _ _ _
@@ -142,7 +145,7 @@ theorem logarithmic (k : ℕ) : gates k ≤ 18 + 16 * Nat.clog 2 (k - 2) := by
     omega
   exact (price_min k (Nat.clog 2 (k-2))).trans (by unfold price; omega)
 
-/-- With distance one the cost is at most `5 * k + 3` for `k ≥ 2`. -/
+/-- The choice `e = 0` bounds the selected cost by `5 * k + 3` for `k ≥ 2`. -/
 theorem linear (k : ℕ) (hk : 2 ≤ k) : gates k ≤ 5 * k + 3 := by
   have hm : rounds k 0 ≤ k - 2 := by rw [rounds_le_iff, pow_zero, mul_one]; omega
   exact (price_min k 0).trans (by unfold price; omega)
@@ -159,5 +162,90 @@ theorem probingComplexity_le (k : ℕ) :
       (fun s : Fin 1 → BitVec k => s) 1 MaskedCircuit.size ≤ (gates k : ℕ∞) := by
   rw [← conversion_size]
   exact minCost_le (conversion_secure k)
+
+namespace Reuse
+
+/-- Sharing the products preserves the exact coverage condition. -/
+theorem implements_iff (k e m : ℕ) :
+    Implements ((circuit k e m).toGadget (wordInterp k)) (addEncoding 2 (BitVec k))
+      (xorEncoding 2 k) (fun s => s) ↔ k ≤ 2 + m * 2 ^ e := by
+  rw [← A2BCostAlt.implements_iff]
+  constructor
+  · intro h x γ i
+    change Fin 1 → BitVec k at γ
+    rw [Subsingleton.elim i 0, ← output k e m x γ]
+    exact h x γ 0
+  · intro h x γ i
+    change Fin 1 → BitVec k at γ
+    rw [Subsingleton.elim i 0, output k e m x γ]
+    exact h x γ 0
+
+/-- The first square reduces cost at six or more updates. Later squares need eight. -/
+def exponent (k : ℕ) : ℕ := if k < 8 then 0 else max 1 (A2BCostAlt.exponent k)
+
+/-- The selected gate count for the circuit with shared products. -/
+def gates (k : ℕ) := cost (exponent k) (rounds k (exponent k))
+
+/-- Use the least number of updates at the selected exponent. -/
+def conversion (k : ℕ) := circuit k (exponent k) (rounds k (exponent k))
+
+private theorem cost_step (hk : 2 < k) (e : ℕ) :
+    cost e (rounds k e) ≤ cost (e+1) (rounds k (e+1)) ↔ exponent k ≤ e := by
+  have pos (i : ℕ) : rounds k i ≠ 0 := by
+    have h := rounds_le_iff k i 0
+    rw [zero_mul] at h
+    omega
+  simp only [cost, ite_eq_right (pos e), ite_eq_right (pos (e+1)), Nat.succ_ne_zero,
+    ite_false, exponent]
+  rw [rounds_succ]
+  by_cases he : e = 0
+  · subst e
+    have h₅ := rounds_le_iff k 0 5
+    rw [pow_zero, mul_one] at h₅
+    split_ifs <;> omega
+  · have h₇ := A2BCostAlt.exponent_le_iff k e
+    have hsmall := rounds_le_iff k e 7
+    have := Nat.two_pow_pos e
+    split_ifs <;> omega
+
+/-- The selected parameters minimize the cost over all pairs that cover the width. -/
+theorem gates_le (k e m : ℕ) (h : k ≤ 2 + m * 2 ^ e) : gates k ≤ cost e m := by
+  have hm := (rounds_le_iff k e m).mpr h
+  have hmin : gates k ≤ cost e (rounds k e) := by
+    by_cases hk : 2 < k
+    · exact minimum_of_steps (f := fun i => cost i (rounds k i)) (cost_step hk) e
+    · have hz (i : ℕ) : rounds k i = 0 := by
+        have h₀ := rounds_le_iff k i 0
+        rw [zero_mul] at h₀
+        omega
+      simp [gates, hz, cost]
+  refine hmin.trans ?_
+  unfold cost
+  split_ifs <;> omega
+
+/-- Optimality among correct programs in the family with shared products. -/
+theorem optimal (k e m : ℕ)
+    (h : Implements ((circuit k e m).toGadget (wordInterp k)) (addEncoding 2 (BitVec k))
+      (xorEncoding 2 k) (fun s => s)) : gates k ≤ (circuit k e m).size := by
+  rw [size]
+  exact gates_le k e m ((implements_iff k e m).mp h)
+
+/-- The selected conversion has the stated gate count. -/
+theorem conversion_size (k : ℕ) : (conversion k).size = gates k := size _ _ _
+
+/-- The selected conversion is well formed, correct and secure against one probe. -/
+theorem conversion_secure (k : ℕ) :
+    IsProbingSecureImpl (wordInterp k) (addEncoding 2 (BitVec k)) (xorEncoding 2 k)
+      (fun s : Fin 1 → BitVec k => s) 1 (conversion k) :=
+  ⟨MaskedCircuit.wellFormed_of_buildOk 1 2 2 1 1 _ (buildOk _ _ _),
+    (implements_iff _ _ _).mpr ((rounds_le_iff _ _ _).mp le_rfl), isProbingSecure _ _ _⟩
+
+/-- Reuse never increases the selected gate count. -/
+theorem gates_le_original (k : ℕ) : gates k ≤ A2BCostAlt.gates k := by
+  refine (gates_le k (A2BCostAlt.exponent k) _ ((rounds_le_iff _ _ _).mp le_rfl)).trans ?_
+  unfold cost A2BCostAlt.gates
+  split_ifs <;> omega
+
+end Reuse
 
 end Masking.A2BCostAlt
