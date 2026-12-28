@@ -50,6 +50,13 @@ public import Masking.LowerBounds.MultRandomness.Proposition
 public import Masking.LowerBounds.MultRandomness.Linear
 public import Masking.LowerBounds.MultRandomness.Comparison
 public import Masking.LowerBounds.MultRandomness.FirstOrder
+public import Masking.Composition.Network
+public import Masking.Composition.PINI
+public import Masking.Composition.RefreshMul
+public import Masking.Composition.NI
+public import Masking.Composition.CircuitCell
+public import Masking.Composition.Instances
+public import Masking.Composition.Counterexamples
 
 /-!
 # Masking
