@@ -68,14 +68,6 @@ private theorem xor_cancel {a b c : BitVec k} (h : a ^^^ b = a ^^^ c) : b = c :=
 private theorem xor_cancel_right {a b c : BitVec k} (h : b ^^^ a = c ^^^ a) : b = c :=
   (BitVec.xor_left_inj a).mp h
 
-private theorem sub_cancel {a b c : BitVec k} (h : a - b = a - c) : b = c := by
-  have h := congrArg (a - ·) h
-  simpa using h
-
-private theorem sub_cancel_right {a b c : BitVec k} (h : b - a = c - a) : b = c := by
-  have h := congrArg (· + a) h
-  simpa [BitVec.sub_add_cancel] using h
-
 /-! The values of the wires. Each value has its own lemma. Thus the kernel does not compare two
 tables of values. -/
 
@@ -193,10 +185,10 @@ theorem not_fails_faces : ∀ P ∈ faces, ¬ Fails k P := by
     rintro s b γ b' γ' h₁ h₂
     dsimp only at h₁ h₂
     subst h₁
-    exact ⟨xor_cancel (sub_cancel h₂), rfl⟩
+    exact ⟨xor_cancel (sub_right_inj.mp h₂), rfl⟩
   · refine not_fails_pair (by decide) (fun _ q => q.2) (fun s q => s - q.1)
       (fun _ _ _ => rfl) val_nine ?_
-    exact fun s b γ b' γ' h₁ h₂ => ⟨sub_cancel h₂, h₁⟩
+    exact fun s b γ b' γ' h₁ h₂ => ⟨sub_right_inj.mp h₂, h₁⟩
   · refine not_fails_pair (by decide) (fun s q => s ^^^ q.2 ^^^ q.1)
       (fun s q => (s ^^^ q.2) - (q.2 ^^^ q.1)) val_three val_eight ?_
     rintro s b γ b' γ' h₁ h₂
@@ -204,33 +196,33 @@ theorem not_fails_faces : ∀ P ∈ faces, ¬ Fails k P := by
     rw [BitVec.xor_assoc, BitVec.xor_assoc] at h₁
     have h₁ := xor_cancel h₁
     rw [h₁] at h₂
-    obtain rfl := xor_cancel (sub_cancel_right h₂)
+    obtain rfl := xor_cancel (sub_left_inj.mp h₂)
     exact ⟨xor_cancel h₁, rfl⟩
   · refine not_fails_pair (by decide) (fun s q => s ^^^ q.2 ^^^ q.1) (fun s q => s - q.1)
       val_three val_nine ?_
     intro s b γ b' γ' h₁ h₂
-    obtain rfl := sub_cancel h₂
+    obtain rfl := sub_right_inj.mp h₂
     exact ⟨rfl, xor_cancel (xor_cancel_right h₁)⟩
   · refine not_fails_pair (by decide) (fun s q => (s ^^^ (q.2 ^^^ q.1)) - q.2)
       (fun _ q => q.2 ^^^ q.1) val_four (fun _ _ _ => rfl) ?_
     rintro s b γ b' γ' h₁ h₂
     dsimp only at h₁ h₂
     rw [h₂] at h₁
-    obtain rfl := sub_cancel h₁
+    obtain rfl := sub_right_inj.mp h₁
     exact ⟨xor_cancel h₂, rfl⟩
   · refine not_fails_pair (by decide) (fun s q => (s ^^^ (q.2 ^^^ q.1)) - q.2)
       (fun s q => s ^^^ q.2) val_four val_seven ?_
     rintro s b γ b' γ' h₁ h₂
     obtain rfl := xor_cancel h₂
-    exact ⟨xor_cancel (xor_cancel (sub_cancel_right h₁)), rfl⟩
+    exact ⟨xor_cancel (xor_cancel (sub_left_inj.mp h₁)), rfl⟩
   · refine not_fails_pair (by decide) (fun _ q => q.2 ^^^ q.1) (fun s q => s - q.1)
       (fun _ _ _ => rfl) val_nine ?_
     intro s b γ b' γ' h₁ h₂
-    obtain rfl := sub_cancel h₂
+    obtain rfl := sub_right_inj.mp h₂
     exact ⟨rfl, xor_cancel_right h₁⟩
   · refine not_fails_pair (by decide) (fun s q => s ^^^ q.2) (fun s q => s - q.1)
       val_seven val_nine ?_
-    exact fun s b γ b' γ' h₁ h₂ => ⟨sub_cancel h₂, xor_cancel h₁⟩
+    exact fun s b γ b' γ' h₁ h₂ => ⟨sub_right_inj.mp h₂, xor_cancel h₁⟩
 
 /-! ### A smaller word size -/
 
@@ -414,6 +406,12 @@ private theorem not_face_iff (P : Finset (Fin 10)) :
     mem_compl, List.mem_toFinset, not_forall, not_not]
   exact forall₂_congr fun l _ => ⟨fun ⟨i, hi, h⟩ => ⟨i, h, hi⟩, fun ⟨i, h, hi⟩ => ⟨i, hi, h⟩⟩
 
+/-- For three or more bits, a set of wires is a failure set exactly if it has a common element
+with each of the twelve complements. -/
+theorem fails_iff_cofaces (hk : 3 ≤ k) (P : Finset (Fin 10)) :
+    Fails k P ↔ ∀ l ∈ cofaces, ∃ i ∈ l, i ∈ P :=
+  (fails_iff hk P).trans (not_face_iff P)
+
 private theorem coeffs_eq : ∀ i ∈ range 11,
     failureCoeff (fun P : Finset (Fin 10) => ∀ l ∈ cofaces, ∃ i ∈ l, i ∈ P) univ i =
       [0, 0, 15, 104, 204, 251, 210, 120, 45, 10, 1].getD i 0 := by
@@ -449,7 +447,7 @@ theorem goubinB2A_failureCoeff (hk : 3 ≤ k) (i : ℕ) :
     failureCoeff (IsFailureSet ((goubinB2A k).toGadget (wordInterp k)) (xorEncoding 2 k))
       (goubinB2A k).wires i = [0, 0, 15, 104, 204, 251, 210, 120, 45, 10, 1].getD i 0 := by
   rw [← map_wire, failureCoeff_map, failureCoeff_congr fun P _ =>
-    (goubinB2A_isFailureSet_iff hk P).trans (not_face_iff P)]
+    (isFailureSet_map P).trans (fails_iff_cofaces hk P)]
   by_cases hi : i < 11
   · exact coeffs_eq i (mem_range.mpr hi)
   · rw [failureCoeff_eq_zero_of_card_lt _ _ (by simp; omega)]

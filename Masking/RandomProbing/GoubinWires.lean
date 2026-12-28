@@ -5,7 +5,7 @@ Released under the MIT license as described in the file LICENSE.
 module
 
 public import Masking.RandomProbing.Gadgets
-import Masking.Circuit.Execution
+public import Masking.Circuit.Execution
 
 /-!
 # The wires of Goubin's Boolean to arithmetic conversion
@@ -33,6 +33,11 @@ The wire `i` has the value `Masking.GoubinExact.val a b γ i`:
 * `Masking.GoubinExact.map_wire`: the ten wires are all wires of the program.
 * `Masking.GoubinExact.isFailureSet_map`: a set of wires is a failure set of the circuit exactly
   if the distribution of its values in the table depends on the secret.
+
+## Implementation notes
+
+`Masking.GoubinExact.Values` and `Masking.GoubinExact.Values.gate` repeat private declarations of
+`Masking.Gadgets.Goubin`.
 -/
 
 @[expose] public section
@@ -40,6 +45,37 @@ The wire `i` has the value `Masking.GoubinExact.val a b γ i`:
 namespace Masking
 
 open Finset Cslib.Circuits
+
+/-! ### The wires in the sequence of their identifiers -/
+
+namespace MaskedCircuit
+
+variable {σ : Signature.{0}} {ι κ : Type*} {nI nO : ℕ}
+
+/-- The wire with the identifier `i`: first the circuit inputs, then the gates. -/
+def wireOfId (c : MaskedCircuit σ ι κ nI nO) :
+    Fin (c.inputCount + c.size) ↪ Option (Wire c.inputCount c.size) where
+  toFun i := resolve c.inputCount c.size i.val
+  inj' i j h := by
+    obtain ⟨w, hw⟩ := Option.isSome_iff_exists.mp
+      ((resolve_isSome_iff c.inputCount c.size i.val).mpr i.isLt)
+    have hw' := hw
+    dsimp only at h
+    rw [h] at hw'
+    exact Fin.ext ((toId_of_resolve hw).symm.trans (toId_of_resolve hw'))
+
+/-- The identifiers give all wires of the program. -/
+theorem map_wireOfId (c : MaskedCircuit σ ι κ nI nO) : univ.map c.wireOfId = c.wires := by
+  refine eq_of_subset_of_card_le ?_ ?_
+  · intro w hw
+    obtain ⟨i, _, rfl⟩ := mem_map.mp hw
+    obtain ⟨w, hw⟩ := Option.isSome_iff_exists.mp
+      ((resolve_isSome_iff c.inputCount c.size i.val).mpr i.isLt)
+    rw [show c.wireOfId i = some w from hw]
+    exact c.mem_wires w
+  · rw [card_wires, card_map, card_univ, Fintype.card_fin]
+
+end MaskedCircuit
 
 variable {k : ℕ}
 
@@ -55,12 +91,15 @@ def val (a b γ : BitVec k) : Fin 10 → BitVec k :=
 open Word (valAt inputs)
 
 /-- The list `vs` has the values of all wires of a builder state. -/
-private structure Values {n : ℕ} (s : Word.State k n) (x : Fin n → BitVec k)
-    (vs : List (BitVec k)) : Prop where
+structure Values {n : ℕ} (s : Word.State k n) (x : Fin n → BitVec k) (vs : List (BitVec k)) :
+    Prop where
+  /-- The list has one value for each wire. -/
   len : vs.length = n + s.size
+  /-- The values are correct. -/
   get : ∀ i (hi : i < vs.length), valAt s x i = vs[i]
 
-private theorem Values.gate {n : ℕ} {s : Word.State k n} {x : Fin n → BitVec k}
+/-- A new gate adds its value at the end of the list. -/
+theorem Values.gate {n : ℕ} {s : Word.State k n} {x : Fin n → BitVec k}
     {vs : List (BitVec k)} (h : Values s x vs) (o : WordOp k) (args : List WireId)
     (ha : args.length = (wordSignature k).Arity o) (hb : ∀ i ∈ args, i < vs.length) :
     Values (emitL o args s).2 x
@@ -104,16 +143,8 @@ private theorem values (x : Fin 1 → Fin 2 → BitVec k) (ρ : Fin 1 → BitVec
   exact h.gate .xor [8, 5] rfl (by simp)
 
 /-- The wire with the number `i`. -/
-def wire (k : ℕ) : Fin 10 ↪ Option (Wire (goubinB2A k).inputCount (goubinB2A k).size) where
-  toFun i := resolve (goubinB2A k).inputCount (goubinB2A k).size i.val
-  inj' i j h := by
-    have hs (i : Fin 10) : (resolve (goubinB2A k).inputCount (goubinB2A k).size i.val).isSome :=
-      (resolve_isSome_iff _ _ _).mpr i.isLt
-    obtain ⟨w, hw⟩ := Option.isSome_iff_exists.mp (hs i)
-    have hw' := hw
-    dsimp only at h
-    rw [h] at hw'
-    exact Fin.ext ((toId_of_resolve hw).symm.trans (toId_of_resolve hw'))
+def wire (k : ℕ) : Fin 10 ↪ Option (Wire (goubinB2A k).inputCount (goubinB2A k).size) :=
+  (goubinB2A k).wireOfId
 
 /-- The value of a wire of the circuit. -/
 theorem wire_eq (x : Fin 1 → Fin 2 → BitVec k) (ρ : Fin 1 → BitVec k) (i : Fin 10) :
@@ -123,15 +154,8 @@ theorem wire_eq (x : Fin 1 → Fin 2 → BitVec k) (ρ : Fin 1 → BitVec k) (i 
   rw [(values x ρ).get i.val (by simp), List.getElem_ofFn]
 
 /-- The ten wires are all wires of the program. -/
-theorem map_wire (k : ℕ) : (univ : Finset (Fin 10)).map (wire k) = (goubinB2A k).wires := by
-  refine eq_of_subset_of_card_le ?_ ?_
-  · intro w hw
-    obtain ⟨i, _, rfl⟩ := mem_map.mp hw
-    obtain ⟨w, hw⟩ := Option.isSome_iff_exists.mp
-      ((resolve_isSome_iff (goubinB2A k).inputCount (goubinB2A k).size i.val).mpr i.isLt)
-    rw [show wire k i = some w from hw]
-    exact (goubinB2A k).mem_wires w
-  · rw [goubinB2A_card_wires, card_map, card_univ, Fintype.card_fin]
+theorem map_wire (k : ℕ) : (univ : Finset (Fin 10)).map (wire k) = (goubinB2A k).wires :=
+  (goubinB2A k).map_wireOfId
 
 /-! ### Failure sets as sets of wire numbers -/
 
@@ -144,29 +168,16 @@ def obs (P : Finset (Fin 10)) (s : BitVec k) (q : BitVec k × BitVec k) : P → 
 def Fails (k : ℕ) (P : Finset (Fin 10)) : Prop :=
   ∃ s s' : BitVec k, ¬ SameDist (obs P s) (obs P s')
 
+/-- A finite check decides if a set of wire numbers is a failure set, for a concrete word
+size. -/
+instance Fails.decidable (k : ℕ) : DecidablePred (Fails k) := fun P => by
+  unfold Fails
+  infer_instance
+
 /-- A superset of a failure set is a failure set. -/
 theorem Fails.mono {P Q : Finset (Fin 10)} (h : Fails k P) (hPQ : P ⊆ Q) : Fails k Q := by
   obtain ⟨s, s', h⟩ := h
   exact ⟨s, s', fun hQ => h (hQ.comp (Finset.restrict₂ (π := fun _ => BitVec k) hPQ))⟩
-
-/-- Two pairs of random variables have the same relation `SameDist` if each pair is a function of
-the other pair. -/
-private theorem sameDist_iff_of_comp {A B B' α β : Type*} [Fintype A] [Nonempty A] [Fintype B]
-    [Fintype B'] [Fintype α] [DecidableEq α] [Fintype β] [DecidableEq β] (e : A ≃ B)
-    (e' : A ≃ B') {f : B → α} {f' : B' → α} {g g' : A → β} (u : β → α) (v : α → β)
-    (hf : f ∘ e = u ∘ g) (hf' : f' ∘ e' = u ∘ g') (hg : v ∘ (f ∘ e) = g)
-    (hg' : v ∘ (f' ∘ e') = g') :
-    SameDist f f' ↔ SameDist g g' := by
-  have : Nonempty B := e.nonempty_congr.mp inferInstance
-  have : Nonempty B' := e'.nonempty_congr.mp inferInstance
-  constructor
-  · intro h
-    have h := (((sameDist_comp_equiv e f).trans h).trans (sameDist_comp_equiv e' f').symm).comp v
-    rwa [hg, hg'] at h
-  · intro h
-    have h := h.comp u
-    rw [← hf, ← hf'] at h
-    exact ((sameDist_comp_equiv e f).symm.trans h).trans (sameDist_comp_equiv e' f')
 
 /-- The pairs `(b, γ)` are the samples of the circuit for the secret `s`. -/
 private def samples (s : Fin 1 → BitVec k) : (BitVec k × BitVec k) ≃
@@ -190,42 +201,17 @@ private def samples (s : Fin 1 → BitVec k) : (BitVec k × BitVec k) ≃
       | 1 => rfl
     · rw [Subsingleton.elim i 0]
 
-private theorem sameDist_secretObs_iff (P : Finset (Fin 10)) (s s' : Fin 1 → BitVec k) :
-    SameDist
-      (((goubinB2A k).toGadget (wordInterp k)).secretObs (xorEncoding 2 k) (P.map (wire k)) s)
-      (((goubinB2A k).toGadget (wordInterp k)).secretObs (xorEncoding 2 k) (P.map (wire k)) s') ↔
-      SameDist (obs P (s 0)) (obs P (s' 0)) := by
-  let extend (y : P → BitVec k) (w : P.map (wire k)) : BitVec k :=
-    y ⟨(mem_map.mp w.2).choose, (mem_map.mp w.2).choose_spec.1⟩
-  let back (y : P.map (wire k) → BitVec k) (i : P) : BitVec k :=
-    y ⟨wire k i.1, mem_map_of_mem _ i.2⟩
-  have hextend (s : Fin 1 → BitVec k) :
-      ((goubinB2A k).toGadget (wordInterp k)).secretObs (xorEncoding 2 k) (P.map (wire k)) s ∘
-        samples s = extend ∘ obs P (s 0) := by
-    funext q w
-    have hw := (mem_map.mp w.2).choose_spec.2
-    exact (congrArg (fun v => ((goubinB2A k).toGadget (wordInterp k)).wire v _ _) hw.symm).trans
-      (wire_eq _ _ _)
-  have hback (s : Fin 1 → BitVec k) :
-      back ∘ (((goubinB2A k).toGadget (wordInterp k)).secretObs (xorEncoding 2 k)
-        (P.map (wire k)) s ∘ samples s) = obs P (s 0) := by
-    funext q i
-    exact wire_eq _ _ _
-  exact sameDist_iff_of_comp (samples s) (samples s') extend back (hextend s) (hextend s')
-    (hback s) (hback s')
-
 /-- The failure sets of the circuit are the failure sets of the table of values. -/
 theorem isFailureSet_map (P : Finset (Fin 10)) :
     IsFailureSet ((goubinB2A k).toGadget (wordInterp k)) (xorEncoding 2 k) (P.map (wire k)) ↔
       Fails k P := by
-  constructor
+  refine (isFailureSet_map_iff (wire k) samples (fun s q i => val (s 0 ^^^ q.1) q.1 q.2 i)
+    (fun s q i => wire_eq _ _ i) P).trans ⟨?_, ?_⟩
   · rintro ⟨s, s', h⟩
-    exact ⟨s 0, s' 0, fun hs => h ((sameDist_secretObs_iff P s s').mpr hs)⟩
+    exact ⟨s 0, s' 0, h⟩
   · rintro ⟨s, s', h⟩
-    exact ⟨fun _ => s, fun _ => s', fun hs =>
-      h ((sameDist_secretObs_iff P (fun _ => s) (fun _ => s')).mp hs)⟩
+    exact ⟨fun _ => s, fun _ => s', h⟩
 
 end GoubinExact
 
 end Masking
-

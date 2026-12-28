@@ -30,12 +30,17 @@ that the first gadget must simulate depend on the leaking wires of the second ga
 
 ## Main statements
 
-* `Masking.IsRPC.isRandomProbingSecure`: RPC and a private encoding give random probing
-  security.
+The statements about probabilities have the condition `0 ≤ p ≤ 1`.
+
+* `Masking.IsRPC.isRandomProbingSecure`: `(t, p, ε)`-RPC and an encoding for which `t` shares do
+  not depend on the secret (`Encoding.IsPrivate`) give random probing security.
 * `Masking.IsRPC.comp`, `Masking.IsRPC.par`: sequential and parallel composition.
-* `Masking.GadgetCircuit.isRandomProbingSecure`: a circuit of `m` gadgets that are
-  `(t, p, ε)`-RPC is `(p, m * ε)`-random probing secure.
-* `Masking.IsSNI.isRPC`: a strongly non-interfering gadget is RPC.
+* `Masking.GadgetCircuit.isRandomProbingSecure`: a circuit with `m` base gadgets that are
+  `(t, p, ε)`-RPC is `(p, m * ε)`-random probing secure, for an encoding with
+  `Encoding.IsPrivate t`. The leaking wires are the disjoint union of the sets of leaking wires of
+  the base gadgets.
+* `Masking.IsSNI.isRPC`: a `t'`-strongly non-interfering gadget with `m` outputs is
+  `(t, p, ε)`-RPC for `(1 + m) * t ≤ t'`.
 
 ## Implementation notes
 
@@ -106,6 +111,12 @@ def IsRPC [CommRing K] [LE K] (G : Gadget ι κ nI nO V R W) (L : Finset W) (t :
   ∀ J : κ → Finset (Fin nO), (∀ k, (J k).card ≤ t) →
     failureFn (IsRPCFailure G t J) L p ≤ ε
 
+/-- A finite check decides composability for concrete values of `p` and `ε`. -/
+instance IsRPC.decidable [CommRing K] [LE K] [DecidableLE K] (G : Gadget ι κ nI nO V R W)
+    (L : Finset W) (t : ℕ) (p ε : K) : Decidable (IsRPC G L t p ε) := by
+  unfold IsRPC
+  infer_instance
+
 omit [Fintype ι] [DecidableEq ι] [Fintype V] in
 /-- A superset of a failure set is a failure set. -/
 theorem IsRPCFailure.mono {G : Gadget ι κ nI nO V R W} {t : ℕ} {J : κ → Finset (Fin nO)}
@@ -151,18 +162,28 @@ theorem IsRPC.one_le_of_failure (h : IsRPC G L t p ε) {J : κ → Finset (Fin n
     (hJ : ∀ k, (J k).card ≤ t) (hf : IsRPCFailure G t J ∅) : 1 ≤ ε :=
   (failureFn_eq_one fun P _ => hf.mono (empty_subset P)).symm.le.trans (h J hJ)
 
-/-- A `t'`-strongly non-interfering gadget is `(t, p, ε)`-RPC when `t` leaking wires and `t`
+/-- A `t'`-strongly non-interfering gadget is `(t, p, ε)`-RPC when `m ≤ t` leaking wires and `t`
 shares of each output are at most `t'` probes. The value `ε` is the probability that more than
-`t` wires leak. For one output the condition is `2 * t ≤ t'`: this is Proposition 1 of Belaïd
-et al. (2020). -/
-theorem IsSNI.isRPC {t' : ℕ} (h : IsSNI G t') (ht : t + Fintype.card κ * t ≤ t')
-    (L : Finset W) (h₀ : 0 ≤ p) (h₁ : p ≤ 1) :
+`m` wires leak. With `m < t` the theorem also applies when `t'` is too small for `m = t`. -/
+theorem IsSNI.isRPC_of_le {m t' : ℕ} (h : IsSNI G t') (hm : m ≤ t)
+    (ht : m + Fintype.card κ * t ≤ t') (L : Finset W) (h₀ : 0 ≤ p) (h₁ : p ≤ 1) :
     IsRPC G L t p
-      (∑ i ∈ Ioc t L.card, (L.card.choose i : K) * p ^ i * (1 - p) ^ (L.card - i)) := by
+      (∑ i ∈ Ioc m L.card, (L.card.choose i : K) * p ^ i * (1 - p) ^ (L.card - i)) := by
   intro J hJ
   refine failureFn_le_choose h₀ h₁ fun P _ hP hf => ?_
   obtain ⟨S, hS, hs⟩ := h P (outPairs J) ((Nat.add_le_add hP (card_outPairs_le hJ)).trans ht)
-  exact hf S (fun i => (hS i).trans hP) hs
+  exact hf S (fun i => ((hS i).trans hP).trans hm) hs
+
+/-- A `t'`-strongly non-interfering gadget is `(t, p, ε)`-RPC when `t` leaking wires and `t`
+shares of each output are at most `t'` probes. The value `ε` is the probability that more than
+`t` wires leak. The condition is `(1 + |κ|) * t ≤ t'` for `|κ|` outputs. For one output it is
+`2 * t ≤ t'`: with the SNI order `t' = n - 1`, this is Proposition 1 of Belaïd et al. (2020). The
+condition for more than one output is a derivation of this project. -/
+theorem IsSNI.isRPC {t' : ℕ} (h : IsSNI G t') (ht : t + Fintype.card κ * t ≤ t')
+    (L : Finset W) (h₀ : 0 ≤ p) (h₁ : p ≤ 1) :
+    IsRPC G L t p
+      (∑ i ∈ Ioc t L.card, (L.card.choose i : K) * p ^ i * (1 - p) ^ (L.card - i)) :=
+  h.isRPC_of_le le_rfl ht L h₀ h₁
 
 end Definition
 
@@ -411,9 +432,10 @@ theorem isRPC (C : GadgetCircuit n V a b) (h₀ : 0 ≤ p) (h₁ : p ≤ 1)
     rw [size, Nat.cast_add, add_mul]
     exact Masking.IsRPC.par (ih₁ h.1) (ih₂ h.2) h₀ h₁
 
-/-- **The composition theorem** (Belaïd et al. 2020, Theorem 1). A circuit of `m` gadgets that
+/-- **The composition theorem** (Belaïd et al. 2020, Theorem 1). A circuit of `m` base gadgets that
 are `(t, p, ε)`-RPC is `(p, m * ε)`-random probing secure, for each encoding for which `t`
-shares do not depend on the secret. -/
+shares do not depend on the secret. The leaking wires are the disjoint union of the sets `leak` of
+the base gadgets. -/
 theorem isRandomProbingSecure (C : GadgetCircuit n V a b) (h₀ : 0 ≤ p) (h₁ : p ≤ 1)
     (h : C.All fun G => G.IsRPC t p ε) {enc : Encoding n V} (henc : enc.IsPrivate t) :
     IsRandomProbingSecure C.toLeaky.gadget enc C.toLeaky.leak p (C.size * ε) :=

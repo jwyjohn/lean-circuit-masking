@@ -80,9 +80,16 @@ def wordTable {k m n o : Nat} (c : MaskedCircuit (wordSignature k) (Fin m) (Fin 
 def bitTable {m n o : Nat} (c : MaskedCircuit boolSignature (Fin m) (Fin 1) n o) : Table :=
   Table.make (c.toGadget boolInterp) 2 (· == 1) Bool.toNat (allWires c.inputCount c.size)
 
+/-- The number of the rows of each case. -/
+def countCases (cases : Nat) (caseOf : Array Nat) : Array Nat :=
+  caseOf.foldl (fun acc a => acc.set! a (acc[a]! + 1)) (Array.replicate cases 0)
+
 /-- A condition on the distributions of the observations. The rows have a case (for example the
 secret). The condition holds if one of the groupings is correct: for each two cases in one
-group, the observation has the same distribution. -/
+group, the observation has the same distribution.
+
+The cases can have different numbers of rows. A case without rows gives no constraint. This is
+the convention of `Masking.SameDist`. -/
 structure Condition where
   /-- The number of cases. -/
   cases : Nat
@@ -90,6 +97,8 @@ structure Condition where
   caseOf : Array Nat
   /-- The groupings. Each one gives the group of each case. -/
   groupings : List (Array Nat)
+  /-- The number of the rows of each case. -/
+  sizes : Array Nat := countCases cases caseOf
 
 /-- The condition of probing security: the case is the tuple of the secrets, and all cases are in
 one group. The function `dec` decodes the shares of one input. -/
@@ -113,11 +122,13 @@ def lists {α : Type} (l : List α) : Nat → List (List α)
   | m + 1 => l.flatMap fun a => (lists l m).map (a :: ·)
 
 /-- The condition of simulation from at most `t` shares of each input: the case is the tuple of
-the input shares. There is one grouping for each selection of `t` shares of each input. -/
+the input shares. There is one grouping for each selection of exactly `min t T.shares` shares of
+each input. Smaller selections are not necessary: a simulation from some shares is also a
+simulation from more shares (`Masking.Simulatable.mono`). -/
 def shareCondition (T : Table) (t : Nat) : Condition :=
   { cases := T.tuples
     caseOf := T.tupleOf
-    groupings := (lists (choose (List.range T.shares) t) T.inputs).map fun sel =>
+    groupings := (lists (choose (List.range T.shares) (min t T.shares)) T.inputs).map fun sel =>
       (Array.range T.tuples).map fun u =>
         (sel.zipIdx.flatMap fun p => p.1.map fun j => digit T.base u (T.shares * p.2 + j)).foldl
           (fun acc d => acc * T.base + d) 0 }
@@ -147,7 +158,8 @@ def Classes.refine (T : Table) (c : Classes) (w : Nat) : Classes := Id.run do
       out := out.push (id - 1)
   return { count := next, classOf := out }
 
-/-- Examine the condition for one set of wires. -/
+/-- Examine the condition for one set of wires. The function compares probabilities: it multiplies
+the count of one case by the number of the rows of the other case, as `Masking.SameDist`. -/
 def Condition.holds (C : Condition) (c : Classes) : Bool := Id.run do
   let mut counts := Array.replicate (C.cases * c.count) 0
   for r in [0:c.classOf.size] do
@@ -155,19 +167,25 @@ def Condition.holds (C : Condition) (c : Classes) : Bool := Id.run do
     counts := counts.set! i (counts[i]! + 1)
   let table := counts
   return C.groupings.any fun g => Id.run do
-    -- The first case of each group is the reference for the group.
+    -- The first case with a row is the reference for its group.
     let mut first : Array (Option Nat) := Array.replicate (g.foldl max 0 + 1) none
     for a in [0:C.cases] do
-      match first[g[a]!]! with
-      | none => first := first.set! g[a]! (some a)
-      | some b =>
-        for v in [0:c.count] do
-          if table[a * c.count + v]! != table[b * c.count + v]! then
-            return false
+      let sa := C.sizes[a]!
+      if sa != 0 then
+        match first[g[a]!]! with
+        | none => first := first.set! g[a]! (some a)
+        | some b =>
+          let sb := C.sizes[b]!
+          for v in [0:c.count] do
+            if table[a * c.count + v]! * sb != table[b * c.count + v]! * sa then
+              return false
     return true
 
 /-- The number of the sets that are not failure sets, for each size `0, …, bound`.
-Each set is a union of the fixed set `fixed` and a subset of `leaking`. -/
+
+The function counts the positions that it selects from the list `leaking`. If a wire is in this
+list more than one time, each occurrence is a separate leaking copy of the wire. The wires of
+`fixed` are always in the observation. They do not count for the size. -/
 partial def secureCounts (T : Table) (C : Condition) (leaking fixed : List Nat) (bound : Nat) :
     Array Nat :=
   let start := fixed.foldl (Classes.refine T) { count := 1, classOf := T.tupleOf.map fun _ => 0 }
@@ -189,22 +207,49 @@ where
     | [] => acc
     | p :: rest => visit rest size (go p.2 (rest.map (·.1)) (size + 1) acc)
 
-/-- The binomial coefficient. -/
-def binom (n i : Nat) : Nat := (List.range i).foldl (fun acc j => acc * (n - j) / (j + 1)) 1
-
 /-- The failure coefficients `c 0, …, c bound`. -/
 def coeffs (T : Table) (C : Condition) (leaking fixed : List Nat) (bound : Nat) : List Nat :=
-  (secureCounts T C leaking fixed bound).toList.zipIdx.map fun p => binom leaking.length p.2 - p.1
+  (secureCounts T C leaking fixed bound).toList.zipIdx.map fun p =>
+    Nat.fast_choose leaking.length p.2 - p.1
 
 /-- The failure sets of the size `size` as lists of wire numbers. -/
 def failureSets (T : Table) (C : Condition) (leaking : List Nat) (size : Nat) : List (List Nat) :=
   let start : Classes := { count := 1, classOf := T.tupleOf.map fun _ => 0 }
   (choose leaking size).filter fun P => !C.holds (P.foldl (Classes.refine T) start)
 
+/-- All sets of wires of `leaking` that are not failure sets. Each set is an increasing list. -/
+partial def safeSets (T : Table) (C : Condition) (leaking : List Nat) : List (List Nat) :=
+  go { count := 1, classOf := T.tupleOf.map fun _ => 0 } [] leaking
+where
+  /-- The set `P` with the classes `c`, and all its extensions with wires of `cands`. -/
+  go (c : Classes) (P cands : List Nat) : List (List Nat) :=
+    P :: visit P ((cands.map fun w => (w, c.refine T w)).filter fun p => C.holds p.2)
+  /-- Visit each good extension of `P`. -/
+  visit (P : List Nat) (good : List (Nat × Classes)) : List (List Nat) :=
+    match good with
+    | [] => []
+    | p :: rest => go p.2 (P ++ [p.1]) (rest.map (·.1)) ++ visit P rest
+
+/-- The sets of the list that are not a proper subset of a set of the list. -/
+def maximalSets (l : List (List Nat)) : List (List Nat) :=
+  l.filter fun P => !l.any fun Q => P.length < Q.length && P.all Q.contains
+
+/-- The minimal failure sets, from the list `safe` of all sets that are not failure sets. A
+minimal failure set `Q` is not in the list, but `Q` without one element is in the list, for each
+element. -/
+def minimalFailureSets (T : Table) (safe : List (List Nat)) : List (List Nat) :=
+  let ext := safe.flatMap fun P =>
+    ((List.range T.wires).filter fun w => P.all (· < w)).map fun w => P ++ [w]
+  ext.filter fun Q => !safe.contains Q && Q.all fun w => safe.contains (Q.filter (· != w))
+
 /-- All wires of a table. -/
 def Table.all (T : Table) : List Nat := List.range T.wires
 
-/-- The wires that are not output wires. This is the convention of Belaïd et al. (2020). -/
+/-- The wires that are not output wires. This is the convention of Belaïd et al. (2020).
+
+The function removes each wire number that is an output. In `goubinB2A` and `goubinA2B`, the
+input share with the number 1 is also an output share. Thus the function also removes this input
+wire. It does not add a separate copy of the input. -/
 def Table.internal (T : Table) : List Nat := T.all.filter fun w => !T.outs.contains w
 
 /-- The XOR of a list of numbers. -/

@@ -28,6 +28,7 @@ open Masking Cslib.Circuits
 #guard internalCoeffs (wordTable (goubinB2A 3)) decXor = [0, 0, 6, 42, 64, 55, 28, 8, 1]
 
 -- The strongly non-interfering variant of Goubin's conversion, Boolean to arithmetic.
+-- `Masking.goubinSNI_failureCoeff` proves the list for each `k ≥ 3`.
 #guard allCoeffs (wordTable (goubinSNI 3)) decXor =
   [0, 0, 16, 167, 639, 1252, 1707, 1715, 1287, 715, 286, 78, 13, 1]
 

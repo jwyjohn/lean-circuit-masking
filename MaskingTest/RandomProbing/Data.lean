@@ -72,9 +72,13 @@ def composabilityCoeffs (T : Table) : List (List Nat) :=
 #guard allCoeffs (wordTable (fullRefresh 3 1)) decXor =
   [0, 0, 0, 4, 46, 217, 514, 620, 455, 216, 66, 12, 1]
 
-/-! ### The wires that give the secret -/
+/-! ### Two-wire failure sets
 
--- The failure sets with two wires of Goubin's Boolean to arithmetic conversion.
+The distribution of the values on a failure set depends on the secret. The values do not always
+give the secret. For example, `{0, 9}` is a failure set for two bits, but the values `(0, 0)` on
+these wires occur for the secret `0` and for the secret `1`. -/
+
+-- Goubin's Boolean to arithmetic conversion.
 #guard
   let T := wordTable (goubinB2A 1)
   failureSets T (secretCondition T decXor) T.all 2 =

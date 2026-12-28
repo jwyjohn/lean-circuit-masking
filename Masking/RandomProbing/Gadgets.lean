@@ -17,8 +17,10 @@ This file applies the general theory to the gadgets of the library.
 
 ## Main statements
 
-The amplification order for the secrets. Each gadget with `n` input shares has the order `n`,
-for each word size `k ≥ 1`. The wires that give the secret are the input wires of the shares:
+The amplification order for the secrets. Each gadget with `n ≥ 1` input shares has the order `n`,
+for each word size `k ≥ 1`. The wires that give the secret are the input wires of the shares.
+This is not an order for composability: `goubinB2A k` with `k ≥ 2` has the order two for the
+secret, but the simulation of one output share with `t = 1` fails without a leaking wire.
 
 * `Masking.goubinB2A_hasAmplificationOrder`, `Masking.goubinA2B_hasAmplificationOrder`,
   `Masking.goubinSNI_hasAmplificationOrder`: the order two for the conversions of Goubin.
@@ -29,9 +31,10 @@ for each word size `k ≥ 1`. The wires that give the secret are the input wires
 Random probing composability:
 
 * `Masking.bczB2A_isRPC`, `Masking.fullRefresh_isRPC`, `Masking.iswMul_isRPC`: the gadgets are
-  `(t, p, ε)`-RPC for `2 * t ≤ n - 1` with an explicit `ε`.
+  `(t, p, ε)`-RPC for `2 * t ≤ n - 1` with an explicit `ε`. The theorem for `bczB2A` has the
+  additional condition `1 ≤ n`.
 * `Masking.goubinB2A_isRPC_one_le`: the conversion of Goubin with two or more bits is
-  `(1, p, ε)`-RPC only for `ε ≥ 1`. Thus the composition theorem gives nothing for it.
+  `(1, p, ε)`-RPC only for `ε ≥ 1`. Thus the composition theorem with `t = 1` gives nothing for it.
 -/
 
 @[expose] public section
@@ -177,7 +180,7 @@ theorem iswMul_isRPC (n k t : ℕ) (ht : 2 * t ≤ n - 1)
   (iswMul_isSNI n k).isRPC (by simp only [Fintype.card_fin]; omega) L h₀ h₁
 
 /-- An example of the composition theorem with a conversion: a full refresh and then the
-high-order conversion. The failure probabilities of the two gadgets add up. -/
+high-order conversion. The two upper bounds add. -/
 theorem bczB2A_comp_fullRefresh_isRandomProbingSecure (n k t : ℕ) (hn : 1 ≤ n)
     (ht : 2 * t ≤ n - 1)
     (L₁ : Finset (Option (Wire (fullRefresh n k).inputCount (fullRefresh n k).size)))
@@ -228,7 +231,8 @@ theorem goubinB2A_isRPCFailure (hk : 2 ≤ k) :
 
 omit [IsStrictOrderedRing K] in
 /-- For two or more bits, Goubin's conversion is `(1, p, ε)`-RPC only for `ε ≥ 1`, for each set
-of leaking wires and for each leakage probability. -/
+of leaking wires and for each leakage probability. The threshold is `t = 1`. The theorem says
+nothing about `t = 0`. -/
 theorem goubinB2A_isRPC_one_le (hk : 2 ≤ k) {ε : K}
     {L : Finset (Option (Wire (goubinB2A k).inputCount (goubinB2A k).size))}
     (h : IsRPC ((goubinB2A k).toGadget (wordInterp k)) L 1 p ε) : 1 ≤ ε :=

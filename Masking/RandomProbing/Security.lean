@@ -29,21 +29,36 @@ the output wires are the input wires of the next gadget.
 * `Masking.IsThresholdFailure G t P`: the simulation of `P` needs more than `t` shares of an
   input.
 * `Masking.IsRandomProbingSecure G enc L p ε`: the failure function is at most `ε` at `p`.
-* `Masking.leakageDist`: the statistical distance between the leakages of two secrets.
-* `Masking.MaskedCircuit.wires`: the wires of a program, without the constant wire `none`.
+* `Masking.leakageDist`: the weighted mean, over the sets of leaking wires, of the statistical
+  distances between the values for two secrets.
+* `Masking.leakageLaw`: the joint law of the set of the leaking wires and of their values.
+* `Masking.MaskedCircuit.wires`: the wires of a program, without the constant wire `none`. Each
+  identifier of the program is in this set one time.
 
 ## Main statements
 
 * `Masking.isProbingSecure_iff_failureCoeff`: `t`-probing security is equivalent to
   `c i = 0` for each `i ≤ t`.
 * `Masking.IsFailureSet.mono`: a superset of a failure set is a failure set.
-* `Masking.IsProbingSecure.failureFn_le`: the bound for a `t`-probing secure gadget.
-* `Masking.IsRandomProbingSecure.leakageDist_le`: `(p, ε)`-random probing security bounds the
-  statistical distance between the leakages of two secrets.
-* `Masking.hasAmplificationOrder_of_isProbingSecure`: a gadget with `n` input shares that is
-  `(n - 1)`-probing secure has the amplification order `n` when its input shares can leak.
+* `Masking.IsProbingSecure.failureFn_le`: the bound for a `t`-probing secure gadget, for
+  `0 ≤ p ≤ 1`.
+* `Masking.isFailureSet_map_iff`: the failure sets of a table of the wire values.
+* `Masking.leakageDist_eq`: for `0 ≤ p ≤ 1`, `leakageDist` is the statistical distance between the
+  joint laws for two secrets.
+* `Masking.IsRandomProbingSecure.leakageDist_le`: `(p, ε)`-random probing security gives
+  `leakageDist ≤ ε`, for a surjective decoder, a nonempty type `R`, and `0 ≤ p ≤ 1`.
+* `Masking.IsRandomProbingSecure.exists_simulator`: with the same conditions and a nonempty type
+  `V`, a law that does not depend on the secrets is `ε`-close to the leakage of each secret.
+* `Masking.hasAmplificationOrder_of_isProbingSecure`: a gadget with `n + 1` input shares that is
+  `n`-probing secure has the amplification order `n + 1`. The conditions are a surjective decoder,
+  two or more values, a nonempty type `R`, and that all shares of one input can leak.
 
 ## Implementation notes
+
+The relation `SameDist` compares counts by cross multiplication. Thus it is always true if one of
+the two sample spaces is empty. The function `statDist` has a division, and a division by zero has
+the value zero in Lean. The theorems about distances thus have the conditions that each secret has
+a sharing (`Encoding.IsSurjective`) and that the type `R` of the random values is not empty.
 
 The literature uses a *simulation with abort*: the simulator fails for some sets `P`, and it is
 perfect for all other sets. A perfect simulator without an input exists for `P` exactly if the
@@ -172,6 +187,12 @@ wires are a failure set is at most `ε`. -/
 def IsRandomProbingSecure [CommRing K] [LE K] (L : Finset W) (p ε : K) : Prop :=
   failureFn (IsFailureSet G enc) L p ≤ ε
 
+/-- A finite check decides random probing security for concrete values of `p` and `ε`. -/
+instance IsRandomProbingSecure.decidable [CommRing K] [LE K] [DecidableLE K] (L : Finset W)
+    (p ε : K) : Decidable (IsRandomProbingSecure G enc L p ε) := by
+  unfold IsRandomProbingSecure
+  infer_instance
+
 variable {G enc}
 
 /-- `t`-probing security is equivalent to `c i = 0` for each `i ≤ t`. -/
@@ -239,13 +260,67 @@ end Secure
 
 end Failure
 
+/-! ### A table of the wire values -/
+
+section Table
+
+/-- Two pairs of random variables have the same relation `SameDist` if each pair is a function of
+the other pair. -/
+private theorem sameDist_iff_of_comp {A B B' α β : Type*} [Fintype A] [Nonempty A] [Fintype B]
+    [Fintype B'] [Fintype α] [DecidableEq α] [Fintype β] [DecidableEq β] (e : A ≃ B)
+    (e' : A ≃ B') {f : B → α} {f' : B' → α} {g g' : A → β} (u : β → α) (v : α → β)
+    (hf : f ∘ e = u ∘ g) (hf' : f' ∘ e' = u ∘ g') (hg : v ∘ (f ∘ e) = g)
+    (hg' : v ∘ (f' ∘ e') = g') :
+    SameDist f f' ↔ SameDist g g' := by
+  have : Nonempty B := e.nonempty_congr.mp inferInstance
+  have : Nonempty B' := e'.nonempty_congr.mp inferInstance
+  constructor
+  · intro h
+    have h := (((sameDist_comp_equiv e f).trans h).trans (sameDist_comp_equiv e' f').symm).comp v
+    rwa [hg, hg'] at h
+  · intro h
+    have h := h.comp u
+    rw [← hf, ← hf'] at h
+    exact ((sameDist_comp_equiv e f).symm.trans h).trans (sameDist_comp_equiv e' f')
+
+variable [Fintype ι] [DecidableEq ι] [Fintype V] [DecidableEq V] [Fintype R] [DecidableEq W]
+
+/-- Find the failure sets in a table of the wire values. The embedding `e` numbers the wires. The
+bijections `φ s` give the sharings of the secrets `s` and the random values from a sample space
+`A` that does not depend on the secrets. The table `val s a i` has the value of the wire `i`. -/
+theorem isFailureSet_map_iff {G : Gadget ι κ nI nO V R W} {enc : Encoding nI V} {I A : Type*}
+    [Fintype A] [Nonempty A] [DecidableEq I] (e : I ↪ W)
+    (φ : ∀ s : ι → V, A ≃ ((i : ι) → enc.Sharing (s i)) × R) (val : (ι → V) → A → I → V)
+    (h : ∀ s a i, G.wire (e i) (fun j => ((φ s a).1 j).1) (φ s a).2 = val s a i)
+    (P : Finset I) :
+    IsFailureSet G enc (P.map e) ↔
+      ∃ s s', ¬ SameDist (fun a (i : P) => val s a i.1) (fun a (i : P) => val s' a i.1) := by
+  let extend (y : P → V) (w : P.map e) : V :=
+    y ⟨(mem_map.mp w.2).choose, (mem_map.mp w.2).choose_spec.1⟩
+  let back (y : P.map e → V) (i : P) : V := y ⟨e i.1, mem_map_of_mem _ i.2⟩
+  have hextend (s : ι → V) :
+      G.secretObs enc (P.map e) s ∘ φ s = extend ∘ fun a (i : P) => val s a i.1 := by
+    funext a w
+    have hw := (mem_map.mp w.2).choose_spec.2
+    exact (congrArg (fun v => G.wire v _ _) hw.symm).trans (h _ _ _)
+  have hback (s : ι → V) :
+      back ∘ (G.secretObs enc (P.map e) s ∘ φ s) = fun a (i : P) => val s a i.1 := by
+    funext a i
+    exact h _ _ _
+  exact exists_congr fun s => exists_congr fun s' => not_congr <|
+    sameDist_iff_of_comp (φ s) (φ s') extend back (hextend s) (hextend s') (hback s) (hback s')
+
+end Table
+
 /-! ### The statistical distance between two leakages -/
 
 section Distance
 
 variable [Field K] [LinearOrder K] [IsStrictOrderedRing K] {R' Ω : Type*}
 
-/-- The statistical distance between two random variables with uniform sample spaces. -/
+/-- The statistical distance between two random variables with uniform sample spaces. The sample
+spaces must not be empty. For an empty sample space, each quotient is a division by zero, and it
+has the value zero. -/
 def statDist (K : Type*) [Field K] [LinearOrder K] [Fintype R] [Fintype R'] [Fintype Ω]
     [DecidableEq Ω] (f : R → Ω) (g : R' → Ω) : K :=
   (∑ v, |(count f v : K) / Fintype.card R - (count g v : K) / Fintype.card R'|) / 2
@@ -291,17 +366,18 @@ theorem statDist_le_one [Fintype R] [Fintype R'] [Fintype Ω] [DecidableEq Ω] (
 
 variable [Fintype ι] [DecidableEq ι] [Fintype V] [DecidableEq V] [Fintype R] [DecidableEq W]
 
-/-- The statistical distance between the leakages for the secrets `s` and `s'`.
-A leakage is the pair of the set `P` of the leaking wires and of the values on `P`. The set `P`
-has the same distribution for the two secrets. Thus the distance is the mean of the distances
-for the sets `P`. -/
+/-- The weighted mean of the statistical distances between the values for the secrets `s` and `s'`.
+The mean is over the sets `P` of the leaking wires, with the weights `leakWeight L P p`. For
+`0 ≤ p ≤ 1`, the mean is the statistical distance between the joint laws of the set `P` and of the
+values on `P` (`Masking.leakageDist_eq`). -/
 def leakageDist (G : Gadget ι κ nI nO V R W) (enc : Encoding nI V) (L : Finset W) (p : K)
     (s s' : ι → V) : K :=
   ∑ P ∈ L.powerset, leakWeight L P p * statDist K (G.secretObs enc P s) (G.secretObs enc P s')
 
-/-- `(p, ε)`-random probing security gives the security in the form of Belaïd et al. (2020),
-Definition 5: the leakage for the secrets `s` is `ε`-close to a distribution that does not
-depend on `s`, for example the leakage for the fixed secrets `s'`. -/
+/-- `(p, ε)`-random probing security bounds the mean distance between the leakages of two secrets.
+The decoder must be surjective, and the gadget must have a random value (a type `R` with one
+element is sufficient). Without a sharing of a secret, the sample space is empty: then `SameDist`
+is always true, but `statDist` can be `1 / 2`. -/
 theorem IsRandomProbingSecure.leakageDist_le [Nonempty R] {G : Gadget ι κ nI nO V R W}
     {enc : Encoding nI V} (henc : enc.IsSurjective) {L : Finset W} {p ε : K} (h₀ : 0 ≤ p)
     (h₁ : p ≤ 1) (h : IsRandomProbingSecure G enc L p ε) (s s' : ι → V) :
@@ -317,6 +393,111 @@ theorem IsRandomProbingSecure.leakageDist_le [Nonempty R] {G : Gadget ι κ nI n
   · next hP =>
     simp only [IsFailureSet, not_exists, not_not] at hP
     rw [(hP s s').statDist_eq_zero, mul_zero]
+
+/-! ### The joint law of the leaking wires and of their values -/
+
+/-- A leakage: the set of the leaking wires, with a value for each of these wires. -/
+abbrev Leakage (W V : Type*) := (P : Finset W) × (P → V)
+
+/-- The leakages that have only wires of `L`. -/
+def leakages (V : Type*) [Fintype V] (L : Finset W) : Finset (Leakage W V) :=
+  L.powerset.sigma fun _ => univ
+
+omit [LinearOrder K] [IsStrictOrderedRing K] in
+/-- The joint law of the leaking wires and of their values for the secrets `s`: the probability of
+the leakage `x`. The sample has two independent parts. The first part is the set `P` of the leaking
+wires, with the probability `leakWeight L P p`. The second part is a uniform sharing of each secret
+together with a uniform random value of the gadget. The leakage is the pair of `P` and of the
+values on `P`. -/
+def leakageLaw (G : Gadget ι κ nI nO V R W) (enc : Encoding nI V) (L : Finset W) (p : K)
+    (s : ι → V) (x : Leakage W V) : K :=
+  ∑ P ∈ L.powerset, leakWeight L P p *
+    ((count (fun q => (⟨P, G.secretObs enc P s q⟩ : Leakage W V)) x : K) /
+      Fintype.card (((i : ι) → enc.Sharing (s i)) × R))
+
+variable {G : Gadget ι κ nI nO V R W} {enc : Encoding nI V} {L : Finset W} {p ε : K}
+
+omit [LinearOrder K] [IsStrictOrderedRing K] in
+/-- The probability of a leakage is the probability of its set of wires, multiplied by the
+probability of its values on this set. -/
+theorem leakageLaw_eq (s : ι → V) {P : Finset W} (hP : P ⊆ L) (v : P → V) :
+    leakageLaw G enc L p s ⟨P, v⟩ = leakWeight L P p *
+      ((count (G.secretObs enc P s) v : K) /
+        Fintype.card (((i : ι) → enc.Sharing (s i)) × R)) := by
+  have same : count (fun q => (⟨P, G.secretObs enc P s q⟩ : Leakage W V)) ⟨P, v⟩ =
+      count (G.secretObs enc P s) v := by
+    unfold count
+    congr 1
+    exact filter_congr fun q _ => by simp
+  unfold leakageLaw
+  rw [sum_eq_single_of_mem P (mem_powerset.mpr hP), same]
+  intro Q _ hQ
+  rw [(count_eq_zero_iff _ _).mpr fun q h => hQ (congrArg Sigma.fst h)]
+  simp
+
+/-- The probability of a leakage is not negative. -/
+theorem leakageLaw_nonneg (h₀ : 0 ≤ p) (h₁ : p ≤ 1) (s : ι → V) (x : Leakage W V) :
+    0 ≤ leakageLaw G enc L p s x :=
+  sum_nonneg fun P _ => mul_nonneg (leakWeight_nonneg L P h₀ h₁) (by positivity)
+
+/-- The probabilities of all leakages add up to one, if each secret has a sharing. -/
+theorem sum_leakageLaw [Nonempty R] (henc : enc.IsSurjective) (s : ι → V) :
+    ∑ x ∈ leakages V L, leakageLaw G enc L p s x = 1 := by
+  have (i : ι) : Nonempty (enc.Sharing (s i)) :=
+    let ⟨x, hx⟩ := henc (s i)
+    ⟨⟨x, hx⟩⟩
+  have hc : (Fintype.card (((i : ι) → enc.Sharing (s i)) × R) : K) ≠ 0 :=
+    Nat.cast_ne_zero.mpr Fintype.card_ne_zero
+  rw [leakages, sum_sigma, ← sum_leakWeight L p]
+  refine sum_congr rfl fun P hP => ?_
+  have hs : ∑ v, (count (G.secretObs enc P s) v : K) =
+      Fintype.card (((i : ι) → enc.Sharing (s i)) × R) := by exact_mod_cast sum_count _
+  rw [sum_congr rfl fun v _ => leakageLaw_eq s (mem_powerset.mp hP) v, ← mul_sum, ← sum_div, hs,
+    div_self hc, mul_one]
+
+/-- **The mean distance is the distance of the joint laws**, for `0 ≤ p ≤ 1`: `leakageDist` is the
+statistical distance between the joint laws of the leaking wires and of their values. -/
+theorem leakageDist_eq (h₀ : 0 ≤ p) (h₁ : p ≤ 1) (s s' : ι → V) :
+    leakageDist G enc L p s s' =
+      (∑ x ∈ leakages V L, |leakageLaw G enc L p s x - leakageLaw G enc L p s' x|) / 2 := by
+  rw [leakages, sum_sigma, sum_div]
+  refine sum_congr rfl fun P hP => ?_
+  rw [statDist, ← mul_div_assoc, mul_sum]
+  congr 1
+  refine sum_congr rfl fun v _ => ?_
+  rw [leakageLaw_eq s (mem_powerset.mp hP), leakageLaw_eq s' (mem_powerset.mp hP), ← mul_sub,
+    abs_mul, abs_of_nonneg (leakWeight_nonneg L P h₀ h₁)]
+
+/-- If `P` is not a failure set, the probability of each leakage with the wires `P` is the same for
+all secrets. -/
+theorem leakageLaw_eq_of_not_isFailureSet [Nonempty R] (henc : enc.IsSurjective) {P : Finset W}
+    (hP : P ⊆ L) (h : ¬ IsFailureSet G enc P) (s s' : ι → V) (v : P → V) :
+    leakageLaw G enc L p s ⟨P, v⟩ = leakageLaw G enc L p s' ⟨P, v⟩ := by
+  have (a : ι → V) (i : ι) : Nonempty (enc.Sharing (a i)) :=
+    let ⟨x, hx⟩ := henc (a i)
+    ⟨⟨x, hx⟩⟩
+  have hc (a : ι → V) : (Fintype.card (((i : ι) → enc.Sharing (a i)) × R) : K) ≠ 0 :=
+    Nat.cast_ne_zero.mpr Fintype.card_ne_zero
+  simp only [IsFailureSet, not_exists, not_not] at h
+  rw [leakageLaw_eq s hP, leakageLaw_eq s' hP, (div_eq_div_iff (hc s) (hc s')).mpr]
+  exact_mod_cast h s s' v
+
+/-- **The simulator.** For a `(p, ε)`-random probing secure gadget, one law `q` of leakages exists
+that does not depend on the secrets, and the leakage of each secret has a statistical distance of
+at most `ε` from `q`. This is the form of Belaïd et al. (2020), Definition 5. The law `q` is the
+leakage for a fixed secret. It is exact for each set of wires that is not a failure set. The
+theorem says nothing about the time that a simulator uses. -/
+theorem IsRandomProbingSecure.exists_simulator [Nonempty V] [Nonempty R] (henc : enc.IsSurjective)
+    (h₀ : 0 ≤ p) (h₁ : p ≤ 1) (h : IsRandomProbingSecure G enc L p ε) :
+    ∃ q : Leakage W V → K, (∀ x, 0 ≤ q x) ∧ ∑ x ∈ leakages V L, q x = 1 ∧
+      (∀ s, ∀ P ⊆ L, ¬ IsFailureSet G enc P → ∀ v : P → V,
+        leakageLaw G enc L p s ⟨P, v⟩ = q ⟨P, v⟩) ∧
+      ∀ s, (∑ x ∈ leakages V L, |leakageLaw G enc L p s x - q x|) / 2 ≤ ε := by
+  obtain ⟨c⟩ := ‹Nonempty V›
+  refine ⟨leakageLaw G enc L p fun _ => c, leakageLaw_nonneg h₀ h₁ _, sum_leakageLaw henc _,
+    fun s P hP hn v => leakageLaw_eq_of_not_isFailureSet henc hP hn _ _ v, fun s => ?_⟩
+  rw [← leakageDist_eq h₀ h₁]
+  exact h.leakageDist_le henc h₀ h₁ s _
 
 end Distance
 
@@ -347,7 +528,9 @@ theorem isFailureSet_of_inputs [Nontrivial V] [Nonempty R] {G : Gadget ι κ nI 
   exact Nat.mul_ne_zero Fintype.card_ne_zero Fintype.card_ne_zero h
 
 /-- A gadget with `n + 1` input shares that is `n`-probing secure has the amplification order
-`n + 1` when the wires of the shares of one input can leak. These wires give the secret. -/
+`n + 1` when the wires `a j` of all shares of one input can leak. These wires give the secret. The
+decoder must be surjective, the value type must have two or more values, and the type `R` of the
+random values must not be empty. -/
 theorem hasAmplificationOrder_of_isProbingSecure {n : ℕ} [Nontrivial V] [Nonempty R]
     {G : Gadget ι κ (n + 1) nO V R W} {enc : Encoding (n + 1) V} (henc : enc.IsSurjective)
     (h : IsProbingSecure G enc n) (i : ι) (a : Fin (n + 1) → W)
@@ -373,7 +556,8 @@ open Cslib.Circuits
 
 variable {σ : Signature.{0}}
 
-/-- The wires of the program of a masked circuit: the circuit inputs and the gates. The constant
+/-- The wires of the program of a masked circuit: the circuit inputs and the gates. Each identifier
+of the program is in the set one time, also if more than one gate reads its value. The constant
 wire `none` of the gadget is not in the set. -/
 def wires (c : MaskedCircuit σ ι κ nI nO) : Finset (Option (Wire c.inputCount c.size)) :=
   univ.map Function.Embedding.some
@@ -415,7 +599,8 @@ theorem failureFn_univ [CommRing K] (c : MaskedCircuit σ ι κ nI nO)
 
 /-- **The amplification order of a complete circuit.** A circuit with `n + 1` input shares that
 is `n`-probing secure has exactly the amplification order `n + 1`. The input wires of the shares
-of one input give the secret. -/
+of one input give the secret. The circuit must have one or more inputs, the value type must have
+two or more values, and the decoder must be surjective. -/
 theorem hasAmplificationOrder {n : ℕ} [Nonempty ι] [Nontrivial V]
     {c : MaskedCircuit σ ι κ (n + 1) nO} (hc : c.Complete) {I : Interpretation σ V}
     {enc : Encoding (n + 1) V} (henc : enc.IsSurjective)

@@ -27,6 +27,12 @@ Let `F` be a family of wire sets: the sets for which a simulation fails. The fai
 coefficient `c i` is the number of the sets of size `i` in `F`. The probability that the set of
 the leaking wires is in `F` is the failure function `f p = ∑ i, c i * p ^ i * (1 - p) ^ (s - i)`.
 
+The algebraic identities of this file are correct for each element `p` of a commutative ring. The
+interpretation as a probability needs an ordered field and `0 ≤ p ≤ 1`.
+
+The type `W` can be a type of labels. A paper can count a value more than one time, for example when
+a wire has copies. Then `W` has one label for each copy, and `F` examines the wires of the labels.
+
 This file has the theory that does not depend on a gadget. The file
 `Masking.RandomProbing.Security` applies it to the security of a gadget, and the file
 `Masking.RandomProbing.Composability` applies it to composition.
@@ -43,10 +49,13 @@ This file has the theory that does not depend on a gadget. The file
   failure sets.
 * `Masking.failureFn_le_choose`: the bound with binomial coefficients when no set of at most `t`
   wires is a failure set.
-* `Masking.failureFn_mono_prob`: the failure function increases with `p` when the family is
-  closed under supersets.
-* `Masking.HasAmplificationOrder.le_failureFn`, `Masking.HasAmplificationOrder.failureFn_le`:
-  the failure function is `c d * p ^ d` plus a term of the order `p ^ (d + 1)`.
+* `Masking.failureFn_mono_prob`: the failure function does not decrease with `p` when the family
+  is closed under supersets.
+* `Masking.HasAmplificationOrder.le_failureFn`, `Masking.HasAmplificationOrder.failureFn_le`: for
+  `0 ≤ p ≤ 1`, the failure function is at least `c d * p ^ d * (1 - p) ^ (s - d)` and at most
+  `c d * p ^ d + 2 ^ s * p ^ (d + 1)`. Over the real numbers, these two inequalities say that
+  `c d * p ^ d` is the leading term near zero.
+* `Masking.failureCoeff_disjSum`, `Masking.failureFn_disjSum`: two disjoint sets of wires.
 * `Masking.failureFn_disjSum_le`: the union bound for two independent sets of leaking wires.
 
 ## References
@@ -74,7 +83,8 @@ def failureCoeff (F : Finset W → Prop) [DecidablePred F] (L : Finset W) (i : �
 def failureFn [CommRing K] (F : Finset W → Prop) [DecidablePred F] (L : Finset W) (p : K) : K :=
   ∑ i ∈ range (L.card + 1), (failureCoeff F L i : K) * p ^ i * (1 - p) ^ (L.card - i)
 
-/-- The probability that `P` is the set of the leaking wires of `L`. -/
+/-- For `P ⊆ L`, the probability that `P` is the set of the leaking wires of `L`. The value has no
+meaning if `P` is not a subset of `L`. The sums of this file use the subsets of `L` only. -/
 def leakWeight [CommRing K] (L P : Finset W) (p : K) : K :=
   p ^ P.card * (1 - p) ^ (L.card - P.card)
 
@@ -112,6 +122,48 @@ theorem failureCoeff_map (F : Finset W₂ → Prop) [DecidablePred F] (e : W₁ 
   unfold failureCoeff
   rw [powersetCard_map, filter_map, card_map]
   rfl
+
+/-- The failure coefficients for two disjoint sets of wires: take the sum over the leaking wires
+`P₂` of the second set. -/
+theorem failureCoeff_disjSum [DecidableEq W₁] [DecidableEq W₂] (F : Finset (W₁ ⊕ W₂) → Prop)
+    [DecidablePred F] (L₁ : Finset W₁) (L₂ : Finset W₂) (i : ℕ) :
+    failureCoeff F (L₁.disjSum L₂) i = ∑ P₂ ∈ L₂.powerset,
+      if P₂.card ≤ i then failureCoeff (fun P₁ => F (P₁.disjSum P₂)) L₁ (i - P₂.card) else 0 := by
+  unfold failureCoeff
+  rw [card_eq_sum_card_fiberwise (f := toRight) (t := L₂.powerset)]
+  · refine sum_congr rfl fun P₂ hP₂ => ?_
+    split
+    · next hi =>
+      refine card_nbij' toLeft (fun P₁ => P₁.disjSum P₂) ?_ ?_ ?_ ?_
+      · intro P hP
+        obtain ⟨hP, hr⟩ := mem_filter.mp hP
+        obtain ⟨hP, hF⟩ := mem_filter.mp hP
+        obtain ⟨hs, hc⟩ := mem_powersetCard.mp hP
+        have hd : P.toLeft.disjSum P₂ = P := hr ▸ toLeft_disjSum_toRight
+        have hc' := congrArg card hd
+        rw [card_disjSum, hc] at hc'
+        refine mem_filter.mpr ⟨mem_powersetCard.mpr ⟨(subset_disjSum.mp hs).1, by omega⟩, ?_⟩
+        rwa [hd]
+      · intro P₁ hP₁
+        obtain ⟨hP₁, hF⟩ := mem_filter.mp hP₁
+        obtain ⟨hs, hc⟩ := mem_powersetCard.mp hP₁
+        refine mem_filter.mpr ⟨mem_filter.mpr ⟨mem_powersetCard.mpr
+          ⟨disjSum_mono hs (mem_powerset.mp hP₂), ?_⟩, hF⟩, toRight_disjSum⟩
+        rw [card_disjSum, hc]
+        omega
+      · intro P hP
+        obtain ⟨_, hr⟩ := mem_filter.mp hP
+        exact hr ▸ toLeft_disjSum_toRight
+      · intro P₁ _
+        exact toLeft_disjSum
+    · next hi =>
+      refine card_eq_zero.mpr (filter_eq_empty_iff.mpr fun P hP hr => hi ?_)
+      have hc := (mem_powersetCard.mp (mem_filter.mp hP).1).2
+      rw [← hr, ← hc]
+      exact card_toRight_le
+  · intro P hP
+    exact mem_powerset.mpr
+      (subset_disjSum.mp (mem_powersetCard.mp (mem_filter.mp hP).1).1).2
 
 end Coeff
 
@@ -231,7 +283,7 @@ theorem failureFn_nonneg (h₀ : 0 ≤ p) (h₁ : p ≤ 1) : 0 ≤ failureFn F L
   · exact leakWeight_nonneg L P h₀ h₁
   · exact le_rfl
 
-/-- A larger family has a larger failure function. -/
+/-- The failure function does not decrease when the family becomes larger. -/
 theorem failureFn_mono (h₀ : 0 ≤ p) (h₁ : p ≤ 1) (h : ∀ P ⊆ L, F P → F' P) :
     failureFn F L p ≤ failureFn F' L p := by
   simp only [failureFn_eq_sum]
@@ -250,6 +302,17 @@ theorem failureFn_le_one (h₀ : 0 ≤ p) (h₁ : p ≤ 1) : failureFn F L p ≤
   simp only [ite_true]
   exact (sum_leakWeight L p).le
 
+/-- If the empty set is not a failure set and `p < 1`, the failure function is smaller than one:
+with a positive probability, no wire leaks. -/
+theorem failureFn_lt_one (h₀ : 0 ≤ p) (h₁ : p < 1) (h : ¬ F ∅) : failureFn F L p < 1 := by
+  rw [failureFn_eq_sum, ← sum_leakWeight L p]
+  refine sum_lt_sum (fun P _ => ?_) ⟨∅, empty_mem_powerset L, ?_⟩
+  · split
+    · exact le_rfl
+    · exact leakWeight_nonneg L P h₀ h₁.le
+  · rw [ite_eq_right h, leakWeight, card_empty, pow_zero, one_mul]
+    exact pow_pos (sub_pos.mpr h₁) _
+
 omit [LinearOrder K] [IsStrictOrderedRing K] in
 /-- When each set is in the family, the failure probability is one. -/
 theorem failureFn_eq_one (h : ∀ P ⊆ L, F P) : failureFn F L p = 1 := by
@@ -258,8 +321,8 @@ theorem failureFn_eq_one (h : ∀ P ⊆ L, F P) : failureFn F L p = 1 := by
   simp only [ite_true]
   exact sum_leakWeight L p
 
-/-- For a family that is closed under supersets, the failure function increases with the
-leakage probability. -/
+/-- For a family that is closed under supersets, the failure function does not decrease when the
+leakage probability increases. -/
 theorem failureFn_mono_prob [DecidableEq W] {q : K} (h₀ : 0 ≤ p) (hpq : p ≤ q) (h₁ : q ≤ 1)
     (hF : ∀ P Q, P ⊆ Q → F P → F Q) : failureFn F L p ≤ failureFn F L q := by
   revert F

@@ -32,6 +32,7 @@ public import Masking.RandomProbing.Composability
 public import Masking.RandomProbing.Gadgets
 public import Masking.RandomProbing.GoubinWires
 public import Masking.RandomProbing.GoubinExact
+public import Masking.RandomProbing.GoubinSNIExact
 
 /-!
 # Masking
