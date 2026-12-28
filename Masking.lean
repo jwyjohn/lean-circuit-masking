@@ -56,6 +56,21 @@ public import Masking.Gadgets.Mult
 public import Masking.Gadgets.Goubin
 public import Masking.Gadgets.BCZSimulation
 public import Masking.Gadgets.HighOrderB2A
+public import Masking.Robust.Notions
+public import Masking.Robust.Relations
+public import Masking.Robust.Circuit
+public import Masking.Robust.Linear
+public import Masking.Robust.FirstOrder
+public import Masking.Robust.MultDefs
+public import Masking.Robust.Mult
+public import Masking.Robust.Composition
+public import Masking.Robust.And3
+public import Masking.Robust.Transition
+public import Masking.Robust.ConeTrace
+public import Masking.Robust.HPC2Coupling
+public import Masking.Robust.HPC2
+public import Masking.Robust.WireMap
+public import Masking.Robust.And3Flat
 
 public import Masking.Gadgets.Coron17.Program
 public import Masking.Gadgets.Coron17.Values
