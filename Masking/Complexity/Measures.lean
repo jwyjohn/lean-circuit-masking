@@ -20,21 +20,26 @@ This file defines the cost measures of a straight-line program and of a masked c
 * `Masking.countOps p pred`: the number of gates whose operation satisfies `pred`.
 * `Masking.weightedSize p cost`: the sum of the costs of all gates.
   With the cost one for each gate, this is the gate count.
-* `Masking.weightedDepth p cost`: the largest sum of costs on a path. This is parallel time.
-  With the cost one for non-linear gates only, this is the multiplicative depth.
+* `Masking.weightedDepth p cost`: the maximum weighted depth over all gates, including
+  unused gates. Charging only AND gates in the Boolean basis gives AND depth.
 * `Masking.evalTimed`: evaluation in the cost monad `TimeM` of CSLib.
   Its time is `weightedSize` (`Masking.evalTimed_time`).
 
 ## Space
 
-* `Masking.IsLiveAt p outs t w`: the wire `w` has a value before step `t`, and a later step or
-  an output uses this value.
-* `Masking.width p outs`: the largest number of live wires. This is the number of registers
-  that a sequential evaluation in the given sequence needs.
+* `Masking.IsLiveAt p outs t w`: the wire `w` has a value before step `t`. An output or
+  a gate at step `t` or later uses this value.
+* `Masking.width p outs`: the peak number of live wires at step boundaries in this
+  program order, including the boundary after the last gate.
 
 ## Randomness
 
-* `Masking.MaskedCircuit.randCount`: the number of random values.
+* `Masking.MaskedCircuit.randCount`: the number of declared random values, including
+  unused ones. A uniform word supplies `k` random bits at width `k`. The count excludes
+  randomness used to share the inputs.
+
+The gate count `MaskedCircuit.size` includes constants and unused gates.
+Inputs, allocation, wire aliases and output selection cost no gates.
 
 The same measures are available for a masked circuit in the namespace `Masking.MaskedCircuit`.
 -/
@@ -97,7 +102,7 @@ instance IsLiveAt.decidable (p : Program σ n g) (outs : Finset (Wire n g)) (t :
 def liveCount (p : Program σ n g) (outs : Finset (Wire n g)) (t : ℕ) : ℕ :=
   (Finset.univ.filter (IsLiveAt p outs t)).card
 
-/-- The largest number of live wires. -/
+/-- The peak number of live wires at the `g + 1` boundaries of this program. -/
 def width (p : Program σ n g) (outs : Finset (Wire n g)) : ℕ :=
   (Finset.range (g + 1)).sup (liveCount p outs)
 
@@ -265,7 +270,7 @@ def depth (c : MaskedCircuit σ ι κ nI nO) (cost : σ.Op → ℕ) : ℕ :=
 def outSet [Fintype κ] (c : MaskedCircuit σ ι κ nI nO) : Finset (Wire c.inputCount c.size) :=
   Finset.eraseNone ((Finset.univ : Finset (κ × Fin nO)).image fun p => c.out p.1 p.2)
 
-/-- The number of registers that a sequential evaluation needs. -/
+/-- The peak number of live wires at step boundaries in the given program order. -/
 def width [Fintype κ] (c : MaskedCircuit σ ι κ nI nO) : ℕ :=
   Masking.width c.program c.outSet
 
@@ -281,18 +286,17 @@ end MaskedCircuit
 
 /-! ### Standard cost functions for the word-level basis -/
 
-/-- The number of gates that are not affine over `GF(2)`: the cost for Boolean masking. -/
+/-- Charge one gate per operation symbol outside the fixed list `WordOp.IsXorAffine`. -/
 def MaskedCircuit.xorNonlinearCount {ι κ : Type*} {nI nO k : ℕ}
     (c : MaskedCircuit (wordSignature k) ι κ nI nO) : ℕ :=
   c.countOps fun op => !op.IsXorAffine
 
-/-- The number of gates that are not affine over `ℤ / 2 ^ k`: the cost for arithmetic
-masking. -/
+/-- Charge one gate per operation symbol outside the fixed list `WordOp.IsAddAffine`. -/
 def MaskedCircuit.addNonlinearCount {ι κ : Type*} {nI nO k : ℕ}
     (c : MaskedCircuit (wordSignature k) ι κ nI nO) : ℕ :=
   c.countOps fun op => !op.IsAddAffine
 
-/-- The number of AND gates of a bit-level circuit: the multiplicative complexity. -/
+/-- The number of AND gates in this Boolean program. -/
 def MaskedCircuit.andCount {ι κ : Type*} {nI nO : ℕ}
     (c : MaskedCircuit boolSignature ι κ nI nO) : ℕ :=
   c.countOps fun op => !op.IsXorAffine

@@ -14,6 +14,7 @@ Each item has a label. The label tells how the item was examined.
 | **V** | The page or the file was opened and read. |
 | **S** | The item comes from a search result, because the primary page refused access. |
 | **M** | The item comes from memory. It was not confirmed. |
+| **D** | The item is a derivation of this project. “Checked in Lean” refers to the named kernel evidence. |
 
 Limits of the search:
 
@@ -32,7 +33,7 @@ Three developments from late 2026 change the situation:
 2. **FreeHold (Rocq, September to December 2026)** has a gate-level probing model with glitches and transitions. It has DOM and HPC gadgets for each order, binary composition theorems, and a compiler theorem for each straight-line circuit over GF(2).
 3. **ePrint 2026/2510 (Rocq)** proves that a model of the Jasmin compiler keeps `d`-NI, `d`-SNI, and `d`-PINI. (S)
 
-**What stays open.** The search found no machine-checked proof, in any proof assistant, of:
+The search of this project found no earlier machine-checked proof of the following items.
 
 - the conversions of Goubin (B2A or A2B);
 - a conversion between Boolean masking and arithmetic masking at a high order;
@@ -201,7 +202,7 @@ Two corrections to common lists:
 
 ## 8. Gaps: no machine-checked proof found
 
-1. **Goubin B2A:** the affine property for each word size, and the security statement (probing secure, not NI) at the gate level.
+1. **Corrected:** Goubin B2A has the affine property in the second argument and order-one probing security at every width. The negative order-one NI result assumes at least two bits (D, checked in Lean by `goubinPhi_isXorAffine`, `goubinB2A_isProbingSecure` and `goubinB2A_not_isNI`).
 2. **Goubin A2B:** correctness or security.
 3. **A high-order conversion** for each `n` and `k`: Coron, Großschädl, Vadnala 2014; Coron 2017; Bettale, Coron, Zeitoun 2018; a B2A for a prime modulus; a table A2B.
 4. **A mixed word-level model:** one circuit model in which the same wires carry XOR and addition modulo `2^k`, with the probing notions. The other models use one group, or they put GF(2) and `Z/p` in different files.
@@ -214,7 +215,7 @@ Two corrections to common lists:
 11. **Reductions for random probing and noisy leakage** at a general order.
 12. **A relation between PF-PINI and PINI.**
 
-The items 1, 2, 3, and 6 had no result at all outside this repository.
+The search of this project found no earlier machine-checked results for items 1, 2, 3 and 6.
 
 ## 9. Relation to this framework
 
@@ -222,11 +223,11 @@ The items 1, 2, 3, and 6 had no result at all outside this repository.
 | --- | --- | --- | --- |
 | System | Lean 4, Mathlib, CSLib | Lean 4, Mathlib, CSLib | Rocq |
 | Circuit model | Gate-level straight-line programs (CSLib `Program`) with a builder | A function to a `PMF` over traces | Gate-level circuits with registers |
-| Probability | Counting (`SameDist`), decidable | `PMF` | Counting |
+| Probability | Counting on nonempty finite spaces. `SameDist` has a decision procedure given finite enumerations and decidable equality on results. | `PMF` | Counting |
 | Share structure | Words of `k` bits with XOR **and** addition on the same wires; bits; `ZMod q` | One finite group or ring | GF(2); `Z/pZ` in a different file |
 | Notions | Probing, NI, SNI, PINI | Probing, NI, SNI, PINI | Probing, NI, SNI, PINI, with glitches and transitions |
-| Conversions | Goubin B2A and A2B; the high-order B2A of Bettale, Coron, and Zeitoun | None | None |
-| Cost theorems | Gate counts, randomness counts, depth, width | None | None |
+| Conversions | Two-share Goubin B2A and A2B at order one. BCZ correctness and SNI at order `n - 1` for `n ≥ 1`. | None | None |
+| Cost theorems | Gate counts, declared random inputs, depth over all gates and peak live wires in program order | None | None |
 | Glitches and transitions | None | None (a plan) | Yes |
 
 Thus the items 1 to 4 and 7 of Section 8 are the area where this framework is different.

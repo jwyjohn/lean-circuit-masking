@@ -13,27 +13,31 @@ import Mathlib.Tactic.FinCases
 /-!
 # Goubin's first-order conversions
 
-Goubin (CHES 2001) gave the first secure conversions between Boolean masking and arithmetic
-masking with two shares.
+Goubin (CHES 2001) gave conversions between Boolean and arithmetic masking with two shares.
+Both circuits preserve the secret at every width. For a uniform input sharing and an
+independent uniform word, each individual wire has a secret-independent distribution.
 
 ## Boolean to arithmetic
 
 The secret is `x = x' ⊕ r`. The result is `A` with `x = A + r`, thus `A = (x' ⊕ r) - r`.
 The function `Φ x' r = (x' ⊕ r) - r` is XOR-affine in `r` (`Masking.goubinPhi_isXorAffine`).
-Thus `Φ x' r = Φ x' γ ⊕ Φ x' (γ ⊕ r) ⊕ x'` for each `γ`. With a random `γ`, no intermediate
-value depends on the secret. The cost is 7 gates for each word size.
+Thus `Φ x' r = Φ x' γ ⊕ Φ x' (γ ⊕ r) ⊕ x'` for each `γ`.
+The circuit uses five XOR gates, two subtraction gates and one fresh word at every width.
 
 ## Arithmetic to Boolean
 
 The secret is `x = A + r`. The result is `x'` with `x = x' ⊕ r`.
-The algorithm computes the carries of the addition. The cost is `5 * k + 5` gates.
+The circuit computes the carries of the addition. It uses one fresh word and
+`10 + 5 * (k - 1)` gates with natural subtraction. This is `5 * k + 5` for positive
+widths. At widths zero and one the loop has no iterations.
 
 ## Main definitions
 
 * `Masking.goubinPhi`: the function `Φ`. Coron names it `Ψ`.
 * `Masking.goubinB2A k`: the circuit of the Boolean to arithmetic conversion.
 * `Masking.goubinA2B k`: the circuit of the arithmetic to Boolean conversion.
-* `Masking.goubinSNI k`: the strongly non-interfering variant of Coron (CHES 2017).
+* `Masking.goubinSNI k`: Coron's variant (CHES 2017) has order-one SNI at every width.
+  It uses nine gates and two fresh words.
 
 ## References
 
@@ -123,7 +127,8 @@ theorem isXorAffine_xor_add (x : BitVec k) : IsXorAffine (fun r : BitVec k => (x
   cases x.getLsbD i <;> cases BitVec.carry i (x ^^^ a) a false <;>
     cases BitVec.carry i (x ^^^ b) b false <;> rfl
 
-/-- For a width of three or more bits, `Φ` is not XOR-affine in its first argument. -/
+/-- At widths of at least three bits, some `r` makes `x ↦ Φ x r` fail XOR affinity.
+At `r = 0` this map is the identity. -/
 theorem not_isXorAffine_goubinPhi_left (hk : 3 ≤ k) :
     ¬ ∀ r : BitVec k, IsXorAffine (fun x => goubinPhi x r) := by
   intro h
@@ -170,7 +175,7 @@ theorem goubinB2A_buildOk (k : ℕ) : MaskedCircuit.buildOk 1 2 2 1 1 (goubinB2A
 theorem goubinB2A_size (k : ℕ) : (goubinB2A k).size = 7 := by
   rfl
 
-/-- The circuit has two gates that are not affine over `GF(2)`: the two subtractions. -/
+/-- The Boolean masking count charges the two subtraction symbols at every width. -/
 theorem goubinB2A_xorNonlinearCount (k : ℕ) : (goubinB2A k).xorNonlinearCount = 2 := by
   rfl
 
@@ -248,7 +253,7 @@ private theorem goubinB2A_values (x : Fin 1 → Fin 2 → BitVec k) (ρ : Fin 1 
   have h := h.gate .sub [7, 6] rfl (by simp)
   exact h.gate .xor [8, 5] rfl (by simp)
 
-/-- The value of the first output share. -/
+/-- The output tuple consists of the converted share and the original second share. -/
 theorem goubinB2A_output (k : ℕ) (x : Fin 1 → Fin 2 → BitVec k) (γ : Fin 1 → BitVec k) :
     ((goubinB2A k).toGadget (wordInterp k)).output x γ 0 =
       ![(x 0 0 ^^^ x 0 1) - x 0 1, x 0 1] := by
@@ -269,7 +274,8 @@ theorem goubinB2A_implements (k : ℕ) :
 private abbrev Binary (k : ℕ) := BitVec k → BitVec k → BitVec k
 private abbrev Ternary (k : ℕ) := BitVec k → BitVec k → BitVec k → BitVec k
 
-/-- The second share and the fresh word are independent uniform words. -/
+/-- Compare the law of one wire across secrets. The second share and the fresh word
+are independent uniform words. The function `first` recovers the first share. -/
 private def Safe (first : Binary k) (f : Ternary k) : Prop :=
   ∀ s s' : BitVec k,
     SameDist (fun p : BitVec k × BitVec k => f (first s p.1) p.1 p.2)
@@ -422,7 +428,8 @@ theorem goubinB2A_isProbingSecure (k : ℕ) :
   exact ⟨fun h => by rw [← h]; simp [BitVec.xor_assoc],
     fun h => by rw [h]; simp [BitVec.xor_assoc]⟩
 
-/-- Simulation gives, for each random value, a random value with the same probed values. -/
+/-- For inputs that agree on the simulator's shares, each tape for the first input
+has a matching tape for the second input with the same probed values. -/
 private theorem exists_rand_of_simulatable {ι κ V R W : Type*} {nI nO : ℕ} [Fintype R]
     [DecidableEq V] {G : Gadget ι κ nI nO V R W} {P : Finset W} {S : ι → Finset (Fin nI)}
     (h : Simulatable (G.obs P) S) {x x' : ι → Fin nI → V} (hx : AgreeOn S x x') (r : R) :
@@ -437,8 +444,7 @@ private theorem not_mem_or_of_card_le_one {α : Type*} {B : Finset α} (hB : B.c
   push Not at h
   exact hab (Finset.card_le_one.mp hB a h.1 b h.2)
 
-/-- Goubin's conversion is not non-interfering: the output share `A` uses the two input
-shares. This is the reason for the variant `goubinSNI`. -/
+/-- At widths of at least two bits, the two-share conversion fails NI at order one. -/
 theorem goubinB2A_not_isNI (k : ℕ) (hk : 2 ≤ k) :
     ¬ IsNI ((goubinB2A k).toGadget (wordInterp k)) 1 := by
   intro h
@@ -487,7 +493,7 @@ def goubinU (A r : BitVec k) : ℕ → BitVec k
   | 0 => 0
   | i + 1 => ((goubinU A r i &&& (A ^^^ r)) ^^^ (A &&& r)) <<< 1
 
-/-- After `k - 1` steps, the carry recursion gives the carries of the addition. -/
+/-- After any `m` steps with `k ≤ m + 1`, the recursion gives the carries of the addition. -/
 theorem add_eq_xor_goubinU (A r : BitVec k) (m : ℕ) (hm : k ≤ m + 1) :
     A + r = A ^^^ r ^^^ goubinU A r m := by
   have carry (i n : ℕ) (hi : i < k) (hin : i ≤ n) :
@@ -904,7 +910,7 @@ theorem goubinA2B_buildOk (k : ℕ) : MaskedCircuit.buildOk 1 2 2 1 1 (goubinA2B
   simp [Word.Valid, show z < 3 + u.size from hz]
   exact Nat.lt_of_lt_of_le (by decide : 1 < 3) (Nat.le_add_right _ _)
 
-/-- The cost is `5 * k + 5` gates: it is linear in the word size. -/
+/-- At positive width the count `10 + 5 * (k - 1)` simplifies to `5 * k + 5` gates. -/
 theorem goubinA2B_size (k : ℕ) (hk : 1 ≤ k) : (goubinA2B k).size = 5 * k + 5 := by
   obtain ⟨z, u, e, h, _⟩ := bodyA2B_run k
   change (goubinA2BBody k).run'.2.size = _

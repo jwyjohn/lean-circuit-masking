@@ -13,8 +13,10 @@ public import Masking.Security.Relations
 
 ## Share-wise gadgets
 
-An operation that is affine for the encoding has a share-wise gadget: gate `j` uses share `j`
-of each input only. A share-wise gadget is NI and PINI for each order. It uses no randomness.
+In both gadgets below, gate `j` reads only share `j` of each input and supplies output
+position `j`. Both gadgets use `n` gates and no fresh words. They are NI and PINI at
+every order. For an affine operation with a constant term, the shares of that term
+must decode to the constant.
 
 * `Masking.xorGadget n k`: the XOR of two Boolean sharings.
 * `Masking.addGadget n k`: the sum of two arithmetic sharings.
@@ -23,10 +25,15 @@ of each input only. A share-wise gadget is NI and PINI for each order. It uses n
 
 A refresh gadget gives a new sharing of the same secret.
 
-* `Masking.refreshMasks n k`: the refresh with `n - 1` random values. It is NI for each order.
-  It is not SNI for three or more shares.
-* `Masking.fullRefresh n k`: the refresh with `n * (n - 1) / 2` random values.
-  It is `(n - 1)`-SNI.
+* `Masking.refreshMasks n k` uses `2 * (n - 1)` XOR gates and `n - 1` random words.
+  It is NI and PINI at every order. At positive width it fails SNI at order two
+  for three shares. The private lemma covers every `n ≥ 2` at that order.
+* `Masking.fullRefresh n k` uses `n * (n - 1)` XOR gates and `n * (n - 1) / 2` random
+  words. It is SNI at order `n - 1`.
+
+Build checks, sizes and decoded correctness hold for every share count and width.
+Subtraction on natural numbers gives order zero for the full refresh at zero and
+one shares. Both refresh circuits have no gates in these cases.
 
 ## References
 
@@ -237,7 +244,8 @@ theorem xorGadget_isNI (n k t : ℕ) : IsNI ((xorGadget n k).toGadget (wordInter
 theorem xorGadget_isPINI (n k t : ℕ) : IsPINI ((xorGadget n k).toGadget (wordInterp k)) t := by
   exact (xor_spec n k).pini t
 
-/-- Simulation gives, for each random value, a random value with the same probed values. -/
+/-- For inputs that agree on the simulator's shares, each tape for the first input
+has a matching tape for the second input with the same probed values. -/
 private theorem exists_rand_of_simulatable {ι κ V R W : Type*} {nI nO : ℕ} [Fintype R]
     [DecidableEq V] {G : Gadget ι κ nI nO V R W} {P : Finset W} {S : ι → Finset (Fin nI)}
     (h : Simulatable (G.obs P) S) {x x' : ι → Fin nI → V} (hx : AgreeOn S x x') (r : R) :
@@ -251,7 +259,7 @@ private theorem one_ne_zero_word {k : ℕ} (hk : 1 ≤ k) : (1 : BitVec k) ≠ 0
   have hp : 1 < 2 ^ k := Nat.one_lt_two_pow (by omega)
   simp [Nat.mod_eq_of_lt hp] at h
 
-/-- The share-wise XOR is not SNI: one output share uses one share of each input. -/
+/-- With a positive share count and positive width, share-wise XOR fails SNI at order one. -/
 theorem xorGadget_not_isSNI (n k : ℕ) (hn : 1 ≤ n) (hk : 1 ≤ k) :
     ¬ IsSNI ((xorGadget n k).toGadget (wordInterp k)) 1 := by
   intro h
@@ -335,7 +343,8 @@ end Refresh
 
 open Word
 
-/-- One mask updates two wires. The two new wires cover all gates of the step. -/
+/-- Given two valid operands and a valid random port, one mask updates two wires.
+The two new wires cover all gates of the step. -/
 theorem run_maskPair {k N : ℕ} (s : Word.State k N) {base a b : ℕ}
     (hr : base + s.nextRand < N) (ha : a < N + s.size) (hb : b < N + s.size) :
     ∃ u v t y z, freshRand base s = (base + s.nextRand,u) ∧
@@ -587,8 +596,8 @@ private noncomputable def refreshEquiv {n k : ℕ} (x : Fin 1 → Fin (n+1) → 
     have e := congrFun (congrArg Subtype.val h) i.castSucc
     simpa [refresh_output] using e)
 
-/-- Each set of at most `n - 1` output shares of `RefreshMasks` is simulatable from no input
-shares: these output shares are uniform and independent. -/
+/-- Each set of at most `n - 1` output shares of `RefreshMasks` has the same joint
+distribution for every fixed input tuple. For `n ≤ 1` only the empty set qualifies. -/
 theorem refreshMasks_outputs_simulatable (n k : ℕ) (O : Finset (Fin 1 × Fin n))
     (hO : O.card ≤ n - 1) :
     Simulatable
@@ -724,7 +733,7 @@ private theorem refreshMasks_not_isSNI_two (n k : ℕ) (hk : 1 ≤ k) :
   exact congrArg (x 0 0 ^^^ ·)
     (Fin.snoc_castSucc (α := fun _ => BitVec k) (xorSum ρ) ρ (0 : Fin (n+1)))
 
-/-- `RefreshMasks` with three shares is not SNI for the order two. -/
+/-- At positive width, `RefreshMasks` with three shares fails SNI at order two. -/
 theorem refreshMasks_three_not_isSNI (k : ℕ) (hk : 1 ≤ k) :
     ¬ IsSNI ((refreshMasks 3 k).toGadget (wordInterp k)) 2 := by
   exact refreshMasks_not_isSNI_two 1 k hk

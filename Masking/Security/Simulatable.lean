@@ -13,10 +13,9 @@ The security notions for masked gadgets use perfect simulation.
 A simulator gets some input shares only. It must give the same distribution as the real
 observation.
 
-This file uses an equivalent definition without a simulator.
-An observation is simulatable from the shares in `S` when its distribution is the same for each
-two inputs that agree on `S`. The statement `simulatable_iff_exists_simulator` gives the
-equivalence with the definition that has a simulator.
+An observation is simulatable from `S` when its distribution agrees on any two full
+input tuples that agree on `S`. For inhabited share values,
+`simulatable_iff_exists_simulator` gives an equivalent definition with a simulator.
 
 ## Main definitions
 
@@ -34,7 +33,8 @@ variable {ι : Type*} {n : ℕ} {V R Ω Ω' : Type*}
 def AgreeOn (S : ι → Finset (Fin n)) (x x' : ι → Fin n → V) : Prop :=
   ∀ i, ∀ j ∈ S i, x i j = x' i j
 
-/-- The distribution of `obs x` (the randomness is uniform) depends only on the shares in `S`. -/
+/-- Compare observation counts on the full product of input shares. For a nonempty
+uniform tape, the observation law depends only on the shares in `S`. -/
 def Simulatable [Fintype R] [DecidableEq Ω] (obs : (ι → Fin n → V) → R → Ω)
     (S : ι → Finset (Fin n)) : Prop :=
   ∀ x x', AgreeOn S x x' → SameDist (obs x) (obs x')
@@ -139,8 +139,9 @@ theorem simulatable_empty_of_isUniform [Fintype Ω] {obs : (ι → Fin n → V) 
     (h : ∀ x, IsUniform (obs x)) : Simulatable obs (fun _ => ∅) := by
   exact fun x x' _ => (h x).sameDist (h x')
 
-/-- The equivalence with the definition that has a simulator.
-The simulator gets the shares in `S` and its own randomness. -/
+/-- For inhabited share values, agreement is equivalent to simulation from the shares
+in `S` and fresh randomness of type `R`. Filling the missing shares with `default`
+gives a total function. The theorem places no resource bound on this function. -/
 theorem simulatable_iff_exists_simulator [Inhabited V] (obs : (ι → Fin n → V) → R → Ω)
     (S : ι → Finset (Fin n)) :
     Simulatable obs S ↔
@@ -162,9 +163,7 @@ theorem simulatable_iff_exists_simulator [Inhabited V] (obs : (ι → Fin n → 
 /-- Simulation in two stages.
 The first stage `obs₁` is simulatable from `S`. For each fixed value of the first stage, the
 second stage `obs₂` has a distribution that depends only on the first stage.
-Then the pair of the two stages is simulatable from `S`.
-
-This is the common step of all composition proofs. -/
+Then the pair of the two stages is simulatable from `S` with a product tape. -/
 theorem Simulatable.bind {R' Ω'' : Type*} [Fintype R'] [DecidableEq Ω'']
     {obs₁ : (ι → Fin n → V) → R → Ω} {S : ι → Finset (Fin n)} (h₁ : Simulatable obs₁ S)
     (obs₂ : Ω → R' → Ω'') :

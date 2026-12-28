@@ -16,10 +16,14 @@ import Mathlib.Tactic.FinCases
 ## Main definitions
 
 * `Masking.iswMul n k`: the multiplication of Ishai, Sahai and Wagner on `k`-bit words with `n`
-  shares. The multiplication is the bitwise AND. The cost is `n ^ 2` AND gates and
-  `n * (n - 1) / 2` random values. The gadget is `(n - 1)`-SNI.
+  shares. The operation is bitwise AND, or `k` parallel Boolean products. The cost is
+  `n ^ 2` word ANDs, `2 * n * (n - 1)` word XORs and `n * (n - 1) / 2` fresh words.
+  Build, size and correctness hold for every `n` and `k`. SNI has order `n - 1`,
+  which is zero at zero and one shares.
 * `Masking.domAnd`: the first-order AND gadget with domain-oriented masking on bits.
-  It has two shares and one random bit.
+  It uses two shares, four AND gates, four XOR gates and one fresh bit. It satisfies
+  SNI and probing security at order one. The model counts gates and omits registers
+  and glitch behaviour.
 
 ## References
 
@@ -547,7 +551,8 @@ def blocked (O : Finset (Fin n)) : Tag n → Fin n
   | .product i _ => i
   | .masked i j _ => if i ∈ O then j else i
 
-/-- A free row absorbs the change of every observed output. -/
+/-- For fewer than `n` tags and outputs together, a free row gives a mask shift
+when the inputs agree on the requested shares. -/
 theorem coupling (P : Finset (Tag n)) (O : Finset (Fin n)) (h : P.card + O.card < n)
     (x y : Shares n k) (hx : AgreeOn (fun u => P.image (demand P u)) x y) :
     ∃ q : Shift n k, (∀ t ∈ P, Safe x y q t) ∧
@@ -610,6 +615,7 @@ abbrev Alloc (n r : ℕ) := Fin r → Fin n × Fin n
 def shifted (f : Alloc n r) (q : Shift n k) (ρ : Fin r → BitVec k) (u : Fin r) : BitVec k :=
   ρ u ^^^ q (f u).1 (f u).2
 
+/-- Turn a mask shift into a permutation of the random tapes for allocation `f`. -/
 def shiftEquiv (f : Alloc n r) (q : Shift n k) :
     (Fin r → BitVec k) ≃ (Fin r → BitVec k) :=
   Function.Involutive.toPerm (shifted f q) (by
@@ -1030,7 +1036,7 @@ theorem iswMul_size (n k : ℕ) : (iswMul n k).size + 2 * n = 3 * n * n := by
   simp only [iswMul, MaskedCircuit.build, et, ht.size, BuildState.empty, Nat.mul_assoc]
   omega
 
-/-- The cost is `n ^ 2` AND gates. -/
+/-- The Boolean masking count charges the `n ^ 2` word ANDs in this AND and XOR program. -/
 theorem iswMul_xorNonlinearCount (n k : ℕ) : (iswMul n k).xorNonlinearCount = n * n := by
   obtain ⟨ys, t, et, ht, _⟩ := ISW.run_body n k
   have h := congrArg (fun s : Word.State k (2 * n + n * (n - 1) / 2) =>
@@ -1054,7 +1060,8 @@ theorem iswMul_isSNI (n k : ℕ) : IsSNI ((iswMul n k).toGadget (wordInterp k)) 
   · rw [show n - 1 = 0 by omega]
     exact isSNI_zero _
 
-/-- Simulation gives, for each random value, a random value with the same probed values. -/
+/-- For inputs that agree on the simulator's shares, each tape for the first input
+has a matching tape for the second input with the same probed values. -/
 private theorem exists_rand_of_simulatable {ι κ V R W : Type*} {nI nO : ℕ} [Fintype R]
     [DecidableEq V] {G : Gadget ι κ nI nO V R W} {P : Finset W} {S : ι → Finset (Fin nI)}
     (h : Simulatable (G.obs P) S) {x x' : ι → Fin nI → V} (hx : AgreeOn S x x') (r : R) :
@@ -1069,8 +1076,9 @@ private theorem not_mem_or_of_card_le_one {α : Type*} {B : Finset α} (hB : B.c
   push Not at h
   exact hab (Finset.card_le_one.mp hB a h.1 b h.2)
 
-/-- A gadget with a wire that carries a product of share `i` of input 0 and share `j` of
-input 1, `i ≠ j`, is not PINI. The values `z` and `o` are a zero and a nonzero idempotent. -/
+/-- Assume distinct `z` and `o` with `f z o = z`, `f o z = z` and `f o o = o`.
+With nonempty randomness, a wire carrying `f` on distinct indices of the two inputs
+precludes PINI at order one. -/
 private theorem not_isPINI_of_cross {κ V R W : Type*} {n : ℕ} [Fintype κ] [Fintype R]
     [Nonempty R] [DecidableEq V] [DecidableEq W] {G : Gadget (Fin 2) κ n n V R W}
     (f : V → V → V) (z o : V) (hl : f z o = z) (hr : f o z = z) (hoo : f o o = o) (hne : z ≠ o)
@@ -1093,7 +1101,7 @@ private theorem not_isPINI_of_cross {κ V R W : Type*} {n : ℕ} [Fintype κ] [F
   · exact key i hm (by simp [hij.symm, hl])
   · exact key j hm (by simp [hij, hr])
 
-/-- The first gate of the ISW multiplication is the cross product of `a 0` and `b 1`. -/
+/-- With at least two shares, some ISW wire carries the bitwise product of `a 0` and `b 1`. -/
 private theorem iswMul_cross_wire (m k : ℕ) :
     ∃ w, ∀ x ρ, ((iswMul (m + 2) k).toGadget (wordInterp k)).wire w x ρ =
       x 0 0 &&& x 1 1 := by
@@ -1150,7 +1158,7 @@ private theorem iswMul_cross_wire (m k : ℕ) :
   rw [eb]
   exact (ht.old _ _ ha).trans (hv x ρ)
 
-/-- The ISW multiplication is not PINI: a cross product uses two share indices. -/
+/-- With at least two shares and positive width, ISW multiplication fails PINI at order one. -/
 theorem iswMul_not_isPINI (n k : ℕ) (hn : 2 ≤ n) (hk : 1 ≤ k) :
     ¬ IsPINI ((iswMul n k).toGadget (wordInterp k)) 1 := by
   obtain ⟨m, rfl⟩ : ∃ m, n = m + 2 := ⟨n - 2, by omega⟩
@@ -1266,7 +1274,7 @@ theorem domAnd_isSNI : IsSNI (domAnd.toGadget boolInterp) 1 := by
 theorem domAnd_isProbingSecure : IsProbingSecure (domAnd.toGadget boolInterp) (boolEncoding 2) 1 := by
   exact domAnd_isSNI.isProbingSecure (boolEncoding_isPrivate 1)
 
-/-- The gadget is not PINI: a cross-domain product uses two share indices. -/
+/-- The two-share Boolean gadget fails PINI at order one. -/
 theorem domAnd_not_isPINI : ¬ IsPINI (domAnd.toGadget boolInterp) 1 := by
   exact not_isPINI_of_cross and false true rfl rfl rfl (by decide) (i := 0) (j := 1) (by decide)
     (some (.gate (1 : Fin 8))) (fun _ _ => rfl)

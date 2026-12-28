@@ -134,7 +134,8 @@ theorem not_isPolyBounded_of_isThetaAtTop_two_pow {f : ℕ → ℕ}
   rintro ⟨d, hd⟩
   exact not_isPolyBounded_two_pow ⟨d, IsBigOAtTop.trans h.2 hd⟩
 
-/-- A linear correction preserves exponential growth after any starting index. -/
+/-- With positive leading coefficient `C`, a linear correction to `C * 2 ^ n`
+preserves exponential growth when the formula holds from index `N` onwards. -/
 theorem isThetaAtTop_two_pow_of_eventual_closed_form (T : ℕ → ℕ) (C a c N : ℕ) (hC : 0 < C)
     (h : ∀ n, N ≤ n → T n + a * n + c = C * 2 ^ n) : IsThetaAtTop T fun n => 2 ^ n := by
   rw [isThetaAtTop_iff, isBigOAtTop_iff, isBigOAtTop_iff]
@@ -160,7 +161,7 @@ theorem isThetaAtTop_two_pow_of_eventual_closed_form (T : ℕ → ℕ) (C a c N 
   have := Nat.le_mul_of_pos_left (2 ^ n) hC
   omega
 
-/-- A cost with the closed form `T n + a * n + c = C * 2 ^ n` has the order `2 ^ n`. -/
+/-- If `0 < C` and `T n + a * n + c = C * 2 ^ n` for positive `n`, then `T` has order `2 ^ n`. -/
 theorem isThetaAtTop_two_pow_of_closed_form (T : ℕ → ℕ) (C a c : ℕ) (hC : 0 < C)
     (h : ∀ n, 1 ≤ n → T n + a * n + c = C * 2 ^ n) : IsThetaAtTop T fun n => 2 ^ n := by
   exact isThetaAtTop_two_pow_of_eventual_closed_form T C a c 1 hC h

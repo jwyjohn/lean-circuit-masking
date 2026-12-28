@@ -28,15 +28,19 @@ Read these limits before you use a statement from the notes.
 - **Many primary sources refused automated access:** the IACR ePrint archive, the TCHES site, the Springer pages, the ACM library, and HAL. Thus many items come from abstracts, search results, theses, or later papers. The labels show this.
 - **The notes can contain errors.** Examine each item in its primary source before you cite it. Examine the items with the labels S and M first.
 - **A statement "the search found no …" is not a proof that the item does not exist.**
-- **The derivations of this project (label D) were examined by hand only.** They are not machine-checked, and they are not published results.
+- **Corrected:** D identifies a derivation of this project. “Checked in Lean” refers to the named theorem or example checked by the kernel. A compiled evaluation (`#guard` or `#eval`) checks only the stated cases. Other derivations are arguments on paper. These labels make no claim of publication.
 - **The field changes quickly.** The Lean 4 work on masking started in 2026, and some repositories change each day. Do the search again before you make a claim of priority.
 - The statements of open problems and the definitions are in our words. They are not quotations.
 
 ## The most important results
 
-1. The search found no machine-checked proof, in any proof assistant, of a conversion between Boolean masking and arithmetic masking, and none of a lower bound for masking.
+1. The search of this project found no earlier machine-checked proof of a conversion between Boolean and arithmetic masking or of a lower bound for masking.
 2. The ISW multiplication, the implications between NI, SNI, and PINI, and composition for fixed patterns have machine-checked proofs in other libraries (Lean 4 and Rocq) from late 2026.
-3. The literature has no lower bound for a conversion: not for gates, not for randomness, not for depth.
-4. The literature has no lower bound for the randomness of a refresh gadget, and none for an SNI or a PINI multiplication.
-5. No conversion from arithmetic masking to Boolean masking has a cost that does not depend on the word size. No proof shows that this is necessary.
-6. No secure conversion from Boolean masking to arithmetic masking is known with a cost that is polynomial in the number of shares and independent of the word size.
+3. The search found no published lower bound on gates, randomness or depth for conversions.
+4. The search found no published randomness lower bound for a refresh or for an SNI or PINI multiplication.
+5. The search found no A2B algorithm with a word operation count independent of the word size and no proof that this dependence is necessary.
+6. The search found no secure B2A algorithm with cost polynomial in the share count and independent of word size.
+
+The [X1 review](../reviews/X1.md) covers the library definitions and costs.
+The [X2 review](../reviews/X2.md) checks project derivations, including randomness bounds for refresh and multiplication.
+The evidence is in [MaskingTest/Review](../../MaskingTest/Review/).

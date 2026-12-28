@@ -11,6 +11,9 @@ public import Mathlib.Data.Finset.Sum
 # Composition theorems
 
 This file states how the security notions behave under composition.
+The two components satisfy their hypotheses at the same order. The product of their
+finite tapes models independent randomness when both tapes are nonempty.
+`Simulatable.comp_obs` and `Simulatable.par_obs` match tapes by bijections.
 
 ## Main statements
 
@@ -20,17 +23,21 @@ element):
 * `Masking.IsNI.comp`: non-interference is closed under sequential composition.
 * `Masking.IsSNI.comp_isNI`: an SNI gadget after an NI gadget gives an SNI gadget.
 * `Masking.IsSNI.comp`: strong non-interference is closed under sequential composition.
+* `Masking.IsNI.comp_isSNI_tight`: after an SNI stage followed by an NI stage, only
+  probes on the first stage count towards the input-share bound.
 
 Fan-out:
 
-* `Masking.IsNI.comp_refresh`: a two-input NI gadget on `x` and on an SNI refresh of `x` is NI.
-  Without the refresh the statement is false in general.
+* `Masking.IsNI.comp_refresh`: a two-input NI gadget on `x` and an SNI transform of `x`
+  gives NI. A refresh also needs a separate proof of secret preservation.
 
 Probe-isolating non-interference is closed under each composition:
 
-* `Masking.IsPINI.comp`: sequential composition through any number of sharings.
-* `Masking.IsPINI.par`: parallel composition.
-* `Masking.IsPINI.mapInputs`: fan-out.
+* `Masking.IsPINI.comp`: sequential composition through any finite number of sharings
+  with a common share count at every interface.
+* `Masking.IsPINI.par`: parallel composition on disjoint inputs.
+* `Masking.IsPINI.mapInputs`, `Masking.IsPINI.comapOutputs`: fan-out and selection of
+  whole sharings.
 
 ## References
 
@@ -114,7 +121,7 @@ theorem IsNI.comp [Unique κ] {G₂ : Gadget κ μ nM nO V R₂ W₂} {G₁ : Ga
     (U := ∅) (fun _ => Finset.empty_subset _)
   exact ⟨S, hS, hs'.restrict_obs Finset.subset_union_left⟩
 
-/-- An SNI gadget after an NI gadget gives an SNI gadget. -/
+/-- An SNI gadget after an NI gadget through one intermediate sharing gives SNI. -/
 theorem IsSNI.comp_isNI [Unique κ] {G₂ : Gadget κ μ nM nO V R₂ W₂}
     {G₁ : Gadget ι κ nI nM V R₁ W₁} {t : ℕ} (h₂ : IsSNI G₂ t) (h₁ : IsNI G₁ t) :
     IsSNI (G₂.comp G₁) t := by
@@ -129,8 +136,8 @@ theorem IsSNI.comp [Unique κ] {G₂ : Gadget κ μ nM nO V R₂ W₂} {G₁ : G
     {t : ℕ} (h₂ : IsSNI G₂ t) (h₁ : IsSNI G₁ t) : IsSNI (G₂.comp G₁) t := by
   exact h₂.comp_isNI h₁.isNI
 
-/-- In the composition of an NI gadget after an SNI gadget, the simulation uses the probes on
-the first gadget only. -/
+/-- An NI gadget follows an SNI gadget through one sharing. The simulation covers probes
+on both stages and uses at most `P₁.card` shares of each input. -/
 theorem IsNI.comp_isSNI_tight [Unique κ] {G₂ : Gadget κ μ nM nO V R₂ W₂}
     {G₁ : Gadget ι κ nI nM V R₁ W₁} {t : ℕ} (h₂ : IsNI G₂ t) (h₁ : IsSNI G₁ t)
     (P₁ : Finset W₁) (P₂ : Finset W₂) (hP : P₁.card + P₂.card ≤ t) :
@@ -235,7 +242,8 @@ end Par
 
 /-! ### Fan-out -/
 
-/-- Refresh before reuse: a two-input NI gadget on `x` and on an SNI refresh of `x` is NI. -/
+/-- A two-input NI gadget receives `x` and the output of `Rf` on `x`. SNI of `Rf`
+suffices for NI of the composition. Secret preservation is a separate refresh property. -/
 theorem IsNI.comp_refresh
     {G : Gadget (Unit ⊕ Unit) κ n nO V R₂ W₂} {Rf : Gadget Unit Unit n n V R₁ W₁} {t : ℕ}
     (hG : IsNI G t) (hRf : IsSNI Rf t) :
@@ -297,8 +305,8 @@ theorem IsPINI.comapOutputs {κ' : Type*} [Fintype κ] [Fintype κ'] {G : Gadget
 
 /-! ### Probe-isolating non-interference -/
 
-/-- Probe-isolating non-interference is closed under sequential composition through any number
-of sharings. -/
+/-- PINI is closed under sequential composition through any finite number of sharings
+with the same share count at each interface. -/
 theorem IsPINI.comp [Fintype κ] [Fintype μ] {G₂ : Gadget κ μ n n V R₂ W₂}
     {G₁ : Gadget ι κ n n V R₁ W₁} {t : ℕ} (h₂ : IsPINI G₂ t) (h₁ : IsPINI G₁ t) :
     IsPINI (G₂.comp G₁) t := by

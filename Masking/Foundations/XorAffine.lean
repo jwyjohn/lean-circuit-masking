@@ -15,7 +15,8 @@ A function `f : BitVec k → BitVec m` is XOR-affine when it is an affine map ov
 Goubin's conversion from Boolean masking to arithmetic masking uses a function of this type.
 
 This file gives elementary definitions that use only `^^^` (XOR).
-The definitions are decidable for a fixed width.
+For fixed widths the library supplies decision procedures for `IsXorLinear` and
+`IsXorAffine`. The degree predicate quantifies over lists of a specified length.
 
 ## Main definitions
 

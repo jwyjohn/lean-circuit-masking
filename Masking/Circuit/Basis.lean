@@ -26,13 +26,16 @@ This file gives the three bases that masking research uses.
   It has the bitwise operations and the arithmetic operations modulo `2 ^ k`.
   This is the model of Goubin, of Coron, and of Bettale, Coron and Zeitoun.
 * `Masking.modSignature q`, `Masking.modInterp q`: the arithmetic basis on `ZMod q`.
-* `Masking.WordOp.IsXorAffine`, `Masking.WordOp.IsAddAffine`: the word operations that are
-  affine for Boolean masking, and the word operations that are affine for arithmetic masking.
+* `Masking.WordOp.IsXorAffine`, `Masking.WordOp.IsAddAffine`, `Masking.ModOp.IsAddAffine`:
+  fixed lists of affine operation symbols for the cost measures.
 
 ## Implementation notes
 
 The cost of a circuit depends on the basis. A word-level gate costs one unit for each width `k`.
 Thus "the cost does not depend on `k`" is a statement about the word-level basis.
+An operation outside a list can still be affine. For example, one-bit subtraction is XOR.
+For share-wise evaluation, distribute each affine constant across the shares so that
+they decode to that constant.
 -/
 
 @[expose] public section
@@ -122,14 +125,13 @@ def wordInterp (k : ℕ) : Interpretation (wordSignature k) (BitVec k)
   | .add, x => x 0 + x 1
   | .sub, x => x 0 - x 1
 
-/-- The word operations that are affine over `GF(2)`.
-A circuit that has only these gates is share-wise computable under Boolean masking. -/
+/-- Select the word symbols treated as affine over `GF(2)` at every width. -/
 def WordOp.IsXorAffine {k : ℕ} : WordOp k → Bool
   | .const _ | .not | .shl _ | .shr _ | .xor => true
   | .neg | .and | .or | .add | .sub => false
 
-/-- The word operations that are affine over `ℤ / 2 ^ k`.
-A circuit that has only these gates is share-wise computable under arithmetic masking. -/
+/-- Select the word symbols treated as affine for addition modulo `2 ^ k`.
+The list excludes bitwise complement even though it is affine. -/
 def WordOp.IsAddAffine {k : ℕ} : WordOp k → Bool
   | .const _ | .neg | .shl _ | .add | .sub => true
   | .not | .shr _ | .xor | .and | .or => false
@@ -171,7 +173,8 @@ def modInterp (q : ℕ) : Interpretation (modSignature q) (ZMod q)
   | .sub, x => x 0 - x 1
   | .mul, x => x 0 * x 1
 
-/-- The arithmetic operations that are affine over `ZMod q`. -/
+/-- Select a fixed list of affine symbols over `ZMod q`.
+It excludes multiplication even at `q = 1`, where every map is constant. -/
 def ModOp.IsAddAffine {q : ℕ} : ModOp q → Bool
   | .const _ | .neg | .add | .sub => true
   | .mul => false

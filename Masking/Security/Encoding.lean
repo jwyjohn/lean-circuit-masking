@@ -13,6 +13,9 @@ public import Mathlib.Data.ZMod.Basic
 # Encodings (sharings)
 
 An encoding gives the secret value of a tuple of `n` shares.
+At zero shares only the value of the empty tuple is reachable. For XOR and addition
+this value is the neutral element. The sum decoder accepts a commutative monoid.
+Its privacy theorem uses a finite additive commutative group.
 
 ## Main definitions
 
@@ -20,7 +23,8 @@ An encoding gives the secret value of a tuple of `n` shares.
 * `Masking.xorEncoding n k`: Boolean masking on `k`-bit words. The secret is the XOR of the
   shares.
 * `Masking.addEncoding n V`: arithmetic masking. The secret is the sum of the shares.
-  For `V = BitVec k` this is the sum modulo `2 ^ k`. For `V = ZMod q` this is the sum modulo `q`.
+  For `V = BitVec k` this is the sum modulo `2 ^ k`. For `V = ZMod q` with positive `q`
+  it is the sum modulo `q`. The type `ZMod 0` models the integers.
 * `Masking.Encoding.Sharing enc s`: the type of the valid sharings of the secret `s`.
 * `Masking.Encoding.IsPrivate enc t`: each set of at most `t` shares of a uniformly random
   sharing has a distribution that does not depend on the secret.
@@ -55,7 +59,8 @@ namespace Encoding
 
 variable {n : ℕ} {V : Type*}
 
-/-- The valid sharings of the secret `s`. -/
+/-- The fibre of the decoder at `s`. Every finite nonempty fibre admits uniform sampling
+without a group operation. Uniformity of individual shares is a separate property. -/
 abbrev Sharing (enc : Encoding n V) (s : V) : Type _ :=
   {x : Fin n → V // enc.decode x = s}
 
@@ -63,8 +68,10 @@ abbrev Sharing (enc : Encoding n V) (s : V) : Type _ :=
 def IsSurjective (enc : Encoding n V) : Prop :=
   ∀ s, ∃ x, enc.decode x = s
 
-/-- `enc.IsPrivate t`: each set of at most `t` shares of a uniformly random sharing has a
-distribution that does not depend on the secret. -/
+/-- Compare the projections onto at most `t` shares across decoder fibres.
+For a surjective decoder this says their joint law under uniform sampling is independent
+of the secret. Comparisons involving an empty fibre hold automatically.
+Surjectivity and equal fibre sizes are separate conditions. -/
 def IsPrivate [Fintype V] [DecidableEq V] (enc : Encoding n V) (t : ℕ) : Prop :=
   ∀ T : Finset (Fin n), T.card ≤ t → ∀ s s' : V,
     SameDist (fun x : enc.Sharing s => T.restrict x.1) (fun x : enc.Sharing s' => T.restrict x.1)
@@ -206,7 +213,7 @@ theorem xorEncoding_isPrivate (n k : ℕ) : (xorEncoding (n + 1) k).IsPrivate n 
     rw [foldr_shift _ _ BitVec.xor_assoc BitVec.xor_comm, hx, ← BitVec.xor_assoc]
     simp
 
-/-- Boolean masking is not private against a probe on each share. -/
+/-- At positive width, observing all `n + 1` shares violates Boolean masking privacy. -/
 theorem xorEncoding_not_isPrivate (n k : ℕ) (hk : 0 < k) :
     ¬ (xorEncoding (n + 1) k).IsPrivate (n + 1) := by
   intro hp
@@ -220,7 +227,7 @@ theorem xorEncoding_not_isPrivate (n k : ℕ) (hk : 0 < k) :
   specialize h 0
   simp [count_const, enc, card_sharing_xorEncoding, hk.ne'] at h
 
-/-- Arithmetic masking in a finite additive group with `n + 1` shares is private against `n`
+/-- Arithmetic masking in a finite additive commutative group with `n + 1` shares is private against `n`
 probes. -/
 theorem addEncoding_isPrivate (n : ℕ) (V : Type*) [AddCommGroup V] [Fintype V] [DecidableEq V] :
     (addEncoding (n + 1) V).IsPrivate n := by

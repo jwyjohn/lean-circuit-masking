@@ -80,20 +80,29 @@ The converse direction of the characterisation (Theorem 3.5) needs `q > d + 1`.
 - The paper proves that the matrix exists for a large field. The proof uses the probabilistic method.
 - Explicit matrices: `d = 2` for Algorithm 4; `d = 2` and `d = 3` for Algorithm 5.
 
-Lower bound (Proposition 5.6):
-let `C` be a `d`-NI multiplication gadget over a field `F_q`.
-Assume that each output share is affine in the products `a_i * b_j` and in the shares. The coefficients can be functions of the random values (Condition 5.2).
-Then `R ≥ ⌈d / 2⌉`.
+The search reports Proposition 5.6 under Condition 5.2 (V). Each output share is
+affine in the products `a_i * b_j` and in the shares, with coefficients that may
+depend on the random values. The review did not verify the exact wording of
+Lemma 5.5 or Proposition 5.6 in the primary paper.
 
-The proof has approximately ten lines:
+**Corrected:** A pointwise correct `d`-NI product of two additive sharings with
+`d + 1` shares per input and output needs `R ≥ ⌈d / 2⌉` independent uniform elements
+when each random element is observable. The bound includes `d = 0`. The independent
+proof works over any finite nontrivial ring for arbitrary output functions
+(D, checked in Lean by `multiplication_budget` in [Multiplication.lean](../../MaskingTest/Review/X2/Multiplication.lean)).
+If `R < ⌈d / 2⌉`, splitting the output positions as evenly as possible gives
+two sets. Each set together with the random elements fits the budget `d`.
 
-1. Lemma 5.5: if `M + M'` is the all-ones matrix, then `M` or `M'` has no zero row, or has no zero column.
-2. Divide the output shares into two halves. The sum of one half depends on each share of `a` or on each share of `b`.
-3. Probe all the `R` random elements and that half. This is at most `d` probes. No simulator with `d` shares can simulate them.
+**Corrected:** For two rectangular matrices with `M + N` entrywise one, let
+`Row(M)` mean every row has a nonzero entry. Define `Col(M)` similarly.
+Both `Row(M) ∨ Col(N)` and `Col(M) ∨ Row(N)` hold. Requiring one matrix to satisfy
+both conditions is too strong. The matrices with rows `(1,1), (0,0)` and
+`(0,0), (1,1)` over `F₂` each have a zero row (D, checked in Lean by `both_cross`
+and the `stripe` example in [Multiplication.lean](../../MaskingTest/Review/X2/Multiplication.lean)).
 
 Notes:
 
-- For `d = 1` the bound is `R ≥ 1` for each 1-NI gadget that satisfies Condition 5.2.
+- For `d = 1` the bound is `R ≥ 1` for the NI products above.
 - Algorithm 5 uses `d` random elements. This is less than the bound `d + 1` of the 2016 paper. The authors say that the 2016 bound is valid over `F2` only.
 - For `d`-NI over a large field, the randomness is `Θ(d)`. A gap stays between `⌈d / 2⌉` and `d`.
 
@@ -125,7 +134,7 @@ Source: <https://perso.ens-lyon.fr/alain.passelegue/publications/bbpptv17.pdf>.
 
 Thus the lower bounds for one gadget do not add up over a circuit.
 
-### 1.5 State of the art
+### 1.5 Bounds reported by the literature search
 
 | Notion and field | Best known `R` | Best proved lower bound |
 | --- | --- | --- |
@@ -136,6 +145,7 @@ Thus the lower bounds for one gadget do not add up over a circuit.
 | `d`-PINI, `F2` | `t (t + 1) / 2` or approximately `t^2 / 4 + 2 t + 1` | none found |
 
 The search found no new lower bound for a multiplication gadget from 2022 to 2026.
+Sections 4 and 9 give separate project derivations for NI, SNI and PINI.
 
 ## 2. Randomness of a refresh gadget
 
@@ -146,7 +156,7 @@ The search found no new lower bound for a multiplication gadget from 2022 to 202
 | Gadget | Random elements | Security | Label |
 | --- | --- | --- | --- |
 | ISW refresh (full refresh) | `n (n - 1) / 2` | SNI | V |
-| Simple additive refresh (`RefreshMasks`) | `n - 1` | NI, not SNI | S |
+| Simple additive refresh (`RefreshMasks`) | `n - 1` | Corrected: NI. For the XOR circuit at positive width and `n ≥ 3`, SNI fails at order `n - 1`. | S for the construction. D for the range, see below. |
 | Parallel refresh of Barthe et al. 2017, `k` iterations | `k n` | One iteration is SNI for `n = 3, 4` and is not SNI for `n = 5`. | V |
 | Barthe, Belaïd, Dupressoir, Fouque, Grégoire, Standaert, Strub (JCEN 2020) | `⌈t / 3⌉ (t + 1)` | `t`-SNI for each `t`, with a generic proof | V, <https://perso.uclouvain.be/fstandae/PUBLIS/210.pdf> |
 | "RefreshZero" of the same paper | `2 (t + 1)` | `t`-SNI by a tool for small `t` | V |
@@ -156,17 +166,29 @@ The search found no new lower bound for a multiplication gadget from 2022 to 202
 | Cassiers et al., the repository `opt-refresh` | For `n = 2` to `16`: `1, 2, 4, 5, 7, 9, 11, 13, 15, 17, 20, 26, 28, 30, 32` | Glitch-robust SNI by the tool maskVerif. The gadgets were found by hand. | V, <https://github.com/cassiersg/opt-refresh> |
 | Belaïd, Rivain, Rossi (Eurocrypt 2025) | Random updates of pairs | Not perfectly probing secure. Composable in the random probing model. | A, <https://eprint.iacr.org/2025/278> |
 
-The gadget for 3 shares in the HPC paper is:
-`y0 = x0 ⊕ r0`, `y1 = x1 ⊕ r1`, `y2 = x2 ⊕ (r0 ⊕ r1)`, where the gadget computes `r0 ⊕ r1` first.
-It uses 2 random bits. Older tables give 3 bits for 3 shares.
+**Simple refresh (D).** In [Linear.lean](../../Masking/Gadgets/Linear.lean),
+`refreshMasks_isNI` holds at every order. The private `refreshMasks_not_isSNI_two`
+for `n ≥ 2` and positive width and the public `refreshMasks_three_not_isSNI` are
+checked in Lean. For `n ≥ 3` the order `n - 1` conclusion follows by `IsSNI.mono`.
+For two shares the stated order is one. A compiled guard in [Circuits.lean](../../MaskingTest/Review/X1/Circuits.lean)
+checks SNI there at width one. At width zero `refresh_zero_width` proves SNI for
+three shares at order two.
+
+**Three shares with two masks.** In the HPC construction compute `w = r₀ ⊕ r₁`
+before combining it with `x₂`. Return `(x₀ ⊕ r₀, x₁ ⊕ r₁, x₂ ⊕ w)`.
+The two masks are independent uniform bits. In [Refresh.lean](../../MaskingTest/Review/X2/Refresh.lean)
+the build check for `twoMasks` is checked in Lean. Compiled guards for `orderTwo`
+verify the Boolean instances of correctness, order-two SNI and uniform pairs.
+The word argument is D on paper ([X2, §2](../reviews/X2.md)).
 
 ### 2.2 Lower bounds
 
-**The search found no proved lower bound for the randomness of an SNI, NI, or IOS refresh.**
-No paper says that its small gadgets are optimal.
+The search found no published randomness lower bound for an SNI, NI or IOS refresh.
 
-**Derivation of this project (D).**
-A `t`-SNI refresh of `t + 1` additive shares over `F2` needs at least `t` random bits. The gate model is not important.
+**Corrected:** For a pointwise correct `t`-SNI refresh on `n = t + 1` additive shares
+over `F₂`, every projection onto `t` output positions is uniform at every fixed input.
+Assume a uniform tape on a finite nonempty space. For `R` independent uniform bits
+this requires `R ≥ t` (D).
 
 Proof:
 
@@ -178,17 +200,27 @@ Proof:
 6. This holds for each `j`. Thus `D` is uniform on `F2^t`.
 7. The gadget has `2^R` random strings. Thus `2^t` divides `2^R`, and `R ≥ t`.
 
-The same argument gives `R ≥ t` random words for `k`-bit words.
-The bound is tight for 2 shares and for 3 shares.
-For 4 shares the bound is 3 and the best known gadget uses 4.
+**Corrected:** For XOR words of width `k`, the sample count is divisible by
+`(2^k)^t`. For `k ≥ 1` this gives at least `t` independent uniform random words.
+At width zero the alphabet has one element and zero words suffice.
+These results are D, checked in Lean by `refresh_uniform`, `tuple_dvd` and
+`refresh_words` in [Uniform.lean](../../MaskingTest/Review/X2/Uniform.lean).
+The count identities hold even for an empty tape space.
 
-This argument was examined by hand for this note. It is not machine-checked.
+Over any finite abelian group, changing the secret translates one coordinate
+in step 5. Invariance under all such translations gives uniformity. The total
+determines the omitted share. Hence the full output is uniform on the fibre.
+Counting independent uniform group elements gives the same lower bound for
+a nontrivial group (D on paper).
+
+The bound is tight for two and three Boolean shares. For four shares the bound
+is three and the best construction found by the search uses four.
 
 ## 3. Lower bounds for shares, gates, and multiplications
 
 Shares:
 
-- `t`-probing security needs at least `t + 1` shares.
+- **Corrected:** With an input, two reachable distinct secrets, nonempty randomness and every input share observable, `t`-probing security requires at least `t + 1` shares. Observing all shares determines their decode (D). The complete layout suffices for visibility. See `visible_shares` and the omitted-input example `missing_input` in [Circuits.lean](../../MaskingTest/Review/X1/Circuits.lean), both checked in Lean.
 - Threshold implementations use no new randomness. A function of algebraic degree `d` needs at least `d + 1` shares at the first order. The usual higher-order threshold implementation uses `t d + 1` shares. (V in secondary sources: <https://eprint.iacr.org/2016/1061>.)
 - With new randomness and a register stage, `d + 1` shares are sufficient at the order `d`. (V in a secondary source.)
 
@@ -215,8 +247,8 @@ Impossibility results in near models:
 
 | Model | Answer | Source |
 | --- | --- | --- |
-| 1-NI gadget, outputs affine in the products and in the shares | Yes: `R ≥ 1` | Proposition 5.6 of the Crypto 2017 paper with `d = 1` (V) |
-| Compression model of the 2016 paper | The paper gives no statement for `d = 1`. | — |
+| Correct two-share binary product with order-one NI | Corrected: `R ≥ 1` for arbitrary output functions. | D, checked in Lean by `multiplication_budget` at `d = 1` in [Multiplication.lean](../../MaskingTest/Review/X2/Multiplication.lean) |
+| Homogeneous binary compression with order-one probing privacy | Corrected: `R ≥ 1`. The 2016 paper gives no statement at this order. | D, argument below |
 | 1-probing security with uniform input sharings, each gate permitted | **No.** An AND gadget with 2 shares and no random bit exists. | The two items below |
 
 - Biryukov, Dinu, Le Corre, Udovenko, "Optimal First-Order Boolean Masking for Embedded IoT Devices" (V, <https://orbilu.uni.lu/bitstream/10993/37740/1/Optimal_Masking.pdf>).
@@ -226,7 +258,19 @@ Impossibility results in near models:
 - Shahmirzadi, Moradi (TCHES 2021, issue 1) (V, <https://tches.iacr.org/index.php/TCHES/article/view/8736>).
   - An AND gadget with 2 shares and no new mask. It is first-order secure with glitch-extended probes.
 
-**Derivation (D).** The AND gadget with no random bit is not 1-NI: for some fixed sharings, an output wire depends on the two shares of one input. This agrees with Proposition 5.6.
+**Corrected:** At zero random bits, the observability premise of
+`multiplication_budget` holds vacuously. The order-one NI bound therefore applies
+without any compression hypothesis (D).
+
+For probing privacy assume independent uniform two-share Boolean inputs and a
+pointwise correct two-share AND output. At product zero the outputs agree.
+At product one they are complements. Their individual laws must be independent
+of the secrets, so both are fair. With zero fresh bits an XOR-only compression
+of the elementary products is homogeneous bilinear. At secrets `(0,0)` the inputs
+are `(u,u)` and `(v,v)`. A bilinear output vanishes when either bit is zero.
+It can be true on at most one of four equally likely samples. This proves the
+compression bound on paper. The [two final guards in Derivations.lean](../../MaskingTest/Review/X2/Derivations.lean#L64)
+evaluate the two counting facts on `Bool × Bool`.
 
 Other facts:
 
@@ -252,7 +296,7 @@ Known upper bounds:
 | Direction | Result | Label |
 | --- | --- | --- |
 | Boolean to arithmetic, first order | Goubin 2001: a constant number of word operations for each `k`; one random word | V through later papers |
-| Arithmetic to Boolean, first order | Goubin 2001: `5 k + 5` word operations | V through Coron, Tchulkine, <http://www.crypto-uni.lu/jscoron/publications/xoradd.pdf> |
+| Arithmetic to Boolean, first order | Goubin 2001, `5 k + 5` word operations for `k ≥ 1` | V through Coron, Tchulkine, <http://www.crypto-uni.lu/jscoron/publications/xoradd.pdf> |
 | Arithmetic to Boolean and addition on Boolean shares, first order | `O(log k)` with a Kogge-Stone adder | A, <https://eprint.iacr.org/2014/891> |
 | Higher order, two directions | `O(n^2 k)` (Coron, Großschädl, Vadnala 2014) | S |
 | Higher-order Boolean to arithmetic | A cost that does not depend on `k`, `O(2^n)` (Coron 2017) | A, <https://eprint.iacr.org/2017/252> |
@@ -263,11 +307,12 @@ Known upper bounds:
 - **Addition.**
   - The addition of an `n`-bit number and an `m`-bit number with a carry output has the multiplicative complexity `max(n, m)`. The upper bound is a chain of full adders. The lower bound is the degree of the top output bit. (V, Lemma 1 of the same report.)
   - Rosenbaum, ePrint 2026/3158: the exact multiplicative complexity of the addition of `k` words of `n` bits and a constant modulo `2^n`. For two words and the constant 0 it is `n - 1`. **The abstract says that the result for the addition is verified in Lean 4.** (A, <https://eprint.iacr.org/2026/3158>.)
-- **Effect on masking (D).** Take a circuit with Boolean masking on the basis (AND, XOR, NOT). Set all shares but one to 0. Set all random bits to 0. Add XOR gates that combine the output shares. The result is a circuit without masking for the same function. It has no more AND gates. Thus:
-  - a circuit with Boolean masking for the addition of `k`-bit words has at least `k - 1` AND gates;
-  - a bit-level conversion from arithmetic masking to Boolean masking has at least `k - 1` AND gates, because its combined output is `A + r mod 2^k`.
-
-  The search did not find this statement as a theorem.
+- **Corrected:** Use bit gates in the common basis of binary AND, binary XOR, NOT and constants. Assume pointwise correctness for every share tuple and tape. The following general arguments are D on paper ([X2, §§4 and 5](../reviews/X2.md)).
+  - **Degree.** Give each AND output its own variable. Each wire is affine in the original bits and these variables. Substitute the AND definitions in reverse gate order, reducing squares after each substitution. Each substitution raises the degree bound by at most one. Thus `c` ANDs give degree at most `c + 1`. For a general fan-in-two bit basis, each binary function is affine plus a possible product term, so the total gate count gives the same upper bound on degree minus one. AND depth `h` in the stated basis gives degree at most `2^h`.
+  - **Top bit.** Pack both independently variable `k`-bit operands, with `k ≥ 1`. Over `F₂` the carry satisfies `C₀ = 0` and `C_(i+1) = x_i y_i + (x_i + y_i) C_i`. At `k ≥ 2` the term `x₀ y₀ ∏_{1 ≤ i ≤ k−2} x_i` occurs once in the top bit of the modular sum. Its degree is `k`. At width one the top bit is XOR. The corresponding borrow argument for Goubin's function is in note 02 §5.
+  - **Boolean masking.** Require at least one input share per Boolean input. Put the input in one share and zero the remaining shares and the random tape. Decode each output by XOR. This preserves the function without adding ANDs or AND depth. The masked AND count is at least the multiplicative complexity in this basis.
+  - **A2B.** Require at least two independently variable arithmetic input shares. Leave two words free and zero all other input words and the tape. XOR the output shares to obtain their sum modulo `2^k`. A2B and Boolean-masked addition each need at least `k - 1` AND gates and AND depth at least `⌈log₂ k⌉`.
+  - **Boundary cases.** With zero Boolean shares the decoder reaches only false. A two-bit A2B with one arithmetic share can use direct wiring. For B2A, `(x ⊕ y, 0)` needs zero ANDs. Its arithmetic decoder may use ANDs. The costs of `noShares`, `oneShare` and `linearB2A` and the width-three degree witnesses for `topAdd` and `topPhi` are checked in Lean in [Arithmetic.lean](../../MaskingTest/Review/X2/Arithmetic.lean). The three correctness checks there are compiled guards.
 - **Linear algebra as a tool.** The characterisations of Section 1 change a security statement into a statement about sums of probes. Bordes and Karpman give the condition for `F2` and an exhaustive checker.
 
 ## 7. Registers and latency
@@ -297,23 +342,26 @@ The items are in our words. Each item gives the location in the source.
 
 The small and concrete items are 4, 5, 6, and the small orders of 2 and 3.
 
-## 9. Simple lower bounds that the literature does not have
+## 9. Lower bounds and questions from the search
 
 This list uses only the results of this search. The items with the label D are derivations of this project.
 
 1. **Randomness of a multiplication in a general gate model.** The bound `d + 1` over `F2` holds for the compression model only. At `d = 1` it is false in a general gate model (Section 4). The search found no bound for `d ≥ 2` in a general gate model.
-2. **The compression model at `d = 1`.** The 2016 paper gives no statement. The same proof can possibly give `R ≥ 1`. (D, not examined)
+2. **Corrected:** At order one, homogeneous binary compression requires at least one fresh bit even for probing privacy with independent uniform inputs. NI requires at least one bit for any correct two-share binary product. See §4 for the argument, evaluations and `multiplication_budget` (D).
 3. **The NI gap over a large field:** `⌈d / 2⌉ ≤ R ≤ d`. The smallest open case is `d = 2`: the lower bound is 1 and the construction uses 2.
-4. **SNI and PINI multiplication:** no lower bound. The uniformity argument of Section 2.2 can possibly give `d` random bits over `F2`. (D, not examined) The best constructions use approximately `d^2 / 4` bits.
-5. **SNI refresh:** no lower bound in the literature. The elementary bound `t` (Section 2.2) is tight for 2 shares and for 3 shares. For 4 shares it is open if 3 bits are sufficient.
-6. **Conversions:** no lower bound at all. Possible statements:
-   - at least `k - 1` AND gates for a bit-level conversion from arithmetic masking to Boolean masking, and for an addition with Boolean masking (Section 6, D);
+4. **Corrected:** A pointwise correct `d`-SNI or `d`-PINI product on `d + 1` binary additive shares requires at least `d` independent uniform fresh bits. The two divisibility arguments are D, checked in Lean.
+   - For SNI, fixing the second decoded operand to all ones makes every XOR total attainable. [Derivations.lean](../../MaskingTest/Review/X2/Derivations.lean) proves `sni_product_dvd` for bitwise AND, with divisor `(2^k)^d`. Use width one for bits.
+   - For PINI, the output clause allows the requested input indices. A separate translation argument makes the last `d` outputs jointly uniform. [PiniProduct.lean](../../MaskingTest/Review/X2/PiniProduct.lean) proves `pini_product_uniform` and `pini_product_dvd` over a finite commutative ring. Use `F₂` for bits.
+   - In either binary case `2^d` divides the number `2^R` of tapes, so `R ≥ d`. These arguments need no wires for the random coordinates.
+5. **SNI refresh.** The search found no published lower bound. The bound `t` in §2.2 is tight for two and three Boolean shares. Whether three bits suffice for four shares remains open in the search.
+6. **Corrected:** The search found no published conversion lower bound. The bit-level arguments in §6 and note 02 §5 give the following results and questions.
+   - For positive width, at least `k - 1` AND gates for A2B with two independently variable arithmetic shares and for Boolean-masked addition with positive input share count (D).
    - does a first-order conversion from arithmetic masking to Boolean masking need a number of word operations that increases with `k`?
    - does a first-order conversion from Boolean masking to arithmetic masking need a random word?
-7. **The number of non-linear gates of a masked circuit is at least the multiplicative complexity of the function.** This is a direct transfer (Section 6, D). The search did not find it as a theorem.
+7. **Corrected:** For positive Boolean input share counts and pointwise correctness, count AND gates in the same Boolean basis on both sides of the transfer (§6, D). One arbitrary nonlinear gate can cost several binary ANDs.
 8. **Bilinear multiplications:** `2 d + 1` is the best known number for `d`-SNI. No lower bound.
 9. **Registers and latency:** no formal bound.
-10. **Machine-checked lower bounds for masking:** none found.
+10. The search of this project found no earlier machine-checked lower bound for masking. Sections 1.2, 2.2 and item 4 above identify the local kernel proofs.
 
 Proofs in the literature that are the easiest to formalise, in the sequence of the effort:
 

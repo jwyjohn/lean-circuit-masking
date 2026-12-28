@@ -15,10 +15,13 @@ public import Mathlib.Data.Finset.Image
 A gadget is the semantic model of a masked circuit.
 A gadget has input sharings, random values, and wires.
 Each wire has a value that is a function of the input shares and of the random values.
-Some wires are the output shares.
+Output positions select wires and can repeat a wire. The model allows arbitrary wire
+functions. It requires neither a program nor wires for all inputs and random values.
 
 All security notions in this library are properties of a gadget.
 A circuit gives a gadget (see `Masking.MaskedCircuit.toGadget`).
+Sequential and parallel composition keep separate wire labels for the two components.
+Their product tape models independent draws on nonempty finite spaces.
 
 ## Main definitions
 
@@ -49,7 +52,8 @@ namespace Gadget
 
 variable {ι κ μ : Type*} {nI nO nM : ℕ} {V R W : Type*}
 
-/-- The values on a set `P` of probed wires. -/
+/-- The joint observation indexed by `P`, with the same tape for every wire.
+Each probe reads one whole value in `V`, including all bits of a word. -/
 def obs (G : Gadget ι κ nI nO V R W) (P : Finset W) (x : ι → Fin nI → V) (r : R) : P → V :=
   fun w => G.wire w.1 x r
 
@@ -57,7 +61,7 @@ def obs (G : Gadget ι κ nI nO V R W) (P : Finset W) (x : ι → Fin nI → V) 
 def output (G : Gadget ι κ nI nO V R W) (x : ι → Fin nI → V) (r : R) : κ → Fin nO → V :=
   fun k j => G.wire (G.out k j) x r
 
-/-- The wires of a set of output shares. -/
+/-- The image of the requested output positions. Repeated wires occur only once. -/
 def outWires [DecidableEq W] (G : Gadget ι κ nI nO V R W) (O : Finset (κ × Fin nO)) : Finset W :=
   O.image fun p => G.out p.1 p.2
 
@@ -93,7 +97,7 @@ def mapInputs {ι' : Type*} (G : Gadget ι κ nI nO V R W) (f : ι → ι') :
   wire w x r := G.wire w (fun i => x (f i)) r
   out := G.out
 
-/-- Select and re-index the outputs. -/
+/-- Select, repeat or reorder entire output sharings. All original wires remain observable. -/
 def comapOutputs {κ' : Type*} (G : Gadget ι κ nI nO V R W) (f : κ' → κ) :
     Gadget ι κ' nI nO V R W where
   wire := G.wire
