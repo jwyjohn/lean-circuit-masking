@@ -57,6 +57,16 @@ public import Masking.Composition.NI
 public import Masking.Composition.CircuitCell
 public import Masking.Composition.Instances
 public import Masking.Composition.Counterexamples
+public import Masking.Explore.RandomFreeB2A.Execution
+public import Masking.Explore.RandomFreeB2A.Model
+public import Masking.Explore.RandomFreeB2A.BitValues
+public import Masking.Explore.RandomFreeB2A.Bit
+public import Masking.Explore.RandomFreeB2A.WordValues
+public import Masking.Explore.RandomFreeB2A.WordTrace
+public import Masking.Explore.RandomFreeB2A.Word
+public import Masking.Explore.RandomFreeB2A.WordTwo
+public import Masking.Explore.RandomFreeB2A.NonInterference
+public import Masking.Explore.RandomFreeB2A.Composition
 
 /-!
 # Masking
