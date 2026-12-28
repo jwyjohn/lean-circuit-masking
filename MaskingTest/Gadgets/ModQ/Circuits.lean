@@ -11,8 +11,8 @@ import Masking.Gadgets.ModQ.B2A
 The compiler evaluates each check. A check is not a proof.
 The checks agree with the theorems of `Masking.Gadgets.ModQ`.
 
-The cost checks compare the circuits with the tables of Schneider, Paglialonga, Oder and
-Güneysu (PKC 2019), Section 4.3:
+The cost checks compare the circuits with constants from the tables of Schneider, Paglialonga,
+Oder and Güneysu (PKC 2019), Section 4.3. The constants are a transcription of the tables:
 
 * Table 2, row (A), `k = 1`: the number of operations of `SecB2A_q` for one bit. The circuit has
   the same number of gates and random values.
@@ -76,7 +76,7 @@ def tableN : List ℕ := [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 16]
 #guard tableN.map (fun n => (9 * n * n + 5 * n - 4 * n - 6) / 2) ==
   [16, 39, 71, 112, 162, 221, 289, 366, 452, 547, 1157]
 
-/-! ### Correctness on all inputs -/
+/-! ### Correctness on all Boolean input tuples and all residue masks -/
 
 #guard correctB2A (secB2ABit 2 3)
 #guard correctB2A (secB2ABit 2 5)
@@ -86,12 +86,33 @@ def tableN : List ℕ := [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 16]
 #guard correctB2A (b2aBit 4 3)
 #guard correctB2A (secB2A 2 2 5)
 
-/-! ### Correctness on pseudo-random inputs -/
+/-! ### Correctness on pseudo-random Boolean input tuples and residue masks -/
 
 #guard correctB2ASampled (secB2A 3 2 3) 300
 #guard correctB2ASampled (secB2A 2 3 11) 300
 #guard correctB2ASampled (secB2A 4 4 12289) 100
 #guard correctB2ASampled (secB2A 5 8 3329) 50
 #guard correctB2ASampled (secB2ABit 6 7681) 100
+
+/-! ### Words (`secB2AWord_correct`) -/
+
+/-- Correctness of the conversion of a word on pseudo-random words and residue masks. The gadget
+extracts the bits of the shares, and it evaluates the circuit. -/
+def correctWordSampled (n k q trials : ℕ) [NeZero q] : Bool :=
+  (List.range trials).all fun s =>
+    let xs := words k n (s * 7919 + 13)
+    let rs := samples q (secB2A n k q).randCount (s * 104729 + 5)
+    let outs := (List.finRange n).map fun j => toResidue ((secB2AWord n k q).output
+      (fun _ i => .inl (xs.getD i.val 0)) (fun u => (rs.getD u.val 0 : ℕ)) 0 j)
+    outs.sum == ((xorL xs).toNat : ZMod q)
+
+#guard correctWordSampled 2 3 11 20
+#guard correctWordSampled 3 4 12289 5
+-- The modulus is less than `2 ^ k`: the result is the residue of the word.
+#guard correctWordSampled 2 4 5 20
+
+-- The extraction has `2 * k * n` operations and `n` shares.
+#guard (List.range 5).all fun n => (List.range 5).all fun k =>
+  Fintype.card (ExtractWire n k) == n + 2 * k * n
 
 end MaskingTest.ModQ

@@ -11,21 +11,27 @@ import Mathlib.Tactic.Ring
 # The conversion of one bit from Boolean to arithmetic masking modulo `q`
 
 This file proves the properties of the circuits `Masking.b2aBit` and `Masking.secB2ABit`
-(Algorithms 6 and 5 of the reference), for each number of shares `n` and each modulus `q ≠ 0`.
-The modulus does not have to be a prime number.
+(Algorithms 6 and 5 of the reference). The correctness holds for each number of shares `n` and each
+modulus `q`. The security statements need `q ≠ 0`, because the set of the random values must be
+finite. The modulus does not have to be a prime number.
 
 ## Main statements
 
 * `Masking.b2aBit_implements`, `Masking.secB2ABit_implements`: correctness.
-* `Masking.b2aBit_isNI`: the conversion without the final refresh is NI for each order
-  (Proposition 3 of the reference).
-* `Masking.secB2ABit_isSNI`: the conversion with the final refresh is `(n - 1)`-SNI
+* `Masking.b2aBit_isNI`: for `q ≠ 0`, the conversion without the final refresh is NI for each
+  order (Proposition 3 of the reference).
+* `Masking.secB2ABit_isSNI`: for `q ≠ 0`, the conversion with the final refresh is `(n - 1)`-SNI
   (Proposition 4 of the reference).
-* `Masking.secB2ABit_probing_bits`: for random Boolean sharings of a bit, each set of at most
-  `n - 1` wires has a distribution that does not depend on the bit.
-* `Masking.secB2ABit_size`: the number of gates is `(7 * n ^ 2 - n - 6) / 2`.
+* `Masking.secB2ABit_probing_bits`: for `q ≠ 0`, for `n + 1` shares, and for random Boolean
+  sharings of a bit, each set of at most `n` wires has a distribution that does not depend on the
+  bit.
+* `Masking.secB2ABit_size`: for `n ≥ 1`, the number of gates is `(7 * n ^ 2 - n - 6) / 2`.
 * `Masking.secB2ABit_randCount`: the number of random values is `n * (n - 1)`.
-* `Masking.secB2ABit_ops`: with the random values, the cost is `(9 * n ^ 2 - 3 * n - 6) / 2`.
+* `Masking.secB2ABit_ops`: for `n ≥ 1`, the number of gates and random values is
+  `(9 * n ^ 2 - 3 * n - 6) / 2`.
+
+For `n = 0`, the circuits have no gate, and the closed formulas for the number of gates are not
+true.
 
 ## References
 
@@ -53,7 +59,7 @@ def tri : ℕ → ℕ
 
 private theorem succ_sq (m : ℕ) : (m + 1) * (m + 1) = m * m + 2 * m + 1 := by ring
 
-private theorem randId_add (m n a b : ℕ) : randId m n a + b = randId m n (a + b) :=
+theorem randId_add (m n a b : ℕ) : randId m n a + b = randId m n (a + b) :=
   Nat.add_assoc _ _ _
 
 theorem two_mul_tri (n : ℕ) : 2 * tri n + n = n * n := by
@@ -346,6 +352,14 @@ theorem secSem_implements (n q : ℕ) :
   intro x r k
   exact (refreshSem_implements n q _ r.2 k).trans (B2ABit.sem_implements n (ZMod q) x r.1 k)
 
+/-- Each random value is the value of a wire. -/
+theorem secSem_exists_rand (p : Pair n ⊕ Pair n) :
+    ∃ w, ∀ x r, (secSem n q).wire w x r = Sum.elim r.1 r.2 p := by
+  rcases p with p | p
+  · obtain ⟨w, hw⟩ := exists_rand_wire (V := ZMod q) p
+    exact ⟨.inl w, fun x r => hw x r.1⟩
+  · exact ⟨.inr (.rand p), fun _ _ => rfl⟩
+
 /-- The position of a random value in a block of the conversion of one bit. -/
 def bitIdx : Pair n ⊕ Pair n → ℕ
   | .inl p => convIdx p
@@ -447,13 +461,8 @@ theorem ModQ.b2aBit_refines (n q : ℕ) :
     simp [B2ABit.sem, Wire.value, extX]
   · obtain ⟨p, hp⟩ := exists_randEquiv (convIdx (n := n))
       (fun p => by rw [← tri_eq]; exact convIdx_lt p) convIdx_inj (card_pair n) u
-    have hlt : p.1.1.val < p.1.2.val := p.2
-    obtain ⟨m, hm⟩ : ∃ m, p.1.2.val = m + 1 := ⟨p.1.2.val - 1, by omega⟩
-    refine ⟨⟨.rand m p.1.1, by omega, by rw [← hm]; exact p.1.2.isLt⟩, fun x ρ => ?_⟩
-    have hv : p.1.1.val < p.1.2.val ∧ p.1.2.val < n := ⟨hlt, p.1.2.isLt⟩
-    change extR (convEquiv n q ρ) (m + 1) p.1.1 = ρ u
-    rw [← hm, extR, dite_eq_left hv]
-    exact congrArg ρ (Fin.ext hp)
+    obtain ⟨w, hw⟩ := exists_rand_wire (V := ZMod q) p
+    exact ⟨w, fun x ρ => (hw x _).trans (congrArg ρ (Fin.ext hp))⟩
   · rw [(hy j).val, (conv_inputs x ρ).1, (conv_inputs x ρ).2]
     rfl
 
@@ -471,7 +480,8 @@ theorem b2aBit_implements (n q : ℕ) :
   (ModQ.b2aBit_refines n q).implements (B2ABit.sem_implements n (ZMod q))
 
 /-- The conversion without the final refresh is NI for each order (Proposition 3 of the
-reference). The input shares are arbitrary elements of `ZMod q`. -/
+reference). The input shares are arbitrary elements of `ZMod q`. The statement for the order
+`n - 1` is equivalent: for `n` or more probes, a simulation can use all shares. -/
 theorem b2aBit_isNI (n q t : ℕ) [NeZero q] :
     IsNI ((b2aBit n q).toGadget (modInterp q)) t :=
   (ModQ.b2aBit_refines n q).isNI (B2ABit.sem_isNI n (ZMod q) t)
@@ -534,16 +544,9 @@ theorem ModQ.secB2ABit_refines (n q : ℕ) :
     (fun i j => ⟨.inl ⟨.share j, j.isLt⟩, fun x ρ => ?_⟩) fun u => ?_)) fun x ρ j => ?_
   · obtain rfl : i = 0 := Subsingleton.elim _ _
     simp [Gadget.comp, B2ABit.sem, Wire.value, extX]
-  · obtain ⟨p | p, hp⟩ := exists_randEquiv (bitIdx (n := n)) bitIdx_lt bitIdx_inj
-      (card_bitIdx n) u
-    · have hlt : p.1.1.val < p.1.2.val := p.2
-      obtain ⟨m, hm⟩ : ∃ m, p.1.2.val = m + 1 := ⟨p.1.2.val - 1, by omega⟩
-      refine ⟨.inl ⟨.rand m p.1.1, by omega, by rw [← hm]; exact p.1.2.isLt⟩, fun x ρ => ?_⟩
-      have hv : p.1.1.val < p.1.2.val ∧ p.1.2.val < n := ⟨hlt, p.1.2.isLt⟩
-      change extR (bitEquiv n q ρ).1 (m + 1) p.1.1 = ρ u
-      rw [← hm, extR, dite_eq_left hv]
-      exact congrArg ρ (Fin.ext hp)
-    · exact ⟨.inr (.rand p), fun x ρ => congrArg ρ (Fin.ext hp)⟩
+  · obtain ⟨p, hp⟩ := exists_randEquiv (bitIdx (n := n)) bitIdx_lt bitIdx_inj (card_bitIdx n) u
+    obtain ⟨w, hw⟩ := secSem_exists_rand (q := q) p
+    exact ⟨w, fun x ρ => (hw x _).trans (by cases p <;> exact congrArg ρ (Fin.ext hp))⟩
   · rw [(hy j).val]
     exact sec_acc x ρ j _
 
@@ -631,7 +634,7 @@ theorem secB2ABit_size_eq (n q : ℕ) : (secB2ABit n q).size = ModQ.bitGates n :
   rw [et, ht.size]
   exact Nat.zero_add _
 
-/-- The number of gates is `(7 * n ^ 2 - n - 6) / 2`. -/
+/-- For at least one share, the number of gates is `(7 * n ^ 2 - n - 6) / 2`. -/
 theorem secB2ABit_size (n q : ℕ) (hn : 1 ≤ n) :
     2 * (secB2ABit n q).size + n + 6 = 7 * (n * n) := by
   rw [secB2ABit_size_eq]
@@ -655,8 +658,8 @@ theorem secB2ABit_mulCount (n q : ℕ) (hn : 1 ≤ n) :
   omega
 
 /-- The cost in the model of the reference: each gate and each random value has the cost one.
-The cost is `(9 * n ^ 2 - 3 * n - 6) / 2`. These are the numbers of Table 2 of the reference for
-`k = 1`. -/
+For `n ≥ 1`, the cost is `(9 * n ^ 2 - 3 * n - 6) / 2`. The comparison with the numbers of Table 2
+of the reference for `k = 1` is an evaluation: see `MaskingTest.Gadgets.ModQ.Circuits`. -/
 theorem secB2ABit_ops (n q : ℕ) (hn : 1 ≤ n) :
     2 * ((secB2ABit n q).size + (secB2ABit n q).randCount) + 3 * n + 6 = 9 * (n * n) := by
   have h := secB2ABit_size n q hn

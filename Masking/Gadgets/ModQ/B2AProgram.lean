@@ -35,12 +35,17 @@ There are three reasons:
   the elements `0` and `1`. Thus `bitEncoding` is defined for all tuples, and the correctness
   statement needs no condition on the inputs. `bitEncoding_bits` gives the connection with
   `boolEncoding`.
-* The security notions quantify over all inputs. A proof for all elements of `ZMod q` is stronger
-  than a proof for bits.
+* The security notions quantify over all inputs. For `q > 2`, a proof for all elements of `ZMod q`
+  covers more inputs than a proof for bits.
 
-The encoding `bitEncoding n (ZMod q)` is not private on all of `ZMod q`: for an odd `q`, the share
-`1 / 2` fixes the secret. Thus the statement on probing security uses random sharings in
-`Bool`. See `Masking.IsNI.sameDist_embedded`.
+For `q ≥ 2`, the elements `0` and `1` are different, and the map `ringBit` is an embedding of the
+bits. For `q = 1`, the two bits have the same image, and the statements for bits have no content.
+For `q = 2`, the bits are all elements of the ring.
+
+For an odd `q ≥ 3` and `n ≥ 1`, a share that is equal to the inverse of `2` forces the decoded
+secret to this same value. Thus the encoding `bitEncoding n (ZMod q)` on the full ring is not
+private for the order 1. For this reason, the statements on probing security use random sharings
+in `Bool`. See `Masking.IsNI.sameDist_embedded`.
 
 ## References
 

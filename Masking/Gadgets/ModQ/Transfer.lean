@@ -23,8 +23,9 @@ and structured random values. This file moves the result from the semantic gadge
 * `Masking.Gadget.Refines.isNI`, `Masking.Gadget.Refines.isSNI`,
   `Masking.Gadget.Refines.isPINI`, `Masking.Gadget.Refines.implements`: the notions move from `G'`
   to `G`.
-* `Masking.IsNI.sameDist_embedded`: probing security when the input shares come from a smaller
-  type. The conversion from bits to `ZMod q` uses this statement.
+* `Masking.IsNI.sameDist_embedded`: equal distributions of the observed values when the input
+  shares are the images of random shares under a map. The conversion from bits to `ZMod q` uses
+  this statement.
 -/
 
 @[expose] public section
@@ -89,6 +90,14 @@ private theorem cover (h : G.Refines G' e) {f : W → W'}
     exact ⟨G'.out p.1 p.2, Finset.mem_union_right _ (Finset.mem_image.mpr ⟨p, hp, rfl⟩),
       h.out p.1 p.2⟩
 
+omit [Fintype R] [Fintype R'] [DecidableEq V] in
+/-- The probes on `G` move to probes on `G'`. The number of internal probes does not increase. -/
+theorem exists_probes (h : G.Refines G' e) (P : Finset W) (O : Finset (κ × Fin nO)) :
+    ∃ P' : Finset W', P'.card ≤ P.card ∧ ∀ w ∈ P ∪ G.outWires O, ∃ w' ∈ P' ∪ G'.outWires O,
+      ∀ x r, G.wire w x r = G'.wire w' x (e r) := by
+  choose f hf using h.wire
+  exact ⟨P.image f, Finset.card_image_le, h.cover hf P O⟩
+
 theorem isSNI (h : G.Refines G' e) {t : ℕ} (hG : IsSNI G' t) : IsSNI G t := by
   choose f hf using h.wire
   intro P O hP
@@ -106,10 +115,14 @@ theorem isPINI [Fintype κ] {G : Gadget ι κ n n V R W} {G' : Gadget ι κ n n 
 
 end Gadget.Refines
 
-/-- Probing security for input shares that come from a smaller type `U`.
-The inputs are uniformly random sharings in `U` of the secrets `s`. The map `φ` sends each share
-to the value type `V` of the gadget. The values on each set of at most `t` wires have a
-distribution that does not depend on the secrets.
+/-- A `SameDist` statement for input shares that are the images of shares in a type `U`.
+The sample space is the set of the sharings in `U` of the secrets `s`, together with the random
+values of the gadget. The map `φ : U → V` sends each share to the value type of the gadget. This
+map is arbitrary: it does not have to be injective. For each set of at most `t` wires, the
+observed values have the same distribution for the secrets `s` and `s'`.
+
+The interpretation as probing security needs sample spaces that are not empty: each secret must
+have a sharing, and `R` must not be empty. For an empty sample space, `SameDist` has no content.
 
 For `U = V` and `φ = id`, this is `IsNI.isProbingSecure`. -/
 theorem IsNI.sameDist_embedded {U : Type*} [Fintype ι] [DecidableEq ι] [Fintype U]

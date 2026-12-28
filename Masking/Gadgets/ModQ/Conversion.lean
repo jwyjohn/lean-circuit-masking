@@ -19,22 +19,31 @@ Stage `m + 1` has `m + 1` arithmetic shares `A l` as input. It computes
 * the addition of `x` to the first share.
 
 This file proves for each commutative ring that the semantic gadget is correct
-(`Masking.B2ABit.sem_implements`) and that it is NI for each order (`Masking.B2ABit.sem_isNI`).
+(`Masking.B2ABit.sem_implements`). For each finite commutative ring, it proves that the gadget is
+NI for each order (`Masking.B2ABit.sem_isNI`).
 
 ## The proof of non-interference
 
-The proof is an induction on the stage. Let `P` be the probes on the last stage.
+The proof is an induction on the stage. Let `P` be the probes on the last stage, and let this
+stage be positive. A classification of the wires splits the proof into two cases. The predicate
+`Wire.ReadsMask` is true for a random value, for a sum of random values, and for a function of the
+last share `B (m + 1)`, which is the sum of all random values of the stage.
 
-* If a probe of `P` reads a sum of random values, the simulation asks for the share `A l` for each
-  other probe. These are at most `|P| - 1` shares. The Boolean share `x` is one more share.
-* If no probe of `P` reads a sum of random values, each probe reads one value `B l`. The random
-  value `r l` masks it. The simulation asks for the Boolean share `x` only.
+* If `ReadsMask` holds for a probe of `P`, the coupling does not change the random values of the
+  stage. The simulation asks for the share `A l` for each other probe. These are at most `|P| - 1`
+  shares. The Boolean share `x` is one more share.
+* If `ReadsMask` holds for no probe of `P`, each probe is the input share `x` or reads one value
+  `B l` with `l ≤ m`. The random value `r l` masks `B l`. The simulation asks for the Boolean
+  share `x` only.
 
-In the two cases, the stage uses at most `|P|` shares.
+In the two cases, the stage uses at most `|P|` shares. A probe on the share `x` itself needs no
+share `A l`. The proof counts one such share for it, which is not necessary but is permitted.
 
 The proof is a derivation of this project. The proof of Proposition 3 in the reference uses a
-simulator with other cases. The statement is stronger than Proposition 3: the shares are arbitrary
-elements of the ring, and there is no bound on the order.
+simulator with other cases. For `|V| > 2`, the statement covers more inputs than Boolean shares:
+the shares are arbitrary elements of the ring. The statement is for each order. This gives no
+additional strength above the order `n - 1`: for `n` or more probes, a simulation can use all
+shares of the input.
 -/
 
 @[expose] public section
@@ -164,7 +173,10 @@ def level : Wire → ℕ
   | .rand m _ | .diff m _ | .sum m _ | .prod m _ | .dbl m _ | .twist m _ => m + 1
   | .out m _ => m
 
-/-- The wire reads a random value of its stage directly, or a sum of these random values. -/
+/-- The case split of the proof of `simulate` for a wire of a positive stage. The predicate is true
+for a random value, for a sum of random values, and for a function of the last share `B (m + 1)`.
+This is an aid of the proof, not a description of the dependencies: for example, it is true for
+the wire `out 0 0`, which has the value `x 0`. The proof uses it for positive stages only. -/
 def ReadsMask : Wire → Prop
   | .zero | .share _ | .diff _ _ => False
   | .rand _ _ | .sum _ _ => True
@@ -174,7 +186,8 @@ def ReadsMask : Wire → Prop
 instance : DecidablePred ReadsMask := fun w => by
   cases w <;> unfold ReadsMask <;> infer_instance
 
-/-- The index of the share that a wire reads. -/
+/-- The index `l` of the masked share `B l` that a wire reads. For a wire that needs no share of
+the earlier stage, the value is the placeholder `0`. -/
 def idx : Wire → ℕ
   | .zero | .share _ | .rand _ _ | .sum _ _ => 0
   | .diff _ l | .prod _ l | .dbl _ l | .twist _ l | .out _ l => l
@@ -455,8 +468,15 @@ def sem (n : ℕ) (V : Type*) [CommRing V] :
     have := j.isLt
     exact ⟨by omega, by omega⟩⟩
 
+/-- Each random value is the value of a wire. -/
+theorem exists_rand_wire (p : Pair n) :
+    ∃ w : {w : Wire // w.Valid n}, ∀ x r, (sem n V).wire w x r = r p := by
+  obtain ⟨⟨i, ⟨_ | m, hm⟩⟩, hp⟩ := p
+  · exact absurd hp (Nat.not_lt_zero i.val)
+  · exact ⟨⟨.rand m i, Nat.le_of_lt_succ hp, hm⟩, fun _ _ => dite_eq_left ⟨hp, hm⟩⟩
+
 /-- The conversion without the final refresh is NI for each order. The Boolean shares are
-arbitrary elements of the ring. -/
+arbitrary elements of a finite commutative ring. -/
 theorem sem_isNI (n : ℕ) (V : Type*) [CommRing V] [Fintype V] [DecidableEq V] (t : ℕ) :
     IsNI (sem n V) t := by
   intro P _

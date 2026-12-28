@@ -21,12 +21,18 @@ The gadget computes the masked matrix
 * `s i j = r i j` for `i < j`,
 * `s j i = (m i j - r i j) + m j i` for `i < j`,
 
-and output share `i` is the sum of row `i`. This file proves for each additive commutative group:
+and output share `i` is the sum of row `i`. This file proves:
 
-* `Masking.MaskedMatrix.sum_entry`: the sum of all entries of `s` is the sum of all entries
-  of `m`;
-* `Masking.MaskedMatrix.gadget_isSNI`: the gadget is `(n - 1)`-SNI when entry `m i j` depends on
-  one share of each input, and the index of this share is `i` or `j`.
+* `Masking.MaskedMatrix.sum_entry`: in each additive commutative group, the sum of all entries of
+  `s` is the sum of all entries of `m`;
+* `Masking.MaskedMatrix.gadget_isSNI`: in each finite additive commutative group, the gadget is
+  `(n - 1)`-SNI under the condition `Masking.MaskedMatrix.Local`.
+
+The condition `Local` fixes for each input `u` either the row index or the column index, the same
+choice for all entries. If two inputs agree on the selected shares of an entry `m i j`, they give
+the same entry. It is not sufficient that each entry reads the share `i` or the share `j`: the
+matrix `m x i j = x 0 (min i j)` does not satisfy the condition for `n ≥ 2` and a group with two
+or more elements.
 
 ## The proof
 
@@ -123,8 +129,9 @@ def gadget (m : (ι → Fin n → V) → Fin n → Fin n → V) :
   wire w x r := value m x r w
   out _ i := .acc i Finset.univ
 
-/-- The entry `m i j` depends on share `side u i j` of each input `u`. This index is `i` or `j`,
-and the entry `m j i` depends on the other index. -/
+/-- For each input `u`, the function `row` fixes either the row index (`row u = true`) or the
+column index (`row u = false`) for all entries. Agreement on these selected shares implies
+agreement on the entry `m i j`. -/
 structure Local (m : (ι → Fin n → V) → Fin n → Fin n → V) (row : ι → Bool) : Prop where
   /-- Equal shares give equal entries. -/
   eq : ∀ x y i j, (∀ u, x u (if row u then i else j) = y u (if row u then i else j)) →
@@ -365,7 +372,8 @@ theorem value_shift (i₀ : Fin n) (x y : ι → Fin n → V) (q : Fin n → Fin
     refine Finset.sum_congr rfl fun j _ => ?_
     rw [entry_shift x y, h.2 j, add_zero]
 
-/-- The masked matrix gadget is `(n - 1)`-SNI. -/
+/-- For a finite additive commutative group and a matrix with the property `Local`, the masked
+matrix gadget is `(n - 1)`-SNI. -/
 theorem gadget_isSNI [DecidableEq ι] [Fintype V] [DecidableEq V] (hm : Local m row) :
     IsSNI (gadget m) (n - 1) := by
   by_cases hn : n = 0

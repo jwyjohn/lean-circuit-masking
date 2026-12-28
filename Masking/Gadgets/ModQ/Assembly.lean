@@ -27,7 +27,9 @@ This file has the common tools for the circuits over `ZMod q`.
 
 * `Masking.ModQ.card_pair`: the number of pairs is `n * (n - 1) / 2`.
 * `Masking.ModQ.refines_of_run`: a program that computes only wires of a semantic gadget gives a
-  circuit that refines this gadget.
+  circuit that refines this gadget. There are two more conditions. The semantic gadget has a wire
+  with the value zero. The output shares of the program are the output shares of the semantic
+  gadget, in the same sequence and for the same bijection of the random values.
 -/
 
 @[expose] public section
@@ -198,8 +200,9 @@ theorem covered_inputs {G : Gadget (Fin m) (Fin 1) n o (ZMod q) R W}
   · obtain ⟨w, hw⟩ := hr u
     exact ⟨w, fun x ρ => (h x ρ).trans (hw x ρ).symm⟩
 
-/-- A program that computes only wires of a semantic gadget gives a circuit that refines this
-gadget. -/
+/-- Let a program compute only wires of a semantic gadget (`hcov`), and let this gadget have a wire
+with the value zero (`h0`). Let output share `j` of the program be output share `j` of the gadget,
+for the same bijection of the random values (`hout`). Then the circuit refines the gadget. -/
 theorem refines_of_run {body : BuildM (modSignature q) (m * n + r) (List (List WireId))}
     {ys : Fin o → WireId} {t : State q (m * n + r)} (e : body.run' = ([List.ofFn ys], t))
     (G : Gadget (Fin m) (Fin 1) n o (ZMod q) R W) (ε : (Fin r → ZMod q) ≃ R)

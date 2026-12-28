@@ -2,6 +2,7 @@
 Copyright (c) 2026 Jwy John. All rights reserved.
 Released under the MIT license as described in the file LICENSE.
 -/
+import MaskingTest.Util
 import Masking.Gadgets.ModQ.Mult
 import Masking.Gadgets.ModQ.B2AProgram
 
@@ -14,6 +15,19 @@ and it examines the probe sets up to a given size only.
 
 The checker is a program, not a proof. It is independent of the security proofs: it reads the
 gates of the circuit, and it counts the values.
+
+## Premises
+
+The checker writes the input shares and the random values in the standard layout, and it does not
+read the field `src` of the circuit during the enumeration. Thus it has these premises:
+
+* the circuit has the standard layout, and each output share is a wire;
+* `1 ≤ dom ≤ q`, where `dom` is the number of values of an input share. With `dom = 0` there is no
+  input, and each check passes without content.
+* `q ≥ 2` for the checks with bits (`dom = 2`), because the two bits must have different values.
+
+The function `premises` examines them. The functions `holds`, `fails`, `correctB2A` and
+`correctB2ASampled` give `false` when a premise is not true.
 -/
 
 namespace MaskingTest.ModQ
@@ -48,6 +62,17 @@ def subsets {α : Type} : List α → ℕ → List (List α)
   | _ :: _, 0 => [[]]
   | a :: l, t + 1 => (subsets l t).map (a :: ·) ++ subsets l (t + 1)
 
+/-- The premises of the checks: the standard layout, a wire for each output share, and
+`1 ≤ dom ≤ q`. -/
+def premises {q m nI nO : ℕ} (c : MaskedCircuit (modSignature q) (Fin m) (Fin 1) nI nO)
+    (dom : ℕ) : Bool :=
+  1 ≤ dom && dom ≤ q && c.inputCount == m * nI + c.randCount &&
+    ((List.finRange c.inputCount).all fun a =>
+      match c.src a with
+      | .inl p => a.val == shareId nI p.1 p.2
+      | .inr u => a.val == randId m nI u) &&
+    (List.finRange nO).all fun j => (c.out 0 j).isSome
+
 /-- The result of a check: the number of probe sets, and the probe sets that no permitted set of
 input shares simulates. -/
 structure Report where
@@ -57,7 +82,8 @@ structure Report where
 
 /-- Check a circuit with `m` input sharings and the standard layout.
 For `strong = true` the notion is SNI, and for `strong = false` the notion is NI.
-The input shares have the values `0, …, dom - 1`. -/
+The input shares have the values `0, …, dom - 1`.
+This function does not examine the premises. Use `holds` or `fails`. -/
 def check {q m nI nO : ℕ} (c : MaskedCircuit (modSignature q) (Fin m) (Fin 1) nI nO)
     (strong : Bool) (t : ℕ) (dom : ℕ := q) : Report := Id.run do
   let gs := gates c.program
@@ -103,35 +129,40 @@ def outSum {q m nI nO : ℕ} (c : MaskedCircuit (modSignature q) (Fin m) (Fin 1)
   let outs := (List.ofFn fun j : Fin nO => c.out 0 j).filterMap fun w => w.map Wire.toId
   (outs.map (vals[·]!)).sum % q
 
-/-- Correctness on all inputs: the input shares are bits, and the random values are all
-elements of `ZMod q`. The expected secret is `∑ u, 2 ^ u * (XOR of the shares of input u)`. -/
+/-- Correctness on all Boolean input tuples and all residue masks: each input share is a bit, and
+each random value is an element of `ZMod q`. The check does not examine other input shares. The
+expected secret is `∑ u, 2 ^ u * (XOR of the shares of input u)`. -/
 def correctB2A {q m n : ℕ} (c : MaskedCircuit (modSignature q) (Fin m) (Fin 1) n n) : Bool :=
-  (List.range (2 ^ (m * n))).all fun a =>
+  premises c 2 && (List.range (2 ^ (m * n))).all fun a =>
     let bits := digits 2 (m * n) a
     let secret := ((List.range m).map fun u =>
       2 ^ u * (((bits.drop (n * u)).take n).sum % 2)).sum % q
     (List.range (q ^ c.randCount)).all fun b =>
       outSum c (bits ++ digits q c.randCount b) == secret
 
-/-- One step of a linear congruential generator. -/
-def lcg (s : ℕ) : ℕ := (s * 6364136223846793005 + 1442695040888963407) % 2 ^ 64
-
-/-- A list of `m` pseudo-random numbers below `b`. -/
+/-- A list of `m` pseudo-random numbers below `b`. The generator is `MaskingTest.lcg`. -/
 def samples (b : ℕ) : ℕ → ℕ → List ℕ
   | 0, _ => []
   | m + 1, s => (lcg s / 2 ^ 20) % b :: samples b m (lcg s)
 
-/-- Correctness on `trials` pseudo-random inputs and random vectors. -/
+/-- Correctness on `trials` pseudo-random Boolean input tuples and residue masks. -/
 def correctB2ASampled {q m n : ℕ} (c : MaskedCircuit (modSignature q) (Fin m) (Fin 1) n n)
     (trials : ℕ) : Bool :=
-  (List.range trials).all fun s =>
+  premises c 2 && (List.range trials).all fun s =>
     let bits := samples 2 (m * n) (s * 7919 + 13)
     let secret := ((List.range m).map fun u =>
       2 ^ u * (((bits.drop (n * u)).take n).sum % 2)).sum % q
     outSum c (bits ++ samples q c.randCount (s * 104729 + 5)) == secret
 
-/-- The circuit has the notion up to the order `t`. -/
+/-- The premises are true, and the circuit has the notion up to the order `t`. -/
 def holds {q m nI nO : ℕ} (c : MaskedCircuit (modSignature q) (Fin m) (Fin 1) nI nO)
-    (strong : Bool) (t : ℕ) (dom : ℕ := q) : Bool := (check c strong t dom).bad.isEmpty
+    (strong : Bool) (t : ℕ) (dom : ℕ := q) : Bool :=
+  premises c dom && (check c strong t dom).bad.isEmpty
+
+/-- The premises are true, and the circuit does not have the notion for the order `t`.
+This is not the negation of `holds`: the two functions give `false` when a premise is not true. -/
+def fails {q m nI nO : ℕ} (c : MaskedCircuit (modSignature q) (Fin m) (Fin 1) nI nO)
+    (strong : Bool) (t : ℕ) (dom : ℕ := q) : Bool :=
+  premises c dom && !(check c strong t dom).bad.isEmpty
 
 end MaskingTest.ModQ

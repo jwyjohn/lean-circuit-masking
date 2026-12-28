@@ -14,9 +14,10 @@ The secret is the sum of the shares modulo `q` (`Masking.addEncoding`).
 ## Main definitions
 
 * `Masking.modAdd n q`: the share-wise addition. It has `n` gates and no random value.
-  It is NI and PINI for each order.
+  For `q ≠ 0`, it is NI and PINI for each order. For `n ≥ 1` and `q ≥ 2`, it is not SNI for an
+  order `t ≥ 1` (`Masking.modAdd_not_isSNI`).
 * `Masking.modRefresh n q`: the refresh `RefreshADD` (Algorithm 8 of the reference) with
-  `n * (n - 1)` gates and `n * (n - 1) / 2` random values. It is `(n - 1)`-SNI.
+  `n * (n - 1)` gates and `n * (n - 1) / 2` random values. For `q ≠ 0`, it is `(n - 1)`-SNI.
 
 ## References
 
@@ -133,6 +134,26 @@ theorem modAdd_isPINI (n q t : ℕ) [NeZero q] :
 theorem modAdd_isNI (n q t : ℕ) [NeZero q] :
     IsNI ((modAdd n q).toGadget (modInterp q)) t :=
   (modAdd_isPINI n q t).isNI
+
+/-- The share-wise addition is not SNI for a positive order: one output share depends on one share
+of each input. -/
+theorem modAdd_not_isSNI (n q t : ℕ) [NeZero q] (hn : 1 ≤ n) (hq : 2 ≤ q) (ht : 1 ≤ t) :
+    ¬ IsSNI ((modAdd n q).toGadget (modInterp q)) t := by
+  intro h
+  have : Fact (1 < q) := ⟨hq⟩
+  let G := (modAdd n q).toGadget (modInterp q)
+  let j : Fin n := ⟨0, hn⟩
+  let x : Fin 2 → Fin n → ZMod q := fun u _ => if u = 0 then 1 else 0
+  have hs : Simulatable (G.obs (G.outWires {(0, j)})) fun _ => ∅ :=
+    h.simulatable_outputs {(0, j)} (by simpa using ht)
+  have hx : AgreeOn (fun _ => ∅) (fun _ _ => 0) x := fun _ _ hj =>
+    absurd hj (Finset.notMem_empty _)
+  obtain ⟨e, he⟩ := (hs _ x hx).exists_equiv
+  have h₁ : G.wire (G.out 0 j) x (e fun _ => 0) = G.wire (G.out 0 j) (fun _ _ => 0) fun _ => 0 :=
+    congrFun (he fun _ => 0) ⟨G.out 0 j, by simp [Gadget.outWires]⟩
+  have hout := (ModQ.modAdd_refines (q := q) hn).out 0 j
+  have h₂ : (1 : ZMod q) + 0 = 0 + 0 := (hout x _).symm.trans (h₁.trans (hout _ _))
+  simp at h₂
 
 /-! ### The refresh -/
 
@@ -328,6 +349,12 @@ noncomputable def pairEquiv (n q : ℕ) :
   randEquiv _ (fun p => pairIdx p.1.1 p.1.2) (fun p => pairIdx_lt p.2)
     (fun _ _ h => pairIdx_inj h) (card_pair n)
 
+/-- Each random value of the circuit is the random value of a pair. -/
+theorem exists_pairEquiv (u : Fin (n * (n - 1) / 2)) : ∃ p, ∀ ρ, pairEquiv n q ρ p = ρ u := by
+  obtain ⟨p, hp⟩ := exists_randEquiv (fun p : Pair n => pairIdx p.1.1 p.1.2)
+    (fun p => pairIdx_lt p.2) (fun _ _ h => pairIdx_inj h) (card_pair n) u
+  exact ⟨p, fun ρ => congrArg ρ (Fin.ext hp)⟩
+
 /-- Sums of entries read the random values of the pairs `i < j` only. -/
 theorem acc_congr {V : Type*} [AddCommGroup V] {m r r' : Fin n → Fin n → V}
     (h : ∀ i j, i < j → r i j = r' i j) (i : Fin n) (T : Finset (Fin n)) :
@@ -387,9 +414,8 @@ theorem modRefresh_refines (n q : ℕ) :
     fun i T => ⟨.acc i T, fun x ρ => refresh_acc x ρ i T⟩
   refine refines_of_run et _ _ ⟨.zero, fun _ _ => rfl⟩ (ht.cov (covered_inputs
     (fun i j => ⟨.share i j, fun _ _ => rfl⟩) fun u => ?_)) fun x ρ j => ?_
-  · obtain ⟨p, hp⟩ := exists_randEquiv (fun p : Pair n => pairIdx p.1.1 p.1.2)
-      (fun p => pairIdx_lt p.2) (fun _ _ h => pairIdx_inj h) (card_pair n) u
-    exact ⟨.rand p, fun x ρ => congrArg ρ (Fin.ext hp)⟩
+  · obtain ⟨p, hp⟩ := exists_pairEquiv (q := q) u
+    exact ⟨.rand p, fun _ => hp⟩
   · rw [(hy j).val]
     exact refresh_acc x ρ j _
 

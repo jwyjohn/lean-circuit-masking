@@ -14,7 +14,7 @@ import Mathlib.Algebra.BigOperators.Ring.Finset
 
 * `Masking.modMul n q`: the multiplication of Ishai, Sahai and Wagner with additive sharings
   modulo `q`. It has `n ^ 2` multiplication gates and `n * (n - 1) / 2` random values.
-  It is `(n - 1)`-SNI.
+  For `q ≠ 0`, it is `(n - 1)`-SNI.
 
 For each pair `i < j`, the program computes `r i j` and
 `r j i = (a i * b j - r i j) + a j * b i`. Output share `i` is
@@ -325,9 +325,8 @@ theorem modMul_refines (n q : ℕ) :
     fun i T => ⟨.acc i T, fun x ρ => ha x ρ i T⟩
   refine refines_of_run et _ _ ⟨.zero, fun _ _ => rfl⟩ (ht.cov (covered_inputs
     (fun i j => ⟨.share i j, fun _ _ => rfl⟩) fun u => ?_)) fun x ρ j => ?_
-  · obtain ⟨p, hp⟩ := exists_randEquiv (fun p : Pair n => pairIdx p.1.1 p.1.2)
-      (fun p => pairIdx_lt p.2) (fun _ _ h => pairIdx_inj h) (card_pair n) u
-    exact ⟨.rand p, fun x ρ => congrArg ρ (Fin.ext hp)⟩
+  · obtain ⟨p, hp⟩ := exists_pairEquiv (q := q) u
+    exact ⟨.rand p, fun _ => hp⟩
   · rw [(hy j).val]
     exact ha x ρ j _
 
