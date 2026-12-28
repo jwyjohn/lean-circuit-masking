@@ -5,15 +5,18 @@ Released under the MIT license as described in the file LICENSE.
 module
 
 public import Masking.Explore.Refresh4.MixCriterion
+import Masking.Foundations.XorAffine
 import Mathlib.Tactic.FinCases
 import Mathlib.Tactic.IntervalCases
 
 /-!
 # A 3-SNI refresh of four shares with three random words and 18 gates
 
-This file gives a refresh gadget with 4 Boolean shares and 3 random words of `k` bits. The gadget is
-3-SNI for each word size `k ≥ 2` (`Masking.fourRefresh_isSNI`). For `k = 1` no such gadget
-exists (`Masking.word_one_refresh_not_isSNI`).
+This file gives a refresh gadget with 4 Boolean shares and 3 random words of `k` bits. The gates are
+gates of `wordSignature k`: XOR gates, left shifts, and right shifts. The gadget keeps the secret for
+each `k` (`Masking.fourRefresh_implements`). It is 3-SNI for each word size `k ≥ 2`
+(`Masking.fourRefresh_isSNI`). For `k = 1`, no correct 3-SNI refresh of 4 shares with 3 random words
+over `wordSignature 1` exists (`Masking.word_one_refresh_not_isSNI`).
 
 ## The gadget
 
@@ -26,14 +29,30 @@ map `Masking.lfsrStep`. The gadget computes
 
 The terms with `M` cancel. Thus `y 3 = x 3 ⊕ r 0 ⊕ r 1 ⊕ r 2`.
 
+## The masks and the shares
+
+The values of the four masks are `r 0`, `r 1`, `r 2`, and `r 0 ⊕ r 1 ⊕ r 2`. They are functions of the
+random words only. But the computation of the last mask uses input shares:
+
+* The gates 7, 8, 9, and 24 have an input share as an argument (the shares 0, 1, 2, and 3).
+* The gates 10 to 13, 18, and 21 use the share 1 through the wire 8.
+* The gates 14 to 17 and 19 use the share 2 through the wire 9.
+* The gates 20, 22, and 23 use the shares 1 and 2. The wire 23 has the value `r 0 ⊕ r 1 ⊕ r 2`.
+
+Thus only the three random inputs (the wires 4, 5, 6) do not use the shares, and a device cannot compute
+the last mask of this circuit before it gets the shares. For `k = 2` this is necessary
+(`Masking.not_isSNI_of_precomputesMasks`). For `k ≥ 3` the gadget `Masking.wideRefresh` computes
+its masks before it reads the shares.
+
 ## The idea
 
 The direct computation of `r 0 ⊕ r 1 ⊕ r 2` has the partial sum `r 0 ⊕ r 1`. This partial sum and
 the outputs `y 0` and `y 1` give `x 0 ⊕ x 1`. The gadget goes around this partial sum.
 In the terms of the outputs, `w = y 0 ⊕ M (y 1) ⊕ (M ⊕ 1) (y 2) ⊕ x 0 ⊕ x 2`. The coefficients of
 the four outputs are `1`, `M`, `M ⊕ 1`, and `0`. All differences of two coefficients are `1`,
-`M`, or `M ⊕ 1`. These maps are invertible. Thus the word `w` together with two output shares gives
-no information. Four such coefficients do not exist for one bit. They exist for each `k ≥ 2`.
+`M`, or `M ⊕ 1`. For `k ≥ 2` these maps are invertible. Thus the word `w` together with two output
+shares gives no information. For one bit there are only two linear maps, `0` and `1`. Thus four
+coefficients with invertible differences do not exist.
 
 ## The proof
 
@@ -53,8 +72,9 @@ variable {k : ℕ}
 
 /-! ### The linear map -/
 
-/-- One step of a linear feedback shift register: a shift to the left by one position. The new
-lowest bit is the XOR of the two highest bits. The circuit has four gates. -/
+/-- For `k ≥ 2`: one step of a linear feedback shift register. The word moves to the left by one
+position, and the new lowest bit is the XOR of the two highest bits. For `k = 1` the map is the
+identity. The circuit has four gates. -/
 def lfsrStep (w : BitVec k) : BitVec k :=
   (w <<< 1) ^^^ ((w ^^^ (w <<< 1)) >>> (k - 1))
 
@@ -62,10 +82,8 @@ theorem lfsrStep_xor (v w : BitVec k) : lfsrStep (v ^^^ w) = lfsrStep v ^^^ lfsr
   simp only [lfsrStep, BitVec.shiftLeft_xor_distrib, BitVec.ushiftRight_xor_distrib]
   ac_rfl
 
-theorem lfsrStep_zero : lfsrStep (0 : BitVec k) = 0 := by
-  have h : lfsrStep (0 : BitVec k) = lfsrStep 0 ^^^ lfsrStep 0 :=
-    (congrArg lfsrStep (BitVec.xor_self (x := (0 : BitVec k))).symm).trans (lfsrStep_xor 0 0)
-  exact h.trans BitVec.xor_self
+theorem lfsrStep_zero : lfsrStep (0 : BitVec k) = 0 :=
+  IsXorLinear.map_zero lfsrStep_xor
 
 private theorem getLsbD_step_zero (hk : 2 ≤ k) (w : BitVec k) :
     (lfsrStep w).getLsbD 0 = (w.getLsbD (k - 1) ^^ w.getLsbD (k - 2)) := by
@@ -80,7 +98,8 @@ private theorem getLsbD_step_succ (w : BitVec k) (j : ℕ) (hj : j + 1 < k) :
     Nat.add_sub_cancel, decide_true, decide_false, Bool.not_false, Bool.true_and, Bool.false_and,
     Bool.xor_false]
 
-/-- The map `lfsrStep` is injective for words of two or more bits. -/
+/-- For words of two or more bits, only the word zero has the value zero under `lfsrStep`. With the
+XOR-linearity (`lfsrStep_xor`) the map is thus injective. -/
 theorem eq_zero_of_lfsrStep (hk : 2 ≤ k) {w : BitVec k} (h : lfsrStep w = 0) : w = 0 := by
   have low : ∀ j, j + 1 < k → w.getLsbD j = false := fun j hj => by
     rw [← getLsbD_step_succ w j hj, h]
@@ -95,7 +114,8 @@ theorem eq_zero_of_lfsrStep (hk : 2 ≤ k) {w : BitVec k} (h : lfsrStep w = 0) :
   · obtain rfl : j = k - 1 := by omega
     simpa using top.symm
 
-/-- The map `w ↦ lfsrStep w ⊕ w` is injective for words of two or more bits. -/
+/-- For words of two or more bits, only the word zero has the value zero under `w ↦ lfsrStep w ⊕ w`.
+This map is XOR-linear. Thus it is injective. -/
 theorem eq_zero_of_lfsrStep_xor (hk : 2 ≤ k) {w : BitVec k} (h : lfsrStep w ^^^ w = 0) :
     w = 0 := by
   have h : lfsrStep w = w := BitVec.xor_eq_zero_iff.mp h
@@ -353,8 +373,6 @@ private theorem fourMaskOf_map {α β : Type*} {add : α → α → α} {add' : 
   | 1 => rfl
   | 2 => rfl
   | 3 => simp only [fourMaskOf, hadd]
-
-private theorem xor_zero_word (a : BitVec k) : a ^^^ 0 = a := BitVec.xor_zero
 
 private theorem zero_xor_word (a : BitVec k) : 0 ^^^ a = a := BitVec.zero_xor
 

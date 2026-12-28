@@ -9,8 +9,12 @@ import MaskingTest.Util
 
 This file gives two checkers for circuits over `wordSignature k` with one input sharing.
 
-* The linear checker uses linear algebra over `GF(2)`. It is correct only for circuits with
-  XOR-affine gates. Its base is the theorem `Masking.simulatable_iff_of_xorLinear`.
+* The linear checker uses linear algebra over `GF(2)`. It is for circuits with XOR-affine gates only.
+  `linViolation` examines this condition first. Its base is the theorem
+  `Masking.MaskedCircuit.isSNI_iff_neededShares`: such a circuit is `t`-SNI if and only if the set of the
+  needed shares has at most `|P|` elements for all permitted `P` and `O`. The library has no proof that
+  the function `linDep` computes this set. The missing steps are the equivalence of the cancellation
+  with a condition on the row space, and the correctness of the elimination (`insertVec`, `leak`).
 * The distribution checker counts the values of the observation for each input. It is correct for
   all circuits. It is usable only for very small circuits.
 
@@ -31,15 +35,19 @@ abbrev Circ (k n : Nat) := MaskedCircuit (wordSignature k) (Fin 1) (Fin 1) n n
 
 /-! ### Common functions -/
 
-/-- The values of all wires. The input shares and the random words are the parts of the
-number `m`. The sequence is: the shares, the random words, the gates. -/
+/-- The values of all wires of the program. The input shares and the random words are the parts of the
+number `m`: first the shares, then the random words. The sequence of the wires is: the input wires of
+the circuit, then the gates. The function `c.src` gives the source of each input wire. For a circuit in
+the standard layout (`Masking.stdSrc`), the input wires are the shares and then the random words. All
+circuits in these tests have the standard layout. -/
 def wireValues {k n : Nat} (c : Circ k n) (m : Nat) : Array Nat :=
   let x : Fin 1 → Fin n → BitVec k := fun _ i => BitVec.ofNat k (m >>> (i.val * k))
   let r : Fin c.randCount → BitVec k := fun q => BitVec.ofNat k (m >>> ((n + q.val) * k))
   let v := c.inputVec x r
   ((List.ofFn v).map (·.toNat) ++ (c.program.evalVector (wordInterp k) v).toList.map (·.toNat)).toArray
 
-/-- The identifiers of the output wires. -/
+/-- The identifiers of the output wires. The function drops an output share without a wire (`none`).
+The value of such an output share is a constant. Thus it gives no information. -/
 def outIds {k n : Nat} (c : Circ k n) : List Nat :=
   (List.finRange n).filterMap fun j => (c.out 0 j).map Wire.toId
 
@@ -49,7 +57,8 @@ def choose : Nat → List Nat → List (List Nat)
   | _ + 1, [] => []
   | t + 1, a :: l => (choose t l).map (a :: ·) ++ choose (t + 1) l
 
-/-- All pairs `(P, O)` with `|P| + |O| ≤ t`: a set of wires and a set of output wires. -/
+/-- All pairs `(P, O)` with `|P| + |O| ≤ t`: a set of wires of the program and a set of output wires. The
+library permits also a probe on the constant wire `none`. Such a probe gives no information. -/
 def probeSets (wires : Nat) (outs : List Nat) (t : Nat) : List (List Nat × List Nat) :=
   (List.range (t + 1)).flatMap fun s => (List.range (s + 1)).flatMap fun p =>
     (choose p (List.range wires)).flatMap fun P => (choose (s - p) outs).map fun O => (P, O)
@@ -91,10 +100,26 @@ def leak (n k : Nat) (basis : List Nat) : List Nat :=
 def linDep (n k : Nat) (F : Array (List Nat)) (Q : List Nat) : List Nat :=
   leak n k (Q.foldl (fun b w => F[w]!.foldl insertVec b) [])
 
-/-- The linear checker: the first violation of `t`-SNI. -/
-def linViolation {k n : Nat} (c : Circ k n) (t : Nat) : Option (List Nat × List Nat) :=
-  let F := forms c
-  violation (linDep n k F) F.size (outIds c) t
+/-- The linear checker: the first violation of `t`-SNI. The checker is for circuits with XOR-affine gates
+only. For a circuit with a different gate the result is an error. -/
+def linViolation {k n : Nat} (c : Circ k n) (t : Nat) :
+    Except String (Option (List Nat × List Nat)) :=
+  if c.xorNonlinearCount = 0 then
+    let F := forms c
+    .ok (violation (linDep n k F) F.size (outIds c) t)
+  else .error "the circuit has a gate that is not XOR-affine"
+
+/-- The circuit has XOR-affine gates only, and the linear checker finds no violation of `t`-SNI. -/
+def linSafe {k n : Nat} (c : Circ k n) (t : Nat) : Bool :=
+  linViolation c t matches .ok none
+
+/-- The circuit has XOR-affine gates only, and the linear checker finds a violation of `t`-SNI. -/
+def linLeaks {k n : Nat} (c : Circ k n) (t : Nat) : Bool :=
+  linViolation c t matches .ok (some _)
+
+-- The checker does not accept a circuit with an AND gate.
+#guard !linSafe (Netlist.circuit 2 0 1 [(.and, [0, 1])] [0, 1]) 1
+#guard !linLeaks (Netlist.circuit 2 0 1 [(.and, [0, 1])] [0, 1]) 1
 
 /-! ### The distribution checker -/
 
@@ -164,7 +189,7 @@ def compareRandom (n m k gates t : Nat) (seeds : List Nat) : Nat × Nat :=
 /-- The generic decision procedure of the library agrees with the two checkers. -/
 def agrees {k n : Nat} (c : Circ k n) (t : Nat) : Bool :=
   let d := decide (IsSNI (gadget k c) t)
-  d == (linViolation c t).isNone && d == (distViolation c t).isNone
+  d == linSafe c t && (!d) == linLeaks c t && d == (distViolation c t).isNone
 
 #guard (List.range 3).all (agrees (refreshMasks 2 1))
 #guard (List.range 3).all (agrees (fullRefresh 2 1))

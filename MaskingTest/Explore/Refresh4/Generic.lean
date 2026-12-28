@@ -19,9 +19,9 @@ open Masking Cslib.Circuits MaskingTest
 -- A gadget that is 2-SNI: 3 shares and 3 random bits.
 #guard decide (IsSNI (gadget 1 (ringRefresh 3 1)) 2)
 #guard agrees (ringRefresh 3 1) 1
-#guard (linViolation (ringRefresh 3 1) 2).isNone && (distViolation (ringRefresh 3 1) 2).isNone
+#guard linSafe (ringRefresh 3 1) 2 && (distViolation (ringRefresh 3 1) 2).isNone
 -- A gadget that is not 2-SNI: 3 shares and 2 random bits.
 #guard !decide (IsSNI (gadget 1 (refreshMasks 3 1)) 2)
-#guard (linViolation (refreshMasks 3 1) 2).isSome && (distViolation (refreshMasks 3 1) 2).isSome
+#guard linLeaks (refreshMasks 3 1) 2 && (distViolation (refreshMasks 3 1) 2).isSome
 
 end MaskingTest.Refresh4

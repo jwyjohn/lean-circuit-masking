@@ -15,9 +15,13 @@ with `n - 1` random bits. Each gate can compute an arbitrary function of at most
 Thus the result includes each circuit with gates that have two inputs, for example AND and XOR.
 For 4 shares, 3 random bits are not sufficient. For 5 shares, 4 random bits are not sufficient.
 
-The result extends to words of `k ≥ 1` bits for each circuit without a right shift.
-The reason is that the lowest bit of each other operation of `wordSignature k` is a function of the
-lowest bits of the arguments. Thus the lowest bits are a circuit on bits.
+The condition on the number of inputs is a condition on each operation of the signature, not only on the
+operations that the circuit uses.
+
+The result extends to words of `k ≥ 1` bits for each circuit over `wordSignature k` without a right
+shift by one or more positions (`.shr s` with `s > 0`). The reason is that the lowest bit of each other
+operation of `wordSignature k` is a function of the lowest bits of the arguments. Thus the lowest bits
+are a circuit on bits. For `k = 1` the right shifts are also permitted.
 
 ## Main statements
 
@@ -50,11 +54,22 @@ section Closure
 
 variable {σ : Signature.{0}} {N m : ℕ} {R : Type*}
 
+namespace Rigidity
+
 /-- A wire is a constant, or it is an output share from the set `Z`, up to a complement. -/
 def InClass (c : R → Fin (m + 1) → Bool) (Z : Finset (Fin (m + 1))) (f : R → Bool) : Prop :=
   (∀ r r', f r = f r') ∨ ∃ p ∈ Z, ∀ r r', f r = f r' ↔ c r p = c r' p
 
-/-- The gates of a program cannot give an output share outside `Z`. -/
+/-- The gates of a program cannot give an output share outside `Z`. The theorem has these hypotheses:
+
+* `harity`: each gate has at most `m - 1` inputs.
+* `hc`: for at most `m - 1` output shares `J` and one more output share `p`, two random values exist that
+  agree on `J` and differ on `p`.
+* `hinp`: each input wire is a constant or an output share from `Z`, up to a complement.
+* `hp`: each wire of the program is already a constant or some output share, up to a complement.
+
+The theorem only shows that this output share is in `Z`. The hypothesis `hp` comes from
+`Masking.wire_rigid`. -/
 theorem inClass_of_program (I : Interpretation σ Bool) (harity : ∀ op, σ.Arity op + 1 ≤ m)
     (c : R → Fin (m + 1) → Bool)
     (hc : ∀ (J : Finset (Fin (m + 1))) (p : Fin (m + 1)), J.card + 1 ≤ m → p ∉ J →
@@ -117,7 +132,11 @@ theorem inClass_of_program (I : Interpretation σ Bool) (harity : ∀ op, σ.Ari
           funext fun r => (Program.trace_gate_castSucc q line I (inp r) (.gate j)).symm
         exact e ▸ h
 
+end Rigidity
+
 end Closure
+
+open Rigidity
 
 /-- **No refresh with the minimal randomness on bits.**
 Let `n ≥ 4`. Let each gate have at most `n - 2` inputs and compute an arbitrary function on bits.
@@ -261,7 +280,8 @@ theorem MaskedCircuit.toGadget_map_value (c : MaskedCircuit σ ι κ nI nO) (I :
 variable [Fintype V] [Fintype V'] [DecidableEq V] [DecidableEq V']
 
 /-- **A projection keeps strong non-interference.** The projection `π` is compatible with the gates
-of the circuit, it has a right inverse `s`, and it maps a uniform value to a uniform value. -/
+of the circuit, it maps `default` to `default`, it has a right inverse `s`, and it maps a uniform value
+to a uniform value. The condition on `default` is for an output share without a wire. -/
 theorem IsSNI.map_value {c : MaskedCircuit σ ι κ nI nO} {I : Interpretation σ V}
     (I' : Interpretation σ V') (π : V → V') (bad : σ.Op → Bool)
     (h : ∀ op, bad op = false → ∀ a, π (I op a) = I' op fun i => π (a i))
@@ -310,8 +330,14 @@ def WordOp.isShr : WordOp k → Bool
   | .shr s => decide (s ≠ 0)
   | _ => false
 
-/-- The operation on the lowest bits. For a right shift by one or more positions, the value is
-correct for `k = 1` only. -/
+/-- The operation on the lowest bits. The right shift `.shr s` has the value of the argument for `s = 0`
+and the value `false` for `s > 0`. This value is correct in these cases:
+
+* for `k = 1`: for each `s`;
+* for `k > 1`: for `s = 0` and for `s ≥ k`.
+
+For `0 < s < k` the lowest bit of the result is the bit `s` of the argument, and it is not a function of
+the lowest bit of the argument. -/
 def lsbInterp (k : ℕ) : Interpretation (wordSignature k) Bool
   | .const c, _ => lsb c
   | .not, x => !x 0
@@ -330,8 +356,8 @@ theorem lsb_xor (x y : BitVec k) : lsb (x ^^^ y) = (lsb x ^^ lsb y) := by
 theorem lsb_add (hk : 0 < k) (x y : BitVec k) : lsb (x + y) = (lsb x ^^ lsb y) := by
   simp [lsb, BitVec.getLsbD_add hk]
 
-/-- The lowest bit of each operation other than a right shift is a function of the lowest bits of
-the arguments. -/
+/-- For `k > 0`, the lowest bit of each operation other than a right shift by one or more positions is a
+function of the lowest bits of the arguments. -/
 theorem lsb_wordInterp (hk : 0 < k) (op : WordOp k) (h : op.isShr = false)
     (a : Fin ((wordSignature k).Arity op) → BitVec k) :
     lsb (wordInterp k op a) = lsbInterp k op fun i => lsb (a i) := by
@@ -369,7 +395,8 @@ theorem lsb_wordInterp_one (op : WordOp 1) (a : Fin ((wordSignature 1).Arity op)
       simp [wordInterp, lsbInterp, lsb, hs, hz]
     | _ => exact absurd rfl h
 
-/-- A word with a given lowest bit. -/
+/-- For `k > 0`: a word with a given lowest bit. For `k = 0` there is only one word, and its lowest bit
+is `false`. -/
 def ofLsb (k : ℕ) (b : Bool) : BitVec k := if b then BitVec.ofNat k 1 else BitVec.ofNat k 0
 
 theorem lsb_ofLsb (hk : 0 < k) (b : Bool) : lsb (ofLsb k b) = b := by

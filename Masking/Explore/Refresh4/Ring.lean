@@ -16,6 +16,10 @@ The repository `opt-refresh` of Cassiers gives this refresh gadget for 4 and for
 * `t i = r i ⊕ r (i - 1)`, where the index `i - 1` is modulo `n`;
 * `y i = x i ⊕ t i`.
 
+The circuit computes `t i` first, then `y i`. This sequence is important for 5 shares: an evaluation in
+`MaskingTest/Explore/Refresh4/Gadgets.lean` finds an attack on the sequence `(x i ⊕ r i) ⊕ r (i - 1)`.
+All statements of this file hold for each word size `k`, and the circuits have XOR gates only.
+
 The files `ref_04.mv` and `ref_05.mv` of the repository describe it for the tool maskVerif.
 The repository examines a stronger notion that includes glitches. This file does not model
 glitches: it proves strong non-interference in the probing model of this library.

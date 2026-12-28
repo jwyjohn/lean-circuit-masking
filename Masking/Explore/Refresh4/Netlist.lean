@@ -158,7 +158,9 @@ theorem countOps_eq_zero (pred : WordOp k → Bool) (h : ∀ g ∈ gates, pred g
   rw [body_run']
   exact countOps_emitAll gates pred h _
 
-/-- A list of well-formed gates gives a well-formed circuit. -/
+/-- The check `MaskedCircuit.buildOk` of the library succeeds under three conditions: each gate is
+well-formed (`Ok`), the list `outs` has `n` elements, and each element of `outs` is the identifier of
+an input or of a gate. -/
 theorem buildOk (h : Ok (1 * n + m) gates = true) (hl : outs.length = n)
     (ho : ∀ a ∈ outs, a < 1 * n + m + gates.length) :
     MaskedCircuit.buildOk 1 n n 1 m (body n m k gates outs) = true := by
@@ -218,9 +220,10 @@ theorem wire_eq (h : Ok (1 * n + m) gates = true) (x : Fin 1 → Fin n → BitVe
     simp only [Gadget.output, circuit, MaskedCircuit.toGadget, MaskedCircuit.build, body_run',
       Fin.val_zero, List.getElem?_cons_zero, Option.bind_some, List.getElem?_eq_getElem hi]
 
-/-- **A table of values shows that a circuit is a refresh with a mask layer.**
+/-- **A table of values gives the form `Masking.IsMaskRefresh`.**
 The table `f x r` gives the value of each wire. Each entry is a function of one input share, or of
-one output share, or of one word that does not use the shares. -/
+one output share, or of one word that does not use the shares. The theorem gives the form of the
+wires only. The correctness of the circuit needs a separate proof. -/
 theorem isMaskRefresh_of_table {A : Type*} (h : Ok (1 * n + m) gates = true)
     (hl : outs.length = n) (ho : ∀ a ∈ outs, a < 1 * n + m + gates.length)
     (f : (Fin n → BitVec k) → (Fin m → BitVec k) → ℕ → BitVec k)

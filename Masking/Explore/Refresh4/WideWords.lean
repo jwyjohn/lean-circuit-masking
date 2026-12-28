@@ -10,7 +10,8 @@ public import Masking.Explore.Refresh4.MulX
 # The random words of the refresh gadget with three random words
 
 The refresh gadget `Masking.wideRefresh` computes four masks from three random words `g`, `r`, `h`.
-This file proves the condition of the criterion for these masks (`Masking.wide_masksIndependent`).
+For words of `k ≥ 3` bits, this file proves the condition of the criterion for these masks
+(`Masking.wide_masksIndependent`). For `k < 3` the condition is not proved here.
 
 Each word is a combination of `g`, `r`, and `h` with polynomials in `X` as coefficients.
 Thus each identity is an identity of polynomials over `GF(2)`. The kernel examines it with
@@ -26,7 +27,9 @@ For a generic word `w`, the proof uses the identity `(X ^ 2 + 1) * w = ∑ i, A 
 | `y` | `X^2` | `X^3 + X^2 + X` | `X^2 + X + 1` | `X^4 + X^3 + X^2` |
 | `e` | `1` | `X^2` | `X` | `X^3` |
 
-Each difference of two entries of one row is a product of `X`, `X + 1`, and `X ^ 2 + X + 1`.
+Each difference of two entries of one row is a product of `X`, `X + 1`, and `X ^ 2 + X + 1`. Thus the
+multiplication by this difference is surjective for `k ≥ 3` (`Masking.polyX_surjective`). The other
+four words `r`, `f`, `t2`, and `t3` are vertex words (`Masking.IsVertexWord`).
 -/
 
 @[expose] public section

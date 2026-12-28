@@ -7,17 +7,26 @@ module
 public import Masking.Explore.Refresh4.Netlist
 
 /-!
-# A criterion for refresh gadgets that use the shares in the masks
+# A criterion for refresh gadgets with intermediate words that use the shares
 
-`Masking.IsMaskRefresh` permits words that use the random words only. This file permits also words
-that use the input shares and the random words together. The output share `i` is `x i ⊕ t i r`.
-Each other word is XOR-linear in the shares and in the random words.
+The output share `i` is `x i ⊕ t i r`. The value of the mask `t i r` is a function of the random words
+only, as in `Masking.IsMaskRefresh`. But the circuit can compute this mask with intermediate words
+`L a x r` that use the input shares and the random words together. `Masking.IsMaskRefresh` does not
+permit such words.
+
+The words `t i` are XOR-linear in the random words. The words `L a` are XOR-linear in the shares and the
+random words together. The wires are arbitrary functions of these words.
+
+As in `Masking.IsMaskRefresh`, the criterion says nothing about the correctness of the gadget. The
+condition that the XOR of the masks is zero is not a part of the structure. Each concrete gadget
+needs a separate proof of `Masking.Implements`.
 
 ## Main definitions
 
-* `Masking.IsMixRefresh G t L`: each wire of `G` is a function of one input share, or of one output
-  share, or of one mask `t i r`, or of one word `L a x r`.
-* `Masking.MixIndependent t L N`: the condition on the words `t` and `L`.
+* `Masking.IsMixRefresh G t L`: a description of the wires of `G`. Each wire is an arbitrary function of
+  one input share, or of one output share, or of one mask `t i r`, or of one word `L a x r`.
+* `Masking.MixIndependent t L N`: a condition on the changes of the words `t` and `L`. It has this
+  meaning only if `t` and `L` are XOR-linear.
 
 ## Main statements
 
@@ -31,11 +40,13 @@ namespace Masking
 
 variable {k m n : ℕ} {A W : Type*}
 
-private theorem xor_zero_word (a : BitVec k) : a ^^^ 0 = a := BitVec.xor_zero
+/-- A description of the wires of the gadget `G`. Output share `i` is `x i ⊕ t i r`. The value of each
+wire is an arbitrary function `g` of one input share, or of one output share, or of one mask `t i r`,
+or of one word `L a x r`. The masks are XOR-linear in the random words. The words `L a` are XOR-linear
+in the shares and the random words together. The functions `g` do not have to be linear.
 
-/-- The gadget `G` computes `x i ⊕ t i r` as output share `i`. Each wire is a function of one input
-share, or of one output share, or of one mask, or of one word `L a x r`. The masks are XOR-linear in
-the random words. The words `L a` are XOR-linear in the shares and in the random words together. -/
+The structure does not say that the XOR of the masks is zero. Thus it does not say that `G` keeps the
+secret. -/
 structure IsMixRefresh (G : Gadget (Fin 1) (Fin 1) n n (BitVec k) (Fin m → BitVec k) W)
     (t : Fin n → (Fin m → BitVec k) → BitVec k)
     (L : A → (Fin n → BitVec k) → (Fin m → BitVec k) → BitVec k) : Prop where
@@ -52,10 +63,14 @@ structure IsMixRefresh (G : Gadget (Fin 1) (Fin 1) n n (BitVec k) (Fin m → Bit
   word_xor : ∀ a x x' r r', L a (fun i => x i ^^^ x' i) (fun q => r q ^^^ r' q) =
     L a x r ^^^ L a x' r'
 
-/-- The condition on the words.
-Let the adversary see the words `L a x r` for `a ∈ U` and the output shares in `O`. Then a set `S`
-of at most `|U|` input shares contains all the information about the input: for each change `D` of
-the input shares outside `S`, some change `δ` of the random words keeps all these values. -/
+/-- A condition on the changes of the words. For each choice `U` of words `L a` and each set `O` of
+output shares, a set `S` of at most `|U|` input shares exists with this property: for each change `D`
+of the input shares that is zero on `S`, some `δ` gives `L a D δ = 0` for `a ∈ U` and `t i δ = D i` for
+`i ∈ O`.
+
+Let `t` and `L` be XOR-linear, as in `Masking.IsMixRefresh`. Then the replacement of `(x, r)` by
+`(x ⊕ D, r ⊕ δ)` keeps the words `L a x r` for `a ∈ U` and the output shares in `O`. Without
+XOR-linearity the condition does not have this meaning. -/
 def MixIndependent (t : Fin n → (Fin m → BitVec k) → BitVec k)
     (L : A → (Fin n → BitVec k) → (Fin m → BitVec k) → BitVec k) (N : ℕ) : Prop :=
   ∀ (U : Finset A) (O : Finset (Fin n)), U.card + O.card ≤ N →
@@ -63,7 +78,8 @@ def MixIndependent (t : Fin n → (Fin m → BitVec k) → BitVec k)
       ∃ δ, (∀ a ∈ U, L a D δ = 0) ∧ ∀ i ∈ O, t i δ = D i
 
 /-- **The criterion.** A probe on a function of one share or of one mask costs one input share. The
-condition `MixIndependent` gives the cost of the other probes. -/
+condition `MixIndependent` gives the cost of the other probes. The correctness of the gadget is a
+separate statement. -/
 theorem IsMixRefresh.isSNI [DecidableEq W]
     {G : Gadget (Fin 1) (Fin 1) n n (BitVec k) (Fin m → BitVec k) W}
     {t : Fin n → (Fin m → BitVec k) → BitVec k}
@@ -146,8 +162,9 @@ namespace Netlist
 
 open Cslib.Circuits Word
 
-/-- **A table of values shows that a circuit is a refresh that uses the shares in the masks.** The
-table `f x r` gives the value of each wire. -/
+/-- **A table of values gives the form `Masking.IsMixRefresh`.** The table `f x r` gives the value of
+each wire. The masks `t` take only the random words. The intermediate words `L` can use the shares. The
+theorem gives the form of the wires only. The correctness of the circuit needs a separate proof. -/
 theorem isMixRefresh_of_table {gates : List (Gate k)} {outs : List WireId}
     (h : Ok (1 * n + m) gates = true) (hl : outs.length = n)
     (ho : ∀ a ∈ outs, a < 1 * n + m + gates.length)

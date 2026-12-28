@@ -4,32 +4,47 @@ Released under the MIT license as described in the file LICENSE.
 -/
 module
 
+public import Masking.Complexity.LowerBound
+public import Masking.Explore.Refresh4.Affine
 public import Masking.Explore.Refresh4.Impossible
 public import Masking.Explore.Refresh4.MulX
 public import Masking.Explore.Refresh4.Ring
 public import Masking.Explore.Refresh4.Four
+public import Masking.Explore.Refresh4.Wide
 
 /-!
 # How many random elements does a 3-SNI refresh of four shares need?
 
-This file collects the answer for the gate basis `wordSignature k` and Boolean masking. A 3-SNI
-refresh of 4 shares with 3 random words exists if and only if the word size is at least 2
+This file collects the answer for circuits over `wordSignature k` and for Boolean masking. Let `k ≥ 1`.
+A correct 3-SNI refresh of 4 shares with 3 random words exists if and only if `k ≥ 2`
 (`exists_refresh_four_three_random_iff`).
 
-| Word size | Permitted gates | Smallest number of random words | Statement |
+| Word size | Permitted gates of `wordSignature k` | Smallest number of random words | Statement |
 | --- | --- | --- | --- |
 | `k = 1` | all | 4 | `isLeast_randCount_four_one` |
-| `k ≥ 1` | all but the right shift | 4 | `isLeast_randCount_four` |
+| `k ≥ 1` | all but `.shr s` with `s > 0` | 4 | `isLeast_randCount_four` |
 | `k ≥ 2` | all | at most 3 | `exists_refresh_four_three_random` |
 
-For 5 shares and circuits without a right shift, the smallest number is 5
+For 5 shares, `k ≥ 1`, and circuits without a gate `.shr s` with `s > 0`, the smallest number is 5
 (`isLeast_randCount_five`).
+
+The condition `k ≥ 1` is necessary. For `k = 0` there is only one word, and each circuit of the
+correct type satisfies the predicate `IsStrongRefresh` (`isStrongRefresh_zero`).
+
+## Masks that the circuit computes before it reads the shares
+
+Let the circuit compute the four masks before it reads the shares (`Masking.PrecomputesMasks`). Then
+the condition on the word size is different: for `k ≥ 1`, such a refresh with 3 random words exists if
+and only if `k ≥ 3` (`exists_precomputed_refresh_iff`). For `k = 2`, a refresh with 3 random words
+exists, but at least one of its masks is not on a wire that is independent of the input shares by the
+connections of the gates.
 
 ## The number of inputs of a gate
 
-The result for bits holds for gates with at most `n - 2` inputs. This condition is sharp for
-`n = 4`: with one XOR gate that has three inputs, 3 random bits are sufficient
-(`Masking.xorThreeRefresh_isSNI`).
+The result for bits holds for each signature in which every operation has at most `n - 2` inputs
+(`Masking.not_isSNI_of_arity_le`). This condition is sharp for `n = 4`: with one XOR gate that has
+three inputs, 3 random bits are sufficient (`Masking.xorThreeRefresh_isSNI`). This example uses the
+signature `Masking.xorSignature`, not `wordSignature k`.
 -/
 
 @[expose] public section
@@ -38,10 +53,61 @@ namespace Masking
 
 open Cslib.Circuits
 
-/-- The circuit `c` is a correct `(n - 1)`-SNI refresh of `n` Boolean shares of `k`-bit words. -/
+/-- The circuit `c` is a correct `(n - 1)`-SNI refresh of `n` Boolean shares of `k`-bit words. The
+predicate does not contain `MaskedCircuit.WellFormed`. See `isSNIImpl_iff` for the relation to the
+predicate `IsSNIImpl` of the library. -/
 def IsStrongRefresh {n k : ℕ} (c : MaskedCircuit (wordSignature k) (Fin 1) (Fin 1) n n) : Prop :=
   Implements (c.toGadget (wordInterp k)) (xorEncoding n k) (xorEncoding n k) (fun s _ => s 0) ∧
     IsSNI (c.toGadget (wordInterp k)) (n - 1)
+
+/-- For words of zero bits the predicate has no content: each circuit satisfies it. Thus the statements
+of this file have the condition `k ≥ 1`. -/
+theorem isStrongRefresh_zero {n : ℕ} (c : MaskedCircuit (wordSignature 0) (Fin 1) (Fin 1) n n) :
+    IsStrongRefresh c := by
+  refine ⟨fun x r l => Subsingleton.elim _ _, fun P O _ => ⟨fun _ => ∅, fun _ => ?_, ?_⟩⟩
+  · simp
+  · intro x x' _
+    obtain rfl := Subsingleton.elim x x'
+    exact SameDist.refl _
+
+/-- The predicate `IsSNIImpl` of the library, for the identity function, Boolean masking, and the order
+`n - 1`, is the predicate `IsStrongRefresh` for well-formed circuits. -/
+theorem isSNIImpl_iff {n k : ℕ} (c : MaskedCircuit (wordSignature k) (Fin 1) (Fin 1) n n) :
+    IsSNIImpl (wordInterp k) (xorEncoding n k) (xorEncoding n k) (fun s _ => s 0) (n - 1) c ↔
+      c.WellFormed ∧ IsStrongRefresh c :=
+  Iff.rfl
+
+/-- The refresh gadget with 18 gates satisfies the predicate `IsSNIImpl` of the library for each word
+size `k ≥ 2`. -/
+theorem fourRefresh_isSNIImpl (k : ℕ) (hk : 2 ≤ k) :
+    IsSNIImpl (wordInterp k) (xorEncoding 4 k) (xorEncoding 4 k) (fun s _ => s 0) 3
+      (fourRefresh k) :=
+  ⟨MaskedCircuit.wellFormed_of_buildOk _ _ _ _ _ _ (fourRefresh_buildOk k),
+    fourRefresh_implements k, fourRefresh_isSNI k hk⟩
+
+/-- The refresh gadget with 43 gates satisfies the predicate `IsSNIImpl` of the library for each word
+size `k ≥ 3`. -/
+theorem wideRefresh_isSNIImpl (k : ℕ) (hk : 3 ≤ k) :
+    IsSNIImpl (wordInterp k) (xorEncoding 4 k) (xorEncoding 4 k) (fun s _ => s 0) 3
+      (wideRefresh k) :=
+  ⟨MaskedCircuit.wellFormed_of_buildOk _ _ _ _ _ _ (wideRefresh_buildOk k),
+    wideRefresh_implements k, wideRefresh_isSNI k hk⟩
+
+/-- The ring gadget with 4 shares and 4 random words satisfies the predicate `IsSNIImpl` of the
+library for each word size. -/
+theorem ringRefresh_four_isSNIImpl (k : ℕ) :
+    IsSNIImpl (wordInterp k) (xorEncoding 4 k) (xorEncoding 4 k) (fun s _ => s 0) 3
+      (ringRefresh 4 k) :=
+  ⟨MaskedCircuit.wellFormed_of_buildOk _ _ _ _ _ _ (ringRefresh_four_buildOk k),
+    ringRefresh_four_implements k, ringRefresh_four_isSNI k⟩
+
+/-- The ring gadget with 5 shares and 5 random words satisfies the predicate `IsSNIImpl` of the
+library for each word size. -/
+theorem ringRefresh_five_isSNIImpl (k : ℕ) :
+    IsSNIImpl (wordInterp k) (xorEncoding 5 k) (xorEncoding 5 k) (fun s _ => s 0) 4
+      (ringRefresh 5 k) :=
+  ⟨MaskedCircuit.wellFormed_of_buildOk _ _ _ _ _ _ (ringRefresh_five_buildOk k),
+    ringRefresh_five_implements k, ringRefresh_five_isSNI k⟩
 
 /-- **Four shares, three random words.** For each word size `k ≥ 2`, a 3-SNI refresh of 4 shares
 with 3 random words and 18 gates exists. -/
@@ -50,8 +116,8 @@ theorem exists_refresh_four_three_random (k : ℕ) (hk : 2 ≤ k) :
       c.randCount = 3 ∧ c.size = 18 ∧ IsStrongRefresh c :=
   ⟨fourRefresh k, rfl, fourRefresh_size k, fourRefresh_implements k, fourRefresh_isSNI k hk⟩
 
-/-- **The exact condition on the word size.** Let `k ≥ 1`. A 3-SNI refresh of 4 shares with 3 random
-words exists if and only if `k ≥ 2`. The circuit can use each gate of `wordSignature k`. -/
+/-- **The exact condition on the word size.** Let `k ≥ 1`. A correct 3-SNI refresh of 4 shares with 3
+random words exists if and only if `k ≥ 2`. The circuit can use each gate of `wordSignature k`. -/
 theorem exists_refresh_four_three_random_iff (k : ℕ) (hk : 0 < k) :
     (∃ c : MaskedCircuit (wordSignature k) (Fin 1) (Fin 1) 4 4,
       c.randCount = 3 ∧ IsStrongRefresh c) ↔ 2 ≤ k := by
@@ -63,6 +129,23 @@ theorem exists_refresh_four_three_random_iff (k : ℕ) (hk : 0 < k) :
   · intro h
     obtain ⟨c, hr, -, hc⟩ := exists_refresh_four_three_random k h
     exact ⟨c, hr, hc⟩
+
+/-- **The exact condition on the word size for masks that are computed before the shares.** Let
+`k ≥ 1`. A correct 3-SNI refresh of 4 shares with 3 random words that computes its masks before it
+reads the shares exists if and only if `k ≥ 3`. The circuit can use each gate of `wordSignature k`. -/
+theorem exists_precomputed_refresh_iff (k : ℕ) (hk : 0 < k) :
+    (∃ c : MaskedCircuit (wordSignature k) (Fin 1) (Fin 1) 4 4,
+      c.randCount = 3 ∧ PrecomputesMasks c (wordInterp k) ∧ IsStrongRefresh c) ↔ 3 ≤ k := by
+  constructor
+  · rintro ⟨c, hr, hP, hI, hS⟩
+    by_contra h
+    obtain rfl | rfl : k = 1 ∨ k = 2 := by omega
+    · exact word_one_refresh_not_isSNI (by decide) c (by omega) hI hS
+    · exact not_isSNI_of_precomputesMasks (wordInterp 2) (fun op => by cases op <;> simp) c
+        (by omega) hP hI hS
+  · intro h
+    exact ⟨wideRefresh k, rfl, wideRefresh_precomputesMasks k, wideRefresh_implements k,
+      wideRefresh_isSNI k h⟩
 
 private theorem countOps_ring (n k : ℕ) : (ringRefresh n k).countOps WordOp.isShr = 0 := by
   refine Netlist.countOps_eq_zero _ fun g hg => ?_
@@ -128,8 +211,10 @@ def xorBoolInterp : Interpretation xorSignature Bool
   | .three, x => x 0 ^^ x 1 ^^ x 2
 
 /-- The program of the refresh with one XOR gate that has three inputs:
-`y i = x i ⊕ r i` for `i < 3`, `t = r 0 ⊕ r 1 ⊕ r 2`, and `y 3 = x 3 ⊕ t`. -/
+`y i = x i ⊕ r i` for `i < 3`, `t = r 0 ⊕ r 1 ⊕ r 2`, and `y 3 = x 3 ⊕ t`. The program has four gates
+with two inputs and one gate with three inputs. -/
 def xorThreeRefreshBody : BuildM xorSignature (1 * 4 + 3) (List (List WireId)) := do
+  let _ ← freshRands (randId 1 4 0) 3
   let y0 ← emitL .two [0, 4]
   let y1 ← emitL .two [1, 5]
   let y2 ← emitL .two [2, 6]
@@ -141,27 +226,18 @@ def xorThreeRefreshBody : BuildM xorSignature (1 * 4 + 3) (List (List WireId)) :
 def xorThreeRefresh : MaskedCircuit xorSignature (Fin 1) (Fin 1) 4 4 :=
   MaskedCircuit.build 1 4 4 1 3 xorThreeRefreshBody
 
+/-- The program passes the check of the library: the gates are well-formed, and the program allocates
+exactly three random values. -/
+theorem xorThreeRefresh_buildOk :
+    MaskedCircuit.buildOk 1 4 4 1 3 xorThreeRefreshBody = true := rfl
+
 section XorThree
 
 variable {k : ℕ}
 
-private def xorThreeMask (i : Fin 4) (r : Fin 3 → BitVec k) : BitVec k :=
-  match i with
-  | 0 => r 0
-  | 1 => r 1
-  | 2 => r 2
-  | 3 => r 0 ^^^ r 1 ^^^ r 2
-
-private theorem xorThreeMask_xor (i : Fin 4) (r r' : Fin 3 → BitVec k) :
-    xorThreeMask i (fun q => r q ^^^ r' q) = xorThreeMask i r ^^^ xorThreeMask i r' := by
-  match i with
-  | 0 => rfl
-  | 1 => rfl
-  | 2 => rfl
-  | 3 => simp only [xorThreeMask]; ac_rfl
-
+-- The masks are the masks of `fourRefresh`: `r 0`, `r 1`, `r 2`, and `r 0 ⊕ r 1 ⊕ r 2`.
 private theorem xorThree_form : IsMaskRefresh (n := 4) (m := 3)
-    (xorThreeRefresh.toGadget (xorWordInterp k)) xorThreeMask xorThreeMask where
+    (xorThreeRefresh.toGadget (xorWordInterp k)) fourMask fourMask where
   output i x r := by
     match i with
     | 0 => rfl
@@ -187,12 +263,12 @@ private theorem xorThree_form : IsMaskRefresh (n := 4) (m := 3)
       | 2 => exact .inr (.inl ⟨2, id, fun _ _ => rfl⟩)
       | 3 => exact .inr (.inr ⟨3, id, fun _ _ => rfl⟩)
       | 4 => exact .inr (.inl ⟨3, id, fun _ _ => rfl⟩)
-  mask_xor := xorThreeMask_xor
-  rand_xor := xorThreeMask_xor
+  mask_xor := fourMask_xor
+  rand_xor := fourMask_xor
 
 private theorem xorThree_isSNI_word (k : ℕ) :
     IsSNI (xorThreeRefresh.toGadget (xorWordInterp k)) 3 := by
-  refine xorThree_form.isSNI (masksIndependent_four xorThreeMask_xor xorThreeMask_xor
+  refine xorThree_form.isSNI (masksIndependent_four fourMask_xor fourMask_xor
     (fun d hd => ?_) fun i => .inl ⟨i, fun _ h => h⟩)
   refine ⟨![d 0, d 1, d 2], fun i => ?_⟩
   match i with
@@ -219,7 +295,8 @@ theorem xorThreeRefresh_implements :
 
 /-- **The condition on the number of inputs is sharp for four shares.**
 With one XOR gate that has three inputs, 3 random bits are sufficient for a 3-SNI refresh of
-4 shares. Compare with `Masking.not_isSNI_of_arity_le`, which permits gates with two inputs. -/
+4 shares. The circuit is over `xorSignature`. Compare with `Masking.not_isSNI_of_arity_le`: for 4 shares
+this theorem permits only signatures in which each operation has at most two inputs. -/
 theorem xorThreeRefresh_isSNI : IsSNI (xorThreeRefresh.toGadget xorBoolInterp) 3 := by
   refine (xorThree_isSNI_word 1).map_value xorBoolInterp lsb (fun _ => false) (fun op _ a => ?_) ?_
     rfl (isUniform_lsb Nat.one_pos) (ofLsb 1) (lsb_ofLsb Nat.one_pos)

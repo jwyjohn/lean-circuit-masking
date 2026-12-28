@@ -13,25 +13,29 @@ import Mathlib.Tactic.Linarith
 /-!
 # The wires of a refresh gadget with the minimal randomness
 
-This file examines a refresh gadget on bits with `m + 1` shares that is `m`-strongly
-non-interfering and that has at most `2 ^ m` random values. Here `m` is at least 3.
-Thus the gadget uses the minimal quantity of randomness.
+This file examines a refresh gadget on bits with these properties:
+
+* it has `m + 1` shares, with `m ≥ 3`;
+* it is correct, and it is `m`-strongly non-interfering;
+* the number of its random values is at least 1 and at most `2 ^ m`.
 
 The result is that such a gadget has no useful wires. For each fixed input `x`, each wire is a
 constant, or it is one output share or the complement of one output share
-(`Masking.wire_rigid`). The statement does not use a gate model.
+(`Masking.wire_rigid`). The index of the output share and the complement can depend on `x`.
+The statement does not use a gate model.
 
 ## The proof
 
 Let `c x r j` be the output share `j`, and let `f x r` be the value of a wire.
-The proof uses signs: `sg b` is `-1` for `true` and `1` for `false`.
+The proof uses signs: `sg b` is `-1` for `true` and `1` for `false`. The function `parity x` is the
+product of the signs of all bits of `x`.
 
 1. For each input `x`, the output shares take each value with the correct XOR
    (`Masking.MinRefresh.surj`). Thus the random value and the output shares determine each other.
-2. Let `E x A` be the sum of `sg (f x r) * ∏ j ∈ A, sg (c x r j)` for all `r`.
-   For `2 ≤ |A| ≤ m - 1`, strong non-interference and the correctness give `E x A = 0`:
-   the values `E x A` and `E x Aᶜ` depend on one input share each, but their quotient is the sign
-   of the secret.
+2. Let `E x A` be the sum of `sg (f x r) * ∏ j ∈ A, sg (c x r j)` for all `r`. The correctness gives
+   `E x Aᶜ = parity x * E x A` (`Masking.MinRefresh.corr_compl`). For `2 ≤ |A| ≤ m - 1`, strong
+   non-interference gives that `E x A` and `E x Aᶜ` depend on one input share each. A change of a
+   third input share changes the sign of `parity x` only. Thus both values are zero.
 3. The inversion formula gives `2 ^ m * sg (f x r) = E x ∅ + ∑ j, E x {j} * sg (c x r j)`.
 4. All coefficients depend on the same input share. Thus the formula gives a value `± 2 ^ m`
    for each choice of `m + 1` independent signs. Then at most one of the `E x {j}` is not zero.
@@ -42,6 +46,10 @@ The proof uses signs: `sg b` is `-1` for `true` and `1` for `false`.
 namespace Masking
 
 open Finset
+
+/-! ### Signs and parities -/
+
+namespace Rigidity
 
 /-- The sign of a bit. -/
 def sg (b : Bool) : ℤ := if b then -1 else 1
@@ -113,6 +121,10 @@ theorem sg_boolEncoding {n : ℕ} (b : Fin n → Bool) : sg ((boolEncoding n).de
     | cons a l ih => rw [List.foldr_cons, sg_xor, ih, List.map_cons, List.prod_cons]
   rw [boolEncoding, aux, List.map_ofFn, List.prod_ofFn]
   rfl
+
+end Rigidity
+
+open Rigidity
 
 section Core
 
@@ -214,8 +226,10 @@ theorem inj (h : MinRefresh c) (x : Fin (m + 1) → Bool) {r r' : R}
   have hb := (Fintype.bijective_iff_surjective_and_card φ).mpr ⟨hs, hcard⟩
   exact hb.injective (funext fun j => hr _ (by simp [Fin.castSucc_ne_last]))
 
-/-- **Independence of the output shares.** For each input, a change of one output share is possible
-without a change of `m - 1` other output shares. -/
+/-- For each input, for each set `J` of at most `m - 1` positions, and for each position `p` that is not
+in `J`, there are two random values with these properties: the output shares in `J` are equal, and the
+output share `p` is different. This is a statement about the existence of values. It is not a
+statement about a distribution. -/
 theorem exists_change (h : MinRefresh c) (x : Fin (m + 1) → Bool) (J : Finset (Fin (m + 1)))
     (hJ : J.card + 1 ≤ m) {p : Fin (m + 1)} (hp : p ∉ J) :
     ∃ r r', (∀ j ∈ J, c x r j = c x r' j) ∧ c x r p ≠ c x r' p := by
@@ -238,7 +252,9 @@ theorem exists_change (h : MinRefresh c) (x : Fin (m + 1) → Bool) (J : Finset 
   · rw [hr', flipAt_ne _ (Ne.symm hl.1), flipAt_same]
     cases c x r p <;> simp
 
-/-- The correlation of a wire with the XOR of the output shares in `A`. -/
+/-- The sum of signs for a wire and the XOR of the output shares in `A`. The sum is for all random
+values. It has no normalization: a division by the number of the random values gives the
+correlation. -/
 def corr (c : (Fin (m + 1) → Bool) → R → Fin (m + 1) → Bool)
     (f : (Fin (m + 1) → Bool) → R → Bool) (x : Fin (m + 1) → Bool)
     (A : Finset (Fin (m + 1))) : ℤ :=
@@ -276,7 +292,7 @@ theorem corr_compl (h : MinRefresh c) (x : Fin (m + 1) → Bool) (A : Finset (Fi
     _ = _ := by ring
 
 omit [Nonempty R] in
-/-- **Step 2.** A wire has no correlation with the XOR of `2` to `m - 1` output shares. -/
+/-- **Step 2.** The sum of signs is zero for each set of `2` to `m - 1` output shares. -/
 theorem corr_eq_zero (h : MinRefresh c) (hf : OneShare c f) (x : Fin (m + 1) → Bool)
     (A : Finset (Fin (m + 1))) (h2 : 2 ≤ A.card) (hA : A.card + 1 ≤ m) : corr c f x A = 0 := by
   classical
@@ -576,9 +592,10 @@ theorem IsSNI.oneShare {G : Gadget (Fin 1) (Fin 1) (m + 1) (m + 1) Bool R W} (hS
         (mem_image_of_mem (fun j => ((0 : Fin 1), j)) hj))⟩
 
 /-- **The wires of a refresh gadget on bits with the minimal randomness.**
-Let a refresh gadget with `m + 1 ≥ 4` shares be correct and `m`-SNI, and let it have at most
-`2 ^ m` random values. Then for each input, each wire is a constant, or it is one output share or
-the complement of one output share. The statement holds for each gate model. -/
+Let a refresh gadget with `m + 1 ≥ 4` shares be correct and `m`-SNI. Let the number of its random
+values be at least 1 and at most `2 ^ m`. Then for each input, each wire is a constant, or it is one
+output share or the complement of one output share. The index of the output share and the complement
+can depend on the input. The statement holds for each gate model. -/
 theorem wire_rigid [Nonempty R] {G : Gadget (Fin 1) (Fin 1) (m + 1) (m + 1) Bool R W}
     (hm : 3 ≤ m) (hS : IsSNI G m)
     (hI : Implements G (boolEncoding (m + 1)) (boolEncoding (m + 1)) (fun s _ => s 0))

@@ -5,6 +5,7 @@ Released under the MIT license as described in the file LICENSE.
 module
 
 public import Masking.Explore.Refresh4.Criterion
+import Masking.Foundations.XorAffine
 import Mathlib.Data.Fintype.Perm
 import Mathlib.Tactic.IntervalCases
 
@@ -13,25 +14,31 @@ import Mathlib.Tactic.IntervalCases
 
 ## The multiplication
 
-A `k`-bit word is a polynomial over `GF(2)` with a degree less than `k`.
+Let `k ≥ 3`. A `k`-bit word is a polynomial over `GF(2)` with a degree less than `k`.
 `Masking.mulX` is the multiplication by `X` modulo `X ^ k + X ^ a + 1`.
 Here `a = 2` for `k ≡ 2` modulo 3, and `a = 1` for each other `k`.
 The operation needs two shifts to the left, one shift to the right, and two XOR gates.
 
-The modulus is not irreducible for each `k`. The proofs need only three facts for `k ≥ 3`:
-the multiplications by `X`, by `X + 1`, and by `X ^ 2 + X + 1` are injective.
+For `k = 1` and `k = 2` the definition of `Masking.mulX` gives an XOR-linear map also, but this map is
+not the multiplication by `X` modulo a polynomial of degree `k`. The exponent `a` is then not less
+than `k`.
 
-`Masking.polyX p` is the multiplication by the polynomial with the list `p` of coefficients.
+The modulus is not irreducible for each `k`. The proofs need only three facts for `k ≥ 3`: only
+the word zero has the product zero with `X`, with `X + 1`, and with `X ^ 2 + X + 1`.
+
+`Masking.polyX p` applies the polynomial with the list `p` of coefficients to the map `mulX`. For
+`k ≥ 3` it is the multiplication by this polynomial modulo `X ^ k + X ^ a + 1`.
 The list `Masking.unitPolys` has 14 polynomials that are products of the three factors.
 
 ## The criterion
 
-`Masking.masksIndependent_four` is the condition of `Masking.IsMaskRefresh.isSNI` for four shares
-in the terms of linear algebra. Each word that does not use the shares is of one of two types:
+`Masking.masksIndependent_four` is a sufficient criterion for `Masking.MasksIndependent` with four
+shares and `N = 3`. It is not a necessary condition. Each word `l` that does not use the shares must be
+of one of two types:
 
-* the word is equivalent to one mask `t i`;
-* a multiple of the word is `∑ i, A i (t i)`, and each difference `A p - A q` with `p ≠ q` is
-  invertible.
+* `Masking.IsVertexWord`: for some `i`, the equation `t i δ = 0` implies `l δ = 0`;
+* `Masking.IsGenericWord`: some map `D` with `D v = 0 → v = 0` gives `D (l δ) = ∑ i, A i (t i δ)`. The
+  maps `A i` are XOR-linear, and `A p ⊕ A q` is surjective for `p ≠ q`.
 -/
 
 @[expose] public section
@@ -45,7 +52,8 @@ variable {k m : ℕ}
 /-- The exponent `a` of the modulus `X ^ k + X ^ a + 1`. -/
 def mulExp (k : ℕ) : ℕ := if k % 3 = 2 then 2 else 1
 
-/-- The multiplication by `X` modulo `X ^ k + X ^ a + 1`. -/
+/-- For `k ≥ 3`: the multiplication by `X` modulo `X ^ k + X ^ a + 1`. For `k < 3` this is an XOR-linear
+map without this meaning. For example, `mulX 1 = 2` for `k = 2`. -/
 def mulX (w : BitVec k) : BitVec k :=
   ((w <<< 1) ^^^ (w >>> (k - 1))) ^^^ ((w >>> (k - 1)) <<< mulExp k)
 
@@ -53,10 +61,8 @@ theorem mulX_xor (v w : BitVec k) : mulX (v ^^^ w) = mulX v ^^^ mulX w := by
   simp only [mulX, BitVec.shiftLeft_xor_distrib, BitVec.ushiftRight_xor_distrib]
   ac_rfl
 
-theorem mulX_zero : mulX (0 : BitVec k) = 0 := by
-  have h : mulX (0 : BitVec k) = mulX 0 ^^^ mulX 0 :=
-    (congrArg mulX (BitVec.xor_self (x := (0 : BitVec k))).symm).trans (mulX_xor 0 0)
-  exact h.trans BitVec.xor_self
+theorem mulX_zero : mulX (0 : BitVec k) = 0 :=
+  IsXorLinear.map_zero mulX_xor
 
 private theorem iter_xor (i : ℕ) (v w : BitVec k) :
     mulX^[i] (v ^^^ w) = mulX^[i] v ^^^ mulX^[i] w := by
@@ -238,8 +244,9 @@ private theorem factorX2 (hk : 3 ≤ k) {w : BitVec k} (h : mulX (mulX w) ^^^ mu
 
 /-! ### Multiplication by a polynomial -/
 
-/-- The multiplication by the polynomial with the coefficients `p`. The first element of the list
-is the constant coefficient. -/
+/-- The polynomial with the coefficients `p` in the map `mulX`, applied to a word. The first element of
+the list is the constant coefficient. For `k ≥ 3` this is the multiplication by the polynomial modulo
+`X ^ k + X ^ a + 1`. -/
 def polyX : List Bool → BitVec k → BitVec k
   | [], _ => 0
   | b :: p, v => (if b then v else 0) ^^^ mulX (polyX p v)
@@ -295,7 +302,9 @@ theorem xorWord_left_comm (u v w : BitVec k) : u ^^^ (v ^^^ w) = v ^^^ (u ^^^ w)
 theorem xorWord_cancel_left (v w : BitVec k) : v ^^^ (v ^^^ w) = w := by
   rw [← BitVec.xor_assoc, BitVec.xor_self, BitVec.zero_xor]
 
-/-- Each polynomial of `unitPolys` is invertible for words of three or more bits. -/
+/-- For words of three or more bits, only the word zero has the product zero with a polynomial of
+`unitPolys`. With the XOR-linearity (`polyX_xor`) the map is thus injective, and it is surjective by
+`polyX_surjective`. -/
 theorem polyX_eq_zero (hk : 3 ≤ k) {p : List Bool} (hp : p ∈ unitPolys) {v : BitVec k}
     (h : polyX p v = 0) : v = 0 := by
   have A : ∀ {w : BitVec k}, mulX w = 0 → w = 0 := factorX hk
@@ -421,13 +430,16 @@ theorem linX_eq_zero {c : Fin 3 → List Bool} (h : ∀ j, (c j).all (!·) = tru
 
 /-! ### The criterion for four shares -/
 
-/-- The word `l` is equivalent to the mask `t i`. -/
+/-- For some mask `t i`, each zero of `t i` is a zero of `l`. If `t i` and `l` are XOR-linear, then the
+word `l` is a function of the mask `t i`. The word `l` can be zero, thus this is not an equivalence of
+`l` and `t i`. -/
 def IsVertexWord (t : Fin 4 → (Fin m → BitVec k) → BitVec k) (l : (Fin m → BitVec k) → BitVec k) :
     Prop :=
   ∃ i, ∀ δ, t i δ = 0 → l δ = 0
 
-/-- A multiple of the word `l` is `∑ i, A i (t i)`, and `A p - A q` is invertible for each
-`p ≠ q`. Here the sum and the difference are the XOR. -/
+/-- Some map `D` with `D v = 0 → v = 0` satisfies the identity `D (l δ) = ∑ i, A i (t i δ)`, where the
+sum is the XOR. Each map `A i` is XOR-linear, and `v ↦ A p v ⊕ A q v` is surjective for each `p ≠ q`.
+The definition has no other condition on `D`. For example, `D` does not have to be XOR-linear. -/
 def IsGenericWord (t : Fin 4 → (Fin m → BitVec k) → BitVec k)
     (l : (Fin m → BitVec k) → BitVec k) : Prop :=
   ∃ (D : BitVec k → BitVec k) (A : Fin 4 → BitVec k → BitVec k), (∀ v, D v = 0 → v = 0) ∧
@@ -450,8 +462,9 @@ private theorem xorSum_perm (x : Fin 4 → BitVec k) (e : Equiv.Perm (Fin 4)) :
     xorSum x = x (e 0) ^^^ (x (e 1) ^^^ (x (e 2) ^^^ x (e 3))) :=
   (xorSum_comp_equiv x e).symm.trans (xorSum_four _)
 
-/-- **The criterion for four shares.** The masks take each value with the XOR zero, and each word
-is a vertex word or a generic word. -/
+/-- **A sufficient criterion for four shares.** Let the masks `t` and the words `L` be XOR-linear. Let
+the masks take each value with the XOR zero. Let each word be a vertex word or a generic word. Then the
+condition `MasksIndependent t L 3` holds. -/
 theorem masksIndependent_four {B : Type*} {t : Fin 4 → (Fin m → BitVec k) → BitVec k}
     {L : B → (Fin m → BitVec k) → BitVec k}
     (mask_xor : ∀ i r r', t i (fun q => r q ^^^ r' q) = t i r ^^^ t i r')

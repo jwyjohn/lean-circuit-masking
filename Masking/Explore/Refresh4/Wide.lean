@@ -5,19 +5,23 @@ Released under the MIT license as described in the file LICENSE.
 module
 
 public import Masking.Explore.Refresh4.WideWords
-public import Masking.Explore.Refresh4.Netlist
+public import Masking.Explore.Refresh4.Precompute
 import Mathlib.Tactic.FinCases
 import Mathlib.Tactic.IntervalCases
 
 /-!
-# A variant with masks that do not use the shares
+# A variant that permits the computation of the masks before the shares
 
 This file gives a second refresh gadget with 4 Boolean shares and 3 random words of `k` bits.
 The gadget is 3-SNI for each word size `k ≥ 3` (`Masking.wideRefresh_isSNI`).
 
-The gadget `Masking.fourRefresh` is smaller (18 gates, not 43) and works for `k = 2` also. But its
-last mask uses the shares. Here the four masks use the random words only. Thus a device can compute
-the masks before it gets the shares.
+The gadget `Masking.fourRefresh` is smaller (18 gates, not 43), and it is 3-SNI for `k = 2` also.
+In both gadgets the value of each mask is a function of the random words. The difference is the
+computation of the last mask. In `Masking.fourRefresh` this computation uses the input shares 1
+and 2. In the gadget of this file, all gates before the last four gates use the random words only
+(`Masking.wideRefresh_precomputesMasks`). Thus a device can compute the masks before it gets the
+shares. For `k = 2` no 3-SNI refresh with three random words permits this
+(`Masking.not_isSNI_of_precomputesMasks`).
 
 ## The gadget
 
@@ -35,12 +39,21 @@ XOR gates. The complete gadget has 43 gates. All gates are linear over `GF(2)`.
 
 ## The idea
 
-Let `w = ∑ i, a i * t i` be a word that does not use the shares. The coefficients `a` are unique up
-to the addition of one common value. One probe on `w` and two output shares `i` and `j` give no
-information if and only if `a p ≠ a q` for the two other positions `p` and `q`.
-On bits there are only two coefficients. Thus four different coefficients are not possible.
-In a larger field they are possible. Here the coefficients are polynomials in `X`, and each
-difference is a product of `X`, `X + 1`, and `X ^ 2 + X + 1`.
+Let `w` be a word that does not use the shares. Let `(X ^ 2 + 1) * w = ∑ i, a i * t i` with
+polynomials `a i` in `X`. Let the multiplication by `a p - a q` be surjective for all `p ≠ q`. Then a
+probe on `w` and two output shares together give no information about the input. This condition is
+sufficient. It is not necessary: for example, a constant word gives no information, and all its
+coefficients can be zero.
+
+The table in `Masking/Explore/Refresh4/WideWords.lean` gives such coefficients for the words `g`,
+`h`, `u`, `y`, and `e`. Each difference of two coefficients is a product of `X`, `X + 1`, and
+`X ^ 2 + X + 1`. The multiplication by such a product is surjective for `k ≥ 3`. Each of the other
+four words (`r`, `f`, `t2`, `t3`) is zero if one mask is zero. The proof treats these words
+separately.
+
+The coefficients are not unique. The addition of one common polynomial to all `a i` does not change
+the sum, because the XOR of the masks is zero. Also, two different polynomials can give the same
+map on words of `k` bits.
 
 The gadget was found by this project. It is not from a paper.
 -/
@@ -207,6 +220,22 @@ private theorem wide_form (k : ℕ) :
   · intro x r i
     fin_cases i <;> rfl
 
+/-- The identifiers of the four masks. -/
+private def wideMaskId : Fin 4 → ℕ := ![17, 30, 43, 45]
+
+private theorem wide_mask_value (k : ℕ) (j : Fin 4)
+    (w : Wire (1 * 4 + 3) (wideRefresh k).size) (hw : Wire.toId w = wideMaskId j)
+    (x : Fin 1 → Fin 4 → BitVec k) (r : Fin 3 → BitVec k) :
+    ((wideRefresh k).toGadget (wordInterp k)).wire (some w) x r = wideMask j r := by
+  refine ((Netlist.wire_eq (outs := [46, 47, 48, 49]) (wide_ok k) x r (wideTable (x 0) r) ?_ ?_
+    (wide_table (x 0) r)).1 w).trans ?_
+  · intro i
+    fin_cases i <;> rfl
+  · intro q
+    fin_cases q <;> rfl
+  · refine (congrArg (wideTable (x 0) r) hw).trans ?_
+    fin_cases j <;> rfl
+
 end Proof
 
 /-! ### Statements about the gadget -/
@@ -241,5 +270,24 @@ theorem wideRefresh_implements (k : ℕ) :
 theorem wideRefresh_isSNI (k : ℕ) (hk : 3 ≤ k) :
     IsSNI ((wideRefresh k).toGadget (wordInterp k)) 3 :=
   (wide_form k).isSNI (wide_masksIndependent hk)
+
+/-- **The gadget computes the masks before it reads the shares.** The wires 4 to 45 do not use the
+input shares. Each output share is an input share plus one of these wires. The statement holds for
+each word size. -/
+theorem wideRefresh_precomputesMasks (k : ℕ) :
+    PrecomputesMasks (wideRefresh k) (wordInterp k) := by
+  have ex : ∀ j, ∃ w : Wire (1 * 4 + 3) (wideRefresh k).size, Wire.toId w = wideMaskId j :=
+    fun j => Netlist.exists_wire (wide_ok k) (by
+      change wideMaskId j < 50
+      revert j
+      decide)
+  choose m hm using ex
+  refine ⟨m, fun j => ?_, fun x r j => ?_⟩
+  · refine Netlist.usesShares_eq_false (fun a => decide (4 ≤ a ∧ a < 46)) (wide_ok k) rfl
+      (by decide) (m j) ?_
+    have range : ∀ j, decide (4 ≤ wideMaskId j ∧ wideMaskId j < 46) = true := by decide
+    exact (congrArg (fun a => decide (4 ≤ a ∧ a < 46)) (hm j)).trans (range j)
+  · exact ((wide_form k).output j x r).trans
+      (congrArg (x 0 j ^^^ ·) (wide_mask_value k j (m j) (hm j) x r).symm)
 
 end Masking

@@ -9,19 +9,26 @@ public import Masking.Security.Relations
 /-!
 # A criterion for the strong non-interference of a refresh with a mask layer
 
-Many refresh gadgets have the same form. The gadget computes a sharing `t` of zero from the
-random words only. Then output share `i` is `x i ⊕ t i`.
-This file gives a condition on the random words only that is sufficient for
-`(n - 1)`-strong non-interference.
+Many refresh gadgets have the same form. Output share `i` is `x i ⊕ t i`, and the value of each mask
+`t i` is a function of the random words only.
+This file gives a condition on the random words only that is sufficient for `N`-strong
+non-interference.
 
-It also gives the characterisation of perfect simulation for XOR-linear observations.
-A checker for strong non-interference needs only linear algebra over `GF(2)` because of it.
+The criterion says nothing about the correctness of the gadget. The gadget keeps the secret only if
+the XOR of the masks is zero. The structure `Masking.IsMaskRefresh` does not contain this condition.
+For example, the gadget with the outputs `x i ⊕ r i` and `n` independent random words satisfies the
+criterion, but it does not keep the secret. Thus each concrete gadget needs a separate proof of
+`Masking.Implements`.
+
+This file also gives the characterisation of perfect simulation for XOR-linear observations.
 
 ## Main definitions
 
-* `Masking.IsMaskRefresh G t L`: the gadget `G` has the form above. Each wire is a function of
-  one input share, or of one output share, or of one word `L a r` that does not use the shares.
-* `Masking.MasksIndependent t L N`: the condition on the words `t` and `L`.
+* `Masking.IsMaskRefresh G t L`: a description of the wires of `G`. Output share `i` is `x i ⊕ t i r`.
+  Each wire is an arbitrary function of one input share, or of one output share, or of one word
+  `L a r` that does not use the shares. The words `t` and `L` are XOR-linear.
+* `Masking.MasksIndependent t L N`: a condition on the changes of the words `t` and `L`. It has this
+  meaning only if `t` and `L` are XOR-linear.
 
 ## Main statements
 
@@ -39,7 +46,8 @@ variable {k m n : ℕ} {A W : Type*}
 
 /-! ### Perfect simulation of XOR-linear observations -/
 
-private theorem xor_zero_word (a : BitVec k) : a ^^^ 0 = a := BitVec.xor_zero
+/-- The lemma `BitVec.xor_zero` for the zero of the type class `Zero`. -/
+theorem xor_zero_word (a : BitVec k) : a ^^^ 0 = a := BitVec.xor_zero
 
 /-- The XOR with a fixed vector is a permutation of the random values. -/
 def xorShift (δ : Fin m → BitVec k) : (Fin m → BitVec k) ≃ (Fin m → BitVec k) where
@@ -53,12 +61,15 @@ theorem xorShift_apply (δ r : Fin m → BitVec k) (q : Fin m) :
     xorShift δ r q = r q ^^^ δ q := rfl
 
 /-- **Characterisation of perfect simulation for XOR-linear observations.**
-Let each observed word be XOR-linear in the shares and in the random words.
-The observation is simulatable from the shares in `S` if and only if, for each input `x` that is
-zero on `S`, some random value cancels `x` in the complete observation.
+Let each observed word be XOR-linear in the shares and the random words together. The hypothesis
+`hobs` has no constant term. The observation is simulatable from the shares in `S` if and only if, for
+each input `x` that is zero on `S`, one random value cancels `x` in all observed words.
 
-This is a condition of linear algebra over `GF(2)`: each combination of the observed bits that has
-no random part uses only the shares in `S`. -/
+The theorem is a statement about this cancellation only. `Masking.simulatable_iff_neededShares` extends
+it to observations with a constant term. A checker that uses the rows of a matrix over `GF(2)` needs one
+more step: the equivalence of the cancellation with a condition on the row space. The library has no
+proof of this step. The checker in `MaskingTest/Explore/Refresh4/Checker.lean` uses it without a
+proof. -/
 theorem simulatable_iff_of_xorLinear {ι P : Type*} [Fintype P]
     (obs : (ι → Fin n → BitVec k) → (Fin m → BitVec k) → P → BitVec k)
     (hobs : ∀ x x' r r' p, obs (fun i j => x i j ^^^ x' i j) (fun q => r q ^^^ r' q) p =
@@ -85,9 +96,13 @@ theorem simulatable_iff_of_xorLinear {ι P : Type*} [Fintype P]
 
 /-! ### Refresh gadgets with a mask layer -/
 
-/-- The gadget `G` computes `x i ⊕ t i r` as output share `i`. Each wire is a function of one input
-share, or of one output share, or of one word `L a r`. The words `t i` and `L a` are XOR-linear in
-the random words, and they do not use the shares. -/
+/-- A description of the wires of the gadget `G`. Output share `i` is `x i ⊕ t i r`. The value of each
+wire is an arbitrary function `g` of one input share, or of one output share, or of one word `L a r`.
+The words `t i` and `L a` are XOR-linear in the random words, and they do not use the shares. The
+functions `g` do not have to be linear.
+
+The structure does not say that the XOR of the masks `t i r` is zero. Thus it does not say that `G`
+keeps the secret. -/
 structure IsMaskRefresh (G : Gadget (Fin 1) (Fin 1) n n (BitVec k) (Fin m → BitVec k) W)
     (t : Fin n → (Fin m → BitVec k) → BitVec k) (L : A → (Fin m → BitVec k) → BitVec k) :
     Prop where
@@ -102,18 +117,21 @@ structure IsMaskRefresh (G : Gadget (Fin 1) (Fin 1) n n (BitVec k) (Fin m → Bi
   /-- The other random words are XOR-linear. -/
   rand_xor : ∀ a r r', L a (fun q => r q ^^^ r' q) = L a r ^^^ L a r'
 
-/-- The condition on the random words.
-Let the adversary see the words `L a r` for `a ∈ U` and the output shares in `O`.
-Then a set `T` of at most `|U|` output shares contains all the information about the input:
-a change of the random words can change the masks in `O` outside `T` in each possible way, and it
-does not change the words `L a r` for `a ∈ U` or the masks in `T`. -/
+/-- A condition on the changes of the random words. For each choice `U` of words `L a` and each set `O`
+of output shares, a set `T ⊆ O` with `|T| ≤ |U|` exists with this property: for each target `d` that
+is zero on `T`, some `δ` gives `L a δ = 0` for `a ∈ U` and `t i δ = d i` for `i ∈ O`.
+
+Let `t` and `L` be XOR-linear, as in `Masking.IsMaskRefresh`. Then the replacement of `r` by `r ⊕ δ`
+keeps the words `L a r` for `a ∈ U` and the masks in `T`, and it changes the other masks in `O` by an
+arbitrary given value. Without XOR-linearity the condition does not have this meaning. -/
 def MasksIndependent (t : Fin n → (Fin m → BitVec k) → BitVec k)
     (L : A → (Fin m → BitVec k) → BitVec k) (N : ℕ) : Prop :=
   ∀ (U : Finset A) (O : Finset (Fin n)), U.card + O.card ≤ N →
     ∃ T ⊆ O, T.card ≤ U.card ∧ ∀ d : Fin n → BitVec k, (∀ i ∈ T, d i = 0) →
       ∃ δ, (∀ a ∈ U, L a δ = 0) ∧ ∀ i ∈ O, t i δ = d i
 
-/-- **The criterion.** -/
+/-- **The criterion.** A gadget with the wires of `Masking.IsMaskRefresh` is `N`-SNI if its words
+satisfy `Masking.MasksIndependent`. The correctness of the gadget is a separate statement. -/
 theorem IsMaskRefresh.isSNI [DecidableEq W]
     {G : Gadget (Fin 1) (Fin 1) n n (BitVec k) (Fin m → BitVec k) W}
     {t : Fin n → (Fin m → BitVec k) → BitVec k} {L : A → (Fin m → BitVec k) → BitVec k}
