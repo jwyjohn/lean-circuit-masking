@@ -26,6 +26,11 @@ public import Masking.Gadgets.Mult
 public import Masking.Gadgets.Goubin
 public import Masking.Gadgets.BCZSimulation
 public import Masking.Gadgets.HighOrderB2A
+public import Masking.LowerBounds.Refresh.Uniformity
+public import Masking.LowerBounds.Refresh.Randomness
+public import Masking.LowerBounds.Refresh.FixedProgram
+public import Masking.LowerBounds.Refresh.ThreeShares
+public import Masking.LowerBounds.Refresh.LowOrder
 
 /-!
 # Masking
