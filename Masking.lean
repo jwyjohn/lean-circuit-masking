@@ -116,6 +116,13 @@ public import Masking.Gadgets.ModQ.B2AProgram
 public import Masking.Gadgets.ModQ.Conversion
 public import Masking.Gadgets.ModQ.B2ABit
 public import Masking.Gadgets.ModQ.B2A
+public import Masking.RandomProbing.FailureFunction
+public import Masking.RandomProbing.Security
+public import Masking.RandomProbing.Composability
+public import Masking.RandomProbing.Gadgets
+public import Masking.RandomProbing.GoubinWires
+public import Masking.RandomProbing.GoubinExact
+public import Masking.RandomProbing.GoubinSNIExact
 
 /-!
 # Masking
