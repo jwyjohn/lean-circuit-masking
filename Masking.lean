@@ -45,6 +45,11 @@ public import Masking.LowerBounds.AndCount.Transfer
 public import Masking.LowerBounds.AndCount.Words
 public import Masking.LowerBounds.AndCount.Conversion
 public import Masking.LowerBounds.AndCount.TrivialB2A
+public import Masking.LowerBounds.MultRandomness.Condition
+public import Masking.LowerBounds.MultRandomness.Proposition
+public import Masking.LowerBounds.MultRandomness.Linear
+public import Masking.LowerBounds.MultRandomness.Comparison
+public import Masking.LowerBounds.MultRandomness.FirstOrder
 
 /-!
 # Masking
