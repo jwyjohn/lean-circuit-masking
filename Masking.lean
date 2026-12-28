@@ -26,6 +26,7 @@ public import Masking.Gadgets.Mult
 public import Masking.Gadgets.Goubin
 public import Masking.Gadgets.BCZSimulation
 public import Masking.Gadgets.HighOrderB2A
+public import Masking.Tools.FastCheck.Decide
 
 /-!
 # Masking
