@@ -197,6 +197,28 @@ public import Masking.Explore.New.Reuse
 public import Masking.Explore.New.Rounds
 
 public import Masking.Explore.Joined
+public import Masking.Explore.Refresh4.Affine
+public import Masking.Explore.Refresh4.Criterion
+public import Masking.Explore.Refresh4.Four
+public import Masking.Explore.Refresh4.Impossible
+public import Masking.Explore.Refresh4.Main
+public import Masking.Explore.Refresh4.MixCriterion
+public import Masking.Explore.Refresh4.MulX
+public import Masking.Explore.Refresh4.Netlist
+public import Masking.Explore.Refresh4.Precompute
+public import Masking.Explore.Refresh4.Rigidity
+public import Masking.Explore.Refresh4.Ring
+public import Masking.Explore.Refresh4.Wide
+public import Masking.Explore.Refresh4.WideWords
+public import Masking.Explore.Refresh4.WidthTwo
+public import Masking.Tools.FastCheck.Batched
+public import Masking.Tools.FastCheck.Bitwise
+public import Masking.Tools.FastCheck.Checks
+public import Masking.Tools.FastCheck.Circuit
+public import Masking.Tools.FastCheck.Decide
+public import Masking.Tools.FastCheck.Histogram
+public import Masking.Tools.FastCheck.Probing
+public import Masking.Tools.FastCheck.Support
 
 /-!
 # Masking
