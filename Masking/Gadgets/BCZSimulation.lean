@@ -10,8 +10,9 @@ public import Masking.Circuit.Execution
 /-!
 # Simulation of a recursive BCZ call
 
-A call with n outputs and n + 1 inputs can use n observations in a recursive proof.
-At that budget a simulator can also ask for the XOR of all the inputs.
+A recursive call has `n` outputs and `n + 1` inputs. With `p` internal probes and `o`
+output probes, a total below `n` permits at most `p` input positions. At total `n`
+the simulator may request up to `n` positions or the XOR of all `n + 1` inputs.
 -/
 
 @[expose] public section
@@ -22,10 +23,11 @@ variable {n k : ℕ}
 
 abbrev Words (n k : ℕ) := Fin n → BitVec k
 
-/-- A simulator uses either the selected inputs or their total XOR. -/
+/-- A simulator uses selected inputs or the XOR of all inputs. -/
 abbrev Request (n : ℕ) := Option (Finset (Fin n))
 
-/-- The budget counts internal probes and output probes separately. -/
+/-- For `p + o < n`, a set request has size at most `p`. Otherwise its bound is `n`.
+A request for the total XOR is allowed exactly at `p + o = n`. -/
 def Budget (n p o : ℕ) {m : ℕ} : Request m → Prop
   | none => p + o = n
   | some S => S.card ≤ if p + o < n then p else n
@@ -327,7 +329,8 @@ def ports (n : ℕ) (s : Word.State k N) (xs : List WireId) (x : Words N k) :
 def masks (n base : ℕ) (s : Word.State k N) (x : Words N k) : Words n k :=
   fun i => valAt s x (base+s.nextRand+i.val)
 
-/-- The permutation matches the selected observations for every extension of the inputs. -/
+/-- One request meets the budget. For each pair of input tuples that agree on this
+request, a permutation of the masks matches the probes in `P ∪ O` on every extension. -/
 def Simulation (n r base : ℕ) (s t : Word.State k N) (xs : List WireId)
     (P O : Finset WireId) : Prop :=
   ∃ q : Request (n+1), Budget n P.card O.card q ∧
@@ -336,7 +339,7 @@ def Simulation (n r base : ℕ) (s t : Word.State k N) (xs : List WireId)
         masks r base s y = d (masks r base s x) →
         ∀ j ∈ P ∪ O, valAt t x j = valAt t y j
 
-/-- Above the budget, equality on every input still permits a simulation. -/
+/-- The auxiliary simulation imposes the request budget only when the total is at most `n`. -/
 def SimulationAux (n r base : ℕ) (s t : Word.State k N) (xs : List WireId)
     (P O : Finset WireId) : Prop :=
   ∃ q : Request (n+1), (P.card + O.card ≤ n → Budget n P.card O.card q) ∧

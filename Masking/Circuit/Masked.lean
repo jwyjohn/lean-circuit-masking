@@ -16,8 +16,9 @@ A masked circuit is a straight-line program together with a layout.
 The layout tells which circuit inputs are shares, which circuit inputs are random values, and
 which wires are output shares.
 
-A masked circuit gives a gadget. The probes of the gadget are the wires of the program.
-Thus the security notions of `Masking.Security` apply to circuits.
+A probe of the gadget reads a program input, a gate output or the constant `none`.
+This includes unused gates. The layout may repeat or omit sources. A complete layout
+exposes every declared share and random value. The standard layout is complete.
 
 ## Main definitions
 
@@ -25,7 +26,7 @@ Thus the security notions of `Masking.Security` apply to circuits.
 * `Masking.MaskedCircuit.toGadget`: the gadget of a masked circuit for an interpretation.
 * `Masking.MaskedCircuit.build`: make a masked circuit with a `BuildM` program.
   The inputs use the standard layout.
-* `Masking.MaskedCircuit.buildOk`: the check that a `BuildM` program is well-formed.
+* `Masking.MaskedCircuit.buildOk`: the final checks on the builder state and its outputs.
 * `Masking.shareId`, `Masking.randId`: the wire identifiers of the standard layout.
 
 ## The standard layout
@@ -39,8 +40,8 @@ For `m` input sharings with `nI` shares each and for `randCount` random values:
 
 The wire type of the gadget is `Option (Wire inputCount size)`.
 The value `none` is a constant wire that has the value `default`.
-It is the result of a reference to a wire that does not exist.
-A well-formed circuit does not use it.
+An unresolved output selects this wire. Well-formedness excludes it as an output.
+It remains available as a probe on every circuit.
 -/
 
 @[expose] public section
@@ -53,7 +54,7 @@ open Cslib.Circuits
 structure MaskedCircuit (σ : Signature.{0}) (ι κ : Type*) (nI nO : ℕ) where
   /-- The number of circuit inputs. -/
   inputCount : ℕ
-  /-- The number of random values. -/
+  /-- The number of declared random values, including unused ones. -/
   randCount : ℕ
   /-- The number of gates. -/
   size : ℕ
@@ -88,11 +89,12 @@ def toGadget [Inhabited V] (c : MaskedCircuit σ ι κ nI nO) (I : Interpretatio
   wire w x r := c.wireValue I x r w
   out := c.out
 
-/-- Each output share is a wire of the program. -/
+/-- Each output position selects a program wire. Several positions can select the same wire. -/
 def WellFormed (c : MaskedCircuit σ ι κ nI nO) : Prop :=
   ∀ k j, (c.out k j).isSome
 
-/-- Each share and each random value is a circuit input. -/
+/-- Each declared input share and random value has at least one program input.
+This condition concerns `src`. It is independent of the output check in `WellFormed`. -/
 def Complete (c : MaskedCircuit σ ι κ nI nO) : Prop :=
   Function.Surjective c.src
 
@@ -161,9 +163,9 @@ def build (m nI nO o randCount : ℕ)
     out := fun k j =>
       (res.1[k.val]?.bind (·[j.val]?)).bind (resolve (m * nI + randCount) res.2.size) }
 
-/-- The check that a `BuildM` program is well-formed for `MaskedCircuit.build`:
-each gate is well-formed, the program uses exactly `randCount` random values, and the result
-has `o` output sharings with `nO` shares each. -/
+/-- Check that `ok` is true, `nextRand` equals `randCount`, and the result has `o` output
+lists of length `nO`. Each output identifier must resolve to a program wire.
+This check does not determine which random inputs the program reads. -/
 def buildOk (m nI nO o randCount : ℕ)
     (body : BuildM σ (m * nI + randCount) (List (List WireId))) : Bool :=
   let res := body.run'

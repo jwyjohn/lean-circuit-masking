@@ -17,8 +17,8 @@ public import Masking.Security.Notions
 * `Masking.IsNI.mono` and the related statements: each notion is monotone in the order `t`.
 * `Masking.isNI_of_share_local`: a gadget in which each wire uses at most one share of each
   input is non-interfering for each order.
-* `Masking.isPINI_of_index_local`: a gadget in which each wire uses one share index only is
-  probe-isolating non-interfering for each order.
+* `Masking.isPINI_of_index_local`: for a fixed tape, each wire uses at most one index
+  across all inputs. If output position `j` has index `j`, this gives PINI at every order.
 -/
 
 @[expose] public section
@@ -253,8 +253,8 @@ theorem isNI_of_share_local (G : Gadget ι κ nI nO V R W)
       · exact ht x x' hxT
       · exact hs v hv x x' hxS
 
-/-- A gadget in which each wire uses one share index only is probe-isolating non-interfering
-for each order. The function `idx` gives the share index of each wire. -/
+/-- Assign each wire an index. For a fixed tape its value may use only shares at that
+index. Each output wire must satisfy `idx (G.out k j) = j`. This gives PINI at every order. -/
 theorem isPINI_of_index_local [Fintype κ] (G : Gadget ι κ n n V R W) (idx : W → Fin n)
     (hwire : ∀ w x x', (∀ i, x i (idx w) = x' i (idx w)) → ∀ r, G.wire w x r = G.wire w x' r)
     (hout : ∀ k j, idx (G.out k j) = j) (t : ℕ) : IsPINI G t := by

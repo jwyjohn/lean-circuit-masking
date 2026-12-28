@@ -9,7 +9,8 @@ A statement of the form "the search found no …" means only that the search of 
 It is not a proof that the item does not exist.
 The Lean 4 work in this area changes each week. Do the search again before you make a claim of priority.
 
-The label **D** shows a derivation of this project. A derivation with this label was examined by hand only. It is not machine-checked.
+**Corrected:** D marks a derivation of this project. “Checked in Lean” identifies a
+kernel proof. Compiled guards check the named cases. The other derivations are on paper.
 
 ## 1. Results that this library has now
 
@@ -17,9 +18,9 @@ The search found no earlier machine-checked proof of these items in any proof as
 
 | Item | State in the library |
 | --- | --- |
-| The first-order conversions of Goubin (B2A and A2B) for each word size `k`: correctness, exact gate counts, first-order probing security | Proved |
+| The two-share Goubin conversions at every width, with correctness, gate counts and order-one probing security. The A2B formula `5 k + 5` assumes `k ≥ 1`. At width zero the count is ten. | Proved |
 | The SNI variant of the Goubin B2A with 2 random words | Proved |
-| The high-order B2A of Bettale, Coron, and Zeitoun: correctness and `(n - 1)`-SNI for each `n` and each `k`, with an exact gate count | Proved |
+| Corrected: BCZ correctness and `(n - 1)`-SNI for `n ≥ 1` and every `k`. The exact gate count includes the outer constant at every share count. | Proved |
 | A word-level circuit model in which the same wires carry XOR and addition modulo `2^k` | Complete |
 | Cost theorems (gates, random values) adjacent to the security theorems | Proved |
 | Five negative statements (a gadget does not have a notion) | Proved |
@@ -30,14 +31,14 @@ These items are **not** new in Lean 4, because cslib-frontier has them in a diff
 
 Work that stays for this group: a text that describes the results.
 
-## 2. Small theorems that look new
+## 2. Project derivations
 
 The mathematics of these items is elementary. The search did not find them as theorems with a proof.
 
 ### 2.1 Uniformity and randomness of an SNI refresh
 
-- **Statement (D).** A correct `(n - 1)`-SNI refresh of `n` shares over a finite abelian group is uniform: each `n - 1` output shares are uniform. Thus the refresh needs at least `n - 1` random elements of the group.
-- **Known.** The literature has no lower bound for the randomness of a refresh. The bound is tight for 2 and 3 shares. For 4 shares the bound is 3 and the best known gadget uses 4.
+- **Corrected:** Assume `n ≥ 1`, correctness at every input and tape, order `n - 1` SNI and uniform randomness on a finite nonempty space. Every set of `n - 1` output shares is jointly uniform at each fixed input. This gives at least `n - 1` independent uniform random words for XOR shares at width `k ≥ 1` (D, checked in Lean by `refresh_uniform`, `tuple_dvd` and `refresh_words` in [Uniform.lean](../../MaskingTest/Review/X2/Uniform.lean)). At width zero no randomness is needed. The argument over a finite nontrivial abelian group is D on paper in note 04 §2.2.
+- **Known.** The search found no published randomness lower bound for a refresh. The bound is tight for two and three Boolean shares. For four shares the bound is three and the best construction found uses four.
 - **In the library.** `fullRefresh`, `refreshMasks`, `IsSNI.simulatable_outputs`, `IsUniform`, and the vocabulary `sniComplexity`.
 - **Effort.** Small.
 - **Risk.** The lemma can be known to specialists without a publication.
@@ -45,36 +46,40 @@ The mathematics of these items is elementary. The search did not find them as th
 
 ### 2.2 AND gates of a bit-level conversion
 
-- **Statement (D).** A bit-level conversion from arithmetic masking to Boolean masking for `k`-bit words has at least `k - 1` AND gates. The same holds for an addition with Boolean masking. The argument uses correctness only: set the random bits to 0 and combine the output shares with XOR gates; the result computes an addition, and the top bit of an addition has the algebraic degree `k`.
-- **A general form (D).** The number of non-linear gates of a Boolean-masked circuit is at least the multiplicative complexity of the function.
+- **Corrected:** Use binary AND, binary XOR, NOT and constants at width `k ≥ 1`. Require pointwise correctness. A2B needs two independently variable arithmetic input shares for this argument. Leave them free, zero the other inputs and tape, and XOR the outputs. The top bit of the sum has degree `k` in the packed operands. Thus A2B needs at least `k - 1` ANDs and AND depth `⌈log₂ k⌉` or more. The same bounds hold for Boolean-masked addition with positive input share count (D on paper, note 04 §6).
+- **Corrected:** With at least one share per Boolean input, the AND count is at least the multiplicative complexity in the same basis. In [Arithmetic.lean](../../MaskingTest/Review/X2/Arithmetic.lean) the costs of `noShares` and `oneShare` and the degree witness for `topAdd` at width three are checked in Lean (D). The guards evaluate correctness for the boundary examples.
 - **Known.** The degree bound (a function of degree `d` needs `d - 1` AND gates) is a known result. A recent paper says that it has a Lean 4 proof of the multiplicative complexity of the addition (see the lower-bound note). The search did not find the transfer to masked circuits as a theorem.
 - **In the library.** `HasXorDegreeLE`, `MaskedCircuit.andCount`, the carry and borrow lemmas.
 - **Effort.** Medium.
-- **Note.** The same argument does not work for B2A. The map `A1 = x1 ⊕ x2`, `A2 = 0` is correct and has no AND gate. A lower bound for B2A must use the security property.
+- **Corrected:** For B2A, correctness permits `(x₁ ⊕ x₂, 0)` with zero ANDs. See `linearB2A` in [Arithmetic.lean](../../MaskingTest/Review/X2/Arithmetic.lean) for the cost checked in Lean and the compiled correctness guard at width two. Counting all gates gives an `Ω(k)` bound for both directions with fan-in at most two and at least two input shares (D on paper, note 02 §5).
 
 ### 2.3 Exact conditions of facts in common use
 
-- The equivalence of NI and tight NI, with its two conditions (`t < n`; probe-able inputs) and the counterexample.
-- The intersection lemma for simulation sets, and the fact that it needs the product domain.
-- `(d - 1)`-PINI gives `t`-PINI for each `t`.
-- Two minimal instances for "NI is not closed under composition with fan-out" (see the note on security notions, Section 8).
-- **Effort.** Small for each item. **Value.** These items make the framework a reference; each alone is a small result.
+**Corrected:** The following results are D, checked in Lean in [Simulation.lean](../../MaskingTest/Review/X2/Simulation.lean).
 
-### 2.4 A first machine-checked randomness lower bound from the literature
+- For finitely many input sharings on the full product with all shares observable and `t < nI`, loose NI implies tight NI (`tight_of_loose`). The converse follows from the budget. [Support.lean](../../MaskingTest/Review/X2/Support.lean) proves `Support.infinite_rows` for the infinite case.
+- On the full product two simulation supports can be intersected (`intersection`). Finitely many input positions suffice for a least support (`least_support`).
+- With a common share count `d` and a finite output family, `(d - 1)`-PINI implies PINI at every natural order (`all_orders`).
 
-- **Statement.** Proposition 5.6 of Belaïd et al. (Crypto 2017): a `d`-NI multiplication gadget whose outputs are affine in the products needs at least `⌈d / 2⌉` random elements. The proof on paper has approximately ten lines.
-- **Known.** The search found no machine-checked lower bound for masking at all.
-- **Effort.** Medium: the condition on the form of the gadget needs a model.
+For fan-out, [Components.lean](../../MaskingTest/Review/X2/Components.lean) checks the original
+two-input ISW gadget, `copies`, `reindex` and share-wise XOR separately.
+The two combined claims in note 03 §8(c) are **not proved**.
+
+### 2.4 Randomness of an NI product
+
+- **Corrected:** A pointwise correct `d`-NI product with `d + 1` additive shares per input and output needs at least `⌈d / 2⌉` independent uniform random elements when each random element is observable. The proof covers arbitrary output functions over a finite nontrivial ring (D, checked in Lean by `multiplication_budget` in [Multiplication.lean](../../MaskingTest/Review/X2/Multiplication.lean)).
+- Note 04 §1.2 records the affine hypothesis attributed to Proposition 5.6 and the two matrix conditions checked by `both_cross`. The wording of the primary paper remains unverified.
 
 ## 3. Open questions
 
-The answer to each of these questions is not known. Each can give a construction or a lower bound.
+These questions concern the parameter ranges left open by the search and the local proofs.
 
 ### 3.1 Does a first-order B2A need randomness?
 
 - **Question.** Does a first-order probing-secure B2A exist that uses no random value, for uniform input sharings?
-- **Known.** The B2A of Goubin uses one random word. The literature has no lower bound for the randomness of a conversion. For the AND gadget, a first-order secure version with no random bit exists (Biryukov et al.), which was not expected.
-- **An observation (D).** For `k = 2` at the bit level, the answer is "yes". Let `(x1, x2)` be the input shares. Set `A2 = x2`, and set the bits of `A1` to `a_0 = x1_0` and `a_1 = (x1_0 ∧ (x2_0 ⊕ x1_1)) ⊕ (¬x1_0 ∧ x1_1)`. Then `a_1 = x1_1 ⊕ (x1_0 ∧ x2_0)`, and `A1 + A2 = x1 ⊕ x2` modulo 4. Each wire is independent of the secret, because the high bit `x1_1` is a mask for the carry. An evaluation on all inputs confirms the correctness and the independence of each wire for `k = 2`; this evaluation is not a part of the library. For a larger `k` the direct extension of this idea leaks, and the question is open.
+- **Known.** Goubin B2A uses one random word. The search found no published randomness lower bound for a conversion. Note 04 §4 records an order-one probing-secure AND with no fresh bit.
+- **Corrected:** At exactly two bits and two shares, the circuit uses no fresh random bit. Write the shares from low to high as `(a,b)` and `(c,d)`. Compute `v = c ⊕ b`, `u = a ∧ v`, `¬a`, `w = ¬a ∧ b` and `h = u ⊕ w`. Return `(a,h)` and `(c,d)`. The identity `h = b ⊕ (a ∧ c)` gives arithmetic decoding modulo four. The observation is at most one Boolean wire under independent uniform bit sharings.
+- In [Conversion.lean](../../MaskingTest/Review/X2/Conversion.lean) the build check for `conversionBody`, the five gates, two ANDs and zero random bits of `conversion`, and the identity for `h` are D, checked in Lean. The two compiled guards evaluate packed correctness and order-one probing security. The larger-width leakage claim is **not proved**.
 - **Approach.** An exhaustive search for small `k` with the decidable notions of the library, then a general proof.
 - **Risk.** The search space increases quickly with `k`.
 
@@ -120,7 +125,7 @@ This section is a recommendation of the assistant that wrote the note. The owner
 The items with the best relation of value to effort are:
 
 1. **Section 1** as the base: the results are in the library now.
-2. **Sections 2.1 and 2.2**: two lower bounds with elementary proofs. The search found no machine-checked lower bound for masking, and no lower bound at all for a conversion or for a refresh.
+2. **Sections 2.1 and 2.2** give two lower bounds. The search found no earlier machine-checked lower bound for masking and no published lower bound for a conversion or a refresh.
 3. **Section 3.2** or **Section 3.1** as one exploration item: each starts with a finite check that the library can do now.
 
 Section 3.3 has the highest value, but its effort and its risk are large.

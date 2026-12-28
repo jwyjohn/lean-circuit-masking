@@ -7,7 +7,9 @@ import Lean
 /-!
 # Axiom audit
 
-This program reads the compiled library `Masking` and gives the axioms of each declaration.
+This program checks the transitive axiom dependencies of every imported constant
+whose defining module has root `Masking`. This includes private and generated constants.
+It reads compiled dependencies. It does not replay the kernel or inspect source files.
 
 The trust policy of the project permits these axioms only:
 `propext`, `Classical.choice`, `Quot.sound`.
@@ -15,8 +17,9 @@ The trust policy of the project permits these axioms only:
 Usage:
 
 * `lake exe audit`: print a summary. The exit code is 0 if each declaration obeys the policy.
-* `lake exe audit --list`: print also each declaration that does not obey the policy.
-* `lake exe audit --sorry`: print only the declarations that use `sorry`.
+* `lake exe audit --list`: also list each declaration that violates the policy.
+* `lake exe audit --sorry`: list declarations that use `sorry` and print the totals.
+  Both kinds of violation still affect the exit code.
 -/
 
 open Lean
@@ -30,17 +33,11 @@ structure AuditEntry where
   usesSorry : Bool
   otherAxioms : Array Name
 
-/-- A declaration that the audit examines: a theorem or a definition that is not internal. -/
-def isAudited (root : Name) (env : Environment) (name : Name) (info : ConstantInfo) : Bool :=
-  let fromRoot :=
-    match env.getModuleIdxFor? name with
-    | some idx => (env.header.moduleNames[idx.toNat]?.map (·.getRoot == root)).getD false
-    | none => false
-  let kindOk :=
-    match info with
-    | .thmInfo _ | .defnInfo _ | .opaqueInfo _ => true
-    | _ => false
-  fromRoot && kindOk && !name.isInternalDetail
+/-- Check every imported constant whose defining module has the given root. -/
+def isAudited (root : Name) (env : Environment) (name : Name) (_info : ConstantInfo) : Bool :=
+  match env.getModuleIdxFor? name with
+  | some idx => (env.header.moduleNames[idx.toNat]?.map (·.getRoot == root)).getD false
+  | none => false
 
 unsafe def main (args : List String) : IO UInt32 := do
   let root : Name := `Masking

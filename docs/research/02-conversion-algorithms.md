@@ -53,7 +53,7 @@ The cost model is important. Section 5 shows that "a cost that does not depend o
 | # | Paper | Direction | Modulus | Order | Cost | Randomness | Security and method of check | Known flaws | Label |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | Goubin (CHES 2001) | B2A | `2^k` | 1 | 7 operations (5 XOR, 2 SUB), for each `k` | 1 word | First order, by hand. The tool HOME accepts it at the order 1. | None | V through Gao et al.; S for the abstract |
-| 2 | Goubin (CHES 2001) | A2B | `2^k` | 1 | `5 k + 5` operations | 1 word (S) | As row 1. HOME accepts it at the order 1 (V). | None | S |
+| 2 | Goubin (CHES 2001) | A2B | `2^k` | 1 | `5 k + 5` operations for `k ≥ 1` | 1 word (S) | As row 1. HOME accepts it at the order 1 (V). | None | S |
 | 3 | Coron, Tchulkine (CHES 2003) | A2B | `2^k`, tables | 1 | One pass over chunks; two tables | — | First order, by hand | A correctness error: the carry mask is too short. Debraize corrected it. | V through VB21 |
 | 4 | Neiße, Pulkus (CHES 2004) | A2B | `2^k`, tables | 1 | A table variant | — | First order | — | V through VB21 |
 | 5 | Debraize (CHES 2012) | A2B | `2^k`, tables | 1 | A corrected method, an improved method with one table, and a new method with a Boolean-masked carry bit | — | First order (claim), by hand | The new method is not secure: an intermediate value does not have a uniform mask. VB21 measured the leak. | V through VB21 |
@@ -63,8 +63,8 @@ The cost model is important. Section 5 shows that "a cost that does not depend o
 | 9 | Coron, Großschädl, Tibouchi, Vadnala (FSE 2015), "CGTV15" | A2B and secure addition | `2^k` | 1 | `O(log k)` with a Kogge-Stone adder | 3 words (S) | First order, by hand. HOME accepts it (V). | None | S; <https://eprint.iacr.org/2014/891> |
 | 10 | Vadnala, Großschädl (COSADE 2015) | both | `2^k`, tables | 2 | 3 shares in place of 5 | — | Second order | — | S |
 | 11 | Hutter, Tunstall (ePrint 2016/1023; JCEN 2019) | B2A | `2^k` | each order (claim) | Order 2: 31 instructions. Order 3: 74 instructions. The claim is a cost quadratic in the order for each `k`. | 5 words at the order 2 | No probing proof in the first version | Coron 2017 gives an attack of order 3 on the order-3 algorithm, and an attack of order 4 for each `t ≥ 4`. Bettale et al. give an attack of order 3 on a later revision. No attack on the order-2 algorithm is known. | S |
-| 12 | Coron (CHES 2017) | B2A | `2^k` | each `n` | `14 * 2^n - 12 n - 21` operations, for each `k` | Not confirmed | `t`-SNI for `n ≥ t + 1`, by hand. CheckMasks does a generic check of `t`-SNI (V). HOME accepts the order 1. | None | S for the formula; <https://eprint.iacr.org/2017/252> |
-| 13 | Bettale, Coron, Zeitoun (TCHES 2018), "BCZ18" | B2A | `2^k` | each `n` | `10 * 2^n - 6 n - 13` operations, for each `k` | `R_n = n + 2 R_(n-1)` (S). With `R_1 = 0` this gives `3 * 2^(n-1) - n - 2` (D). | `(n - 1)`-SNI, by hand. CheckMasks does a generic check (V). HOME accepts the orders 1 to 4 (V). | None | S; <https://eprint.iacr.org/2018/328> |
+| 12 | Coron (CHES 2017) | B2A | `2^k` | `n ≥ 2` | Corrected: `14 * 2^n - 12 n - 21` operations for `n ≥ 2`, for each `k` | Not confirmed | `t`-SNI for `n ≥ t + 1`, by hand. CheckMasks does a generic check of `t`-SNI (V). HOME accepts the order 1. | None | S for the formula. See §6 for the Lean recurrence. <https://eprint.iacr.org/2017/252> |
+| 13 | Bettale, Coron, Zeitoun (TCHES 2018), "BCZ18" | B2A | `2^k` | `n ≥ 1` | `10 * 2^n - 6 n - 13` operations, for each `k` | Corrected: `R_n = n + 2 R_(n-1)` for `n ≥ 2` (S). With `R_1 = 0`, `R_n = 3 * 2^(n-1) - n - 2` for `n ≥ 1` (D, checked in Lean by `bczRand_closed` and the `bczB2A_randCount` example in [Derivations.lean](../../MaskingTest/Review/X2/Derivations.lean#L15)). | `(n - 1)`-SNI, by hand. CheckMasks does a generic check (V). HOME accepts the orders 1 to 4 (V). | None | S, <https://eprint.iacr.org/2018/328> |
 | 14 | BBE+18 (Eurocrypt 2018) | both | each `p` with `2^w > 2 p` | each order | A secure addition modulo `p` from a Kogge-Stone adder. The simple A2B is cubic in the order. | — | The adders are `d`-NI (made with the tool maskComp). The A2B is `d`-SNI (Lemma 4, by hand). | None | V |
 | 15 | Migliore et al. (ACNS 2019); Gérard, Rossi (CARDIS 2019) | both | A prime replaced by `2^k` | each order | A modulus `2^k` makes the expensive masked steps 7 to 9 times faster | — | Composition of NI and SNI gadgets | — | V through Gérard, Rossi |
 | 16 | SPOG19 (PKC 2019), quadratic variant | both | prime `q` | each order | `O(n^2 log k)` | — | `t`-SNI with `n = t + 1`, by hand | None | V |
@@ -123,17 +123,47 @@ No paper that was read proves that an A2B algorithm must depend on `k`.
 No paper that was read gives this as an open problem in clear words.
 One search result says that the paper of Goubin mentions a better A2B as possible future work. The search could not open the paper. (S, low confidence)
 
-### The cost model decides the question (D)
+### Bit gates and word operations (D)
 
-A cost that does not depend on `k` is a property of the word model.
-In a model with 2-input bit gates the situation is different:
+**Corrected:** A conversion may pass through an input share. Output count alone gives no gate bound.
+At width one, both Goubin B2A outputs equal their respective inputs.
+At width two, bit zero of a sum depends only on the two low bits.
+Both statements are checked in Lean by `one_bit_output` in [Circuits.lean](../../MaskingTest/Review/X1/Circuits.lean)
+and the `getLsbD 0` example in [Arithmetic.lean](../../MaskingTest/Review/X2/Arithmetic.lean#L35).
 
-- The output of each conversion has `k` bits that depend on all input bits. Thus each direction needs `Ω(k)` gates.
-- **A2B.** Set the random bits to 0 and add XOR gates that combine the two output shares. The result computes `A + r mod 2^k`. The top bit of this sum has the algebraic degree `k`. Thus a bit-level A2B has at least `k - 1` AND gates, and its AND depth is at least `⌈log2 k⌉`. This argument uses correctness only. (See the lower-bound note, Section 6.)
-- **B2A, the function of Goubin.** The borrow of `(x ⊕ r) - r` obeys `b_(i+1) = x_i r_i ⊕ (1 ⊕ x_i) b_i` with `b_0 = 0`. Bit `i` of the result is `x_i ⊕ b_i`. Thus the top bit has the degree `k` in the input bits, for `k ≥ 2`. A bit-level circuit for this function has at least `k - 1` AND gates. The library states the borrow recursion as `borrow_xor_self_succ`.
-- **B2A in general.** A correctness argument alone is not sufficient. The map `A1 = x1 ⊕ x2`, `A2 = 0` is a correct B2A with no AND gate, but it is not secure. The reason is that the combination of arithmetic shares is an addition, which is not a free operation in the bit model. Thus a lower bound for a bit-level B2A must use the security property.
+**Corrected:** Both directions need `Ω(k)` bit gates for at least two independently variable
+input shares and fan-in at most two. Assume correctness for every input tuple and tape.
+The following arguments use positive width. AND counts and AND depth use binary AND,
+binary XOR, NOT and constants.
 
-These derivations were examined by hand for this note. They are not machine-checked.
+- **A2B.** Leave two arithmetic words free and set all other input shares and random bits to zero.
+  XOR the output shares. The result computes the sum of the free words modulo `2^k`.
+  Its top bit has degree `k` in the two packed operands. XOR decoding uses no ANDs.
+  The degree bound in [note 04, §6](04-lower-bounds-and-complexity.md#6-arguments-with-the-algebraic-degree-and-with-linear-algebra)
+  gives at least `k - 1` ANDs and AND depth at least `⌈log₂ k⌉` in the stated basis.
+  Each binary Boolean function can be written with at most one AND and affine operations.
+  Thus any basis of fan-in at most two needs at least `k - 1` gates.
+  A single arithmetic share can pass through unchanged.
+- **B2A.** Fix the tape. For any two of the `m ≥ 2` XOR shares, leave bit `i < k - 1`
+  free in each and zero all other bits. The decoded target is `2^i (u ⊕ v)`.
+  Its mixed difference at `(1,1), (1,0), (0,1), (0,0)` with signs `+, −, −, +`
+  is `−2^(i+1)`, nonzero modulo `2^k`. If `u` fed no gate, its direct copies in the
+  arithmetic outputs would contribute a fixed multiple of `u`. The mixed difference
+  would vanish. Thus all `m(k - 1)` low input bits must feed gates. Two pins per gate
+  give at least `⌈m(k - 1)/2⌉` gates.
+- **AND count for B2A.** The correct output `(x₁ ⊕ x₂, 0)` uses zero ANDs.
+  Arithmetic decoding can itself require ANDs. Correctness alone permits this output.
+- **Goubin's specific function.** For `(x ⊕ r) - r` the borrow satisfies
+  `b_(i+1) = x_i r_i ⊕ (1 ⊕ x_i) b_i` with `b_0 = 0`.
+  Bit `i` is `x_i ⊕ b_i` (`borrow_xor_self_succ`, `getLsbD_goubinPhi`).
+  The top bit has degree one at width one. At larger widths the unique term
+  `x₀ r₀ ∏_{1 ≤ i ≤ k−2} x_i` gives degree `k` in the packed pair. The same AND count
+  and depth bounds apply to this function. For fixed `x` it is affine in `r`.
+
+The general bounds are derivations on paper ([X2, §§4, 5 and 15](../reviews/X2.md)).
+In [Arithmetic.lean](../../MaskingTest/Review/X2/Arithmetic.lean), the degree witnesses
+for `topAdd` and `topPhi` at width three and the costs of `oneShare` and `linearB2A`
+are checked in Lean. Compiled guards check decoding for the two-bit examples.
 
 ## 6. Exponential cost and polynomial cost in `n`
 
@@ -143,7 +173,13 @@ These derivations were examined by hand for this note. They are not machine-chec
 - Open-problem statements: the search found no explicit statement of this question. Two near statements: BBE+18 (Section 5) says that the technique of Coron 2017 is exponential in the order and thus not applicable for masking at each order (V). SPOG19 (Section 2.3) says the same of BCZ18 (V).
 - Lower bounds: none found.
 
-A fact from this framework: for `n = 2`, BCZ18 uses 15 operations and Coron 2017 uses 11. Thus the comparison `bczOps n ≤ coronOps n` in the library has the condition `3 ≤ n`.
+**Corrected:** The numerical comparisons are `bczOps n ≤ coronOps n`
+for `n ≥ 3` and `bczRand n ≤ coronRand n` for `n ≥ 2`. At two shares the operation
+counts are 15 and 11 and both random counts are 2 (D, checked in Lean).
+[HighOrderB2A.lean](../../Masking/Gadgets/HighOrderB2A.lean) proves the comparisons
+`bczOps_le_coronOps` and `bczRand_le_coronRand`. Its closed forms for Coron start at
+two shares. See `conversion_base` in [Costs.lean](../../MaskingTest/Review/X1/Costs.lean)
+for the two-share counts. The correspondence of `coronRand` with the paper remains unconfirmed.
 
 ## 7. Randomness
 
@@ -209,7 +245,7 @@ The items are in our words. Each item gives the location in the source.
 
 Examine these items in the primary sources:
 
-- The closed form of the randomness of BCZ18.
+- Whether BCZ18 states the closed form of the randomness count derived in row 13.
 - The randomness count of Coron 2017.
 - The exact operation count of CGTV15.
 - The largest `n` in the CheckMasks runs.
@@ -221,10 +257,21 @@ Examine these items in the primary sources:
 The library has these conversion gadgets as circuits: `goubinB2A`, `goubinA2B`, `goubinSNI`, and `bczB2A`.
 It has the cost functions `bczOps`, `bczRand`, `coronOps`, and `coronRand`.
 
-Facts from evaluation in this framework (small parameters only):
+**Corrected:** The two-share Goubin circuits have order-one
+probing security at every width. The refreshed variant has order-one SNI.
+The A2B circuit uses `10 + 5 * (k - 1)` word gates with natural subtraction
+(`bodyA2B_run`). For `k ≥ 1` this is `5 * k + 5` (`goubinA2B_size`).
+The BCZ circuit preserves the secret and has order `n - 1` SNI for `n ≥ 1`
+(D, checked in Lean in [Goubin.lean](../../Masking/Gadgets/Goubin.lean) and
+[HighOrderB2A.lean](../../Masking/Gadgets/HighOrderB2A.lean)).
 
-- The Goubin B2A circuit is 1-probing secure for `k = 1` and `k = 2`. It is 1-NI for `k = 1`. It is **not** 1-NI for `k = 2`.
-- The `goubinSNI` circuit (2 random words) is 1-SNI for `k = 1` and `k = 2`.
-- The `bczB2A` circuit with `n = 2` is 1-SNI for `k = 1` and `k = 2`. It is not 2-SNI.
+The BCZ circuit has `bczGates n + 1` gates including the outer constant.
+`bczGates_le_bczOps` compares only the recursive call with `bczOps`.
+At one share the circuit has two gates and the operation count is one.
+At `n ≥ 2` the size plus all declared random words is strictly below `bczOps n`
+(D, checked in Lean by `bcz_gap_step` and `bcz_charged_lt` in [Costs.lean](../../MaskingTest/Review/X1/Costs.lean)).
+The remaining charges in the paper's model are unverified.
 
-The general statements are theorem statements in `Masking/Gadgets`. The README file gives the proof status.
+[Security.lean](../../MaskingTest/Security.lean) contains separate compiled evaluations.
+They include order-one NI for Goubin B2A at width one and SNI tests at orders one and two
+for BCZ with two shares and width two.

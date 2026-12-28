@@ -18,13 +18,12 @@ import Mathlib.Algebra.Group.Basic
 /-!
 # Counting semantics for uniform randomness
 
-A masked circuit uses random values from a finite sample space `R`.
-All random values are uniform and independent.
-Thus the distribution of a random variable `f : R → Ω` is given by the numbers
-`count f v = #{r | f r = v}`.
+On a nonempty finite space `R`, a uniform draw gives `f : R → Ω` the probability
+`count f v / |R|` at `v`. A uniform draw from a product gives independent coordinates.
+Functions of the same draw can be dependent.
 
-This file uses these numbers as the primary definition of "distribution".
-The definitions are decidable, and they do not use real numbers or measure theory.
+The decision procedures for `SameDist` and `IsUniform` enumerate the sample spaces
+and the result type. They require `Fintype` instances and decidable equality on results.
 
 ## Main definitions
 
@@ -35,7 +34,7 @@ The definitions are decidable, and they do not use real numbers or measure theor
 ## Implementation notes
 
 `SameDist` compares the two counts after cross-multiplication with the sizes of the sample spaces.
-Thus the definition has no division.
+If either space is empty, both products are zero for every value.
 -/
 
 @[expose] public section
@@ -48,8 +47,8 @@ variable {R R' R'' S S' Ω Ω' : Type*}
 def count [Fintype R] [DecidableEq Ω] (f : R → Ω) (v : Ω) : ℕ :=
   (Finset.univ.filter fun r => f r = v).card
 
-/-- `SameDist f g`: the random variables `f` and `g` have the same distribution.
-The sample spaces `R` and `R'` are uniform. They can be different. -/
+/-- Compare counts by cross multiplication. For nonempty uniform sample spaces this
+expresses equality of distributions. An empty space satisfies every such comparison. -/
 def SameDist [Fintype R] [Fintype R'] [DecidableEq Ω] (f : R → Ω) (g : R' → Ω) : Prop :=
   ∀ v, count f v * Fintype.card R' = count g v * Fintype.card R
 
@@ -58,7 +57,8 @@ instance SameDist.decidable [Fintype R] [Fintype R'] [Fintype Ω] [DecidableEq �
   unfold SameDist
   infer_instance
 
-/-- `IsUniform f`: each value of the finite codomain has the same probability. -/
+/-- Each value has the same number of preimages. This gives a uniform probability law
+when the sample space is nonempty. On an empty space all counts are zero. -/
 def IsUniform [Fintype R] [Fintype Ω] [DecidableEq Ω] (f : R → Ω) : Prop :=
   ∀ v, count f v * Fintype.card Ω = Fintype.card R
 
