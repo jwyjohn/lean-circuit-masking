@@ -135,6 +135,11 @@ public import Masking.Explore.A2BCostAlt.Serial
 public import Masking.Explore.A2BCostAlt.SerialBits
 public import Masking.Explore.A2BCostAlt.SerialProof
 public import Masking.Explore.A2BCostAlt.Table
+public import Masking.Explore.RandomFreeB2AAlt.Walsh
+public import Masking.Explore.RandomFreeB2AAlt.Reach
+public import Masking.Explore.RandomFreeB2AAlt.Conversion
+public import Masking.Explore.RandomFreeB2AAlt.Word
+public import Masking.Explore.RandomFreeB2AAlt.Completeness
 
 /-!
 # Masking
