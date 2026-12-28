@@ -10,35 +10,47 @@ public import Masking.Robust.Circuit
 /-!
 # Composition in the robust probing model
 
-A gadget notion of `Masking.Robust.Notions` assumes that the input shares have no glitches. In a
-composition, the inputs of the second gadget are the outputs of the first gadget. These wires can
-have glitches. Thus an extended probe in the second gadget can go through an input wire into the
-first gadget. The extension map `Masking.compExt` includes this effect.
+The extension map of a gadget stays inside the gadget. In a composition, the inputs of the second
+gadget are the outputs of the first gadget. These wires can have glitches. Thus an extended probe
+in the second gadget can go through an input wire into the first gadget. The extension map
+`Masking.compExt` includes this effect for the input wires that a map `src` marks.
 
-The theorems of this file show that the notions without glitches on the inputs are sufficient for
+The theorems of this file show that the notions for the two separate gadgets are sufficient for
 the composition with this effect.
+
+## The marks of the input wires
+
+The caller supplies the map `src`. The condition `Masking.Gadget.IsInputMap` says that each mark is
+correct. It does not say that each input wire has a mark. For example, the map `fun _ => none`
+obeys it for each gadget. With this map, `compExt` does not go into the first gadget. Thus the
+meaning of a composition theorem depends on `src`. For a circuit, use
+`Masking.RegisterCircuit.inputSrc`. This map marks each circuit input that has a share as its
+source.
 
 ## Main definitions
 
-* `Masking.Gadget.IsInputMap G src`: the map `src` marks input wires of `G`. If
-  `src w = some (i, j)`, the wire `w` carries share `j` of input `i`.
+* `Masking.Gadget.IsInputMap G src`: each mark of `src` is correct. If `src w = some (i, j)`, the
+  wire `w` carries share `j` of input `i`.
 * `Masking.compExt G₁ ext₁ ext₂ src`: the extension map of the composition `G₂.comp G₁`.
-  If an extended probe in `G₂` observes an input wire, it observes the extended probe on the
+  If an extended probe in `G₂` observes a marked input wire, it observes the extended probe on the
   related output share of `G₁`.
 * `Masking.parExt ext₁ ext₂`: the extension map of the parallel composition.
 * `Masking.RegisterCircuit.inputSrc`: the input map of a circuit.
 
 ## Main statements
 
+The sequential composition theorems need `G₁.IsExtension ext₁` and `G₂.IsInputMap src`. In each
+composition, the two gadgets use independent randomness.
+
 * `Masking.Simulatable.comp_ext`: the composition of two simulations, with glitches between the
-  two gadgets. This is the common step of all composition theorems of this file.
+  two gadgets. This is the common step of all sequential composition theorems of this file.
 * `Masking.IsRobustPINI.comp`: robust PINI is closed under sequential composition through any
   number of sharings.
 * `Masking.IsRobustPINI.par`, `Masking.IsRobustPINI.mapInputs`,
   `Masking.IsRobustPINI.comapOutputs`: robust PINI is closed under parallel composition, fan-out,
   and a selection of the outputs.
 * `Masking.IsRobustNI.comp`, `Masking.IsRobustSNI.comp_isRobustNI`: the statements for robust NI
-  and robust SNI through one sharing.
+  and robust SNI. They need exactly one sharing between the two gadgets (`Unique κ`).
 * `Masking.Gadget.IsExtension.comp`, `Masking.Gadget.IsInputMap.comp` and the related statements:
   the hypotheses of the theorems are closed under composition. Thus the theorems apply to a
   composition of more than two gadgets.
@@ -49,7 +61,9 @@ Lemma 1 of Cassiers and Standaert states the composition of simulations in the g
 model, for gadgets with no glitches on the inputs. The source gives no proof of this lemma.
 `Masking.Simulatable.comp_ext` is a form of this lemma for two gadgets. The proof in this file is
 our own proof. Its main step is `Masking.Simulatable.mem_of_input`: if a simulation from the
-shares `T` includes an input wire, the share on this wire is in `T`.
+shares `T` includes a marked input wire, the share on this wire is in `T`. This step needs a
+nonempty type of random values and two different values in `V`. The other cases have a direct
+proof.
 
 ## References
 
@@ -65,13 +79,15 @@ variable {ι κ μ : Type*} {nI nM nO n : ℕ} {V R R₁ R₂ W W₁ W₂ : Type
 
 /-! ### Input maps -/
 
-/-- The map `src` marks input wires. If `src w = some (i, j)`, the wire `w` carries share `j` of
-input `i`. -/
+/-- Each mark of the map `src` is correct: if `src w = some (i, j)`, the wire `w` carries share `j`
+of input `i`. The condition does not say that each input wire has a mark. -/
 def Gadget.IsInputMap (G : Gadget ι κ nI nO V R W) (src : W → Option (ι × Fin nI)) : Prop :=
   ∀ w i j, src w = some (i, j) → ∀ x r, G.wire w x r = x i j
 
-/-- If a simulation from the shares in `T` includes an input wire, the share on this wire is
-in `T`. -/
+/-- If the observation on `Q` is simulatable from the shares in `T`, and `Q` contains a marked input
+wire, the share on this wire is in `T`. The type of random values must be nonempty, and `V` must
+have two different values. If `V` has one value only, each observation is simulatable from the
+empty set. -/
 theorem Simulatable.mem_of_input [Fintype R] [Nonempty R] [DecidableEq V] [Nontrivial V]
     {G : Gadget ι κ nI nO V R W} {src : W → Option (ι × Fin nI)} (hsrc : G.IsInputMap src)
     {Q : Finset W} {T : ι → Finset (Fin nI)} (hs : Simulatable (G.obs Q) T) {w : W} (hw : w ∈ Q)
@@ -100,7 +116,8 @@ variable [DecidableEq W₁] [DecidableEq W₂]
 
 /-- The extension map of the composition `G₂.comp G₁`. A probe on a wire of `G₁` observes its
 extended probe in `G₁`. A probe on a wire of `G₂` observes its extended probe in `G₂`, but each
-input wire of `G₂` is replaced by the extended probe on the related output share of `G₁`. -/
+input wire of `G₂` with a mark in `src` is replaced by the extended probe on the related output
+share of `G₁`. An input wire without a mark stays in the observation. -/
 def compExt (G₁ : Gadget ι κ nI nM V R₁ W₁) (ext₁ : W₁ → Finset W₁) (ext₂ : W₂ → Finset W₂)
     (src : W₂ → Option (κ × Fin nM)) : W₁ ⊕ W₂ → Finset (W₁ ⊕ W₂)
   | .inl w => (ext₁ w).image .inl
@@ -116,14 +133,14 @@ def parExt (ext₁ : W₁ → Finset W₁) (ext₂ : W₂ → Finset W₂) : W�
 
 variable {ext₁ : W₁ → Finset W₁} {ext₂ : W₂ → Finset W₂}
 
-/-- A wire of `G₂` in an extended probe that is not an input wire stays in the extended probe of
-the composition. -/
+/-- A wire of `G₂` in an extended probe that has no mark stays in the extended probe of the
+composition. -/
 theorem inr_mem_compExt {G₁ : Gadget ι κ nI nM V R₁ W₁} {src : W₂ → Option (κ × Fin nM)}
     {w v : W₂} (hv : v ∈ ext₂ w) (h : src v = none) :
     .inr v ∈ compExt G₁ ext₁ ext₂ src (.inr w) :=
   Finset.mem_biUnion.mpr ⟨v, hv, by simp [h]⟩
 
-/-- An input wire of `G₂` in an extended probe gives the extended probe on the related output
+/-- A marked input wire of `G₂` in an extended probe gives the extended probe on the related output
 share of `G₁`. -/
 theorem inl_mem_compExt {G₁ : Gadget ι κ nI nM V R₁ W₁} {src : W₂ → Option (κ × Fin nM)}
     {w v : W₂} (hv : v ∈ ext₂ w) {k : κ} {j : Fin nM} (h : src v = some (k, j)) {u : W₁}
@@ -220,11 +237,20 @@ section Simulation
 variable [Fintype R₁] [Fintype R₂] [DecidableEq V] [DecidableEq W₁] [DecidableEq W₂]
 variable {ext₁ : W₁ → Finset W₁} {ext₂ : W₂ → Finset W₂}
 
-/-- The composition of two simulations, with glitches from the first gadget to the second gadget.
+/-- The composition of two simulations, with glitches from the first gadget to the second gadget
+through the marked input wires.
 
-The simulation of the second gadget has no glitches on its inputs, and it needs the shares in `T`.
-The probe set `P₁` of the first gadget contains the output shares in `T`. Then the simulation of
-the first gadget is sufficient for the extended probes of the composition. -/
+The conditions are:
+
+* `hext`: each extended probe of the first gadget determines the value of its wire.
+* `hsrc`: each mark of `src` is correct.
+* `h₁`: the extended probes on `P₁` are simulatable from `S` in the first gadget.
+* `h₂`: the extended probes on `P₂` are simulatable from `T` in the second gadget.
+* `hm`: the set `P₁` contains each output share of the first gadget that is in `T`.
+* `hP`: each probe of the composition is in `P₁` or in `P₂`.
+
+Then the extended probes on `P` are simulatable from `S` in the composition. The two gadgets use
+independent randomness. -/
 theorem Simulatable.comp_ext {G₂ : Gadget κ μ nM nO V R₂ W₂} {G₁ : Gadget ι κ nI nM V R₁ W₁}
     {src : W₂ → Option (κ × Fin nM)} (hext : G₁.IsExtension ext₁) (hsrc : G₂.IsInputMap src)
     {P₁ : Finset W₁} {P₂ : Finset W₂} {S : ι → Finset (Fin nI)} {T : κ → Finset (Fin nM)}
@@ -287,8 +313,9 @@ private theorem probes_subset {G₂ : Gadget κ μ nM nO V R₂ W₂} {G₁ : Ga
 /-! ### Robust probe-isolating non-interference -/
 
 /-- Robust probe-isolating non-interference is closed under sequential composition through any
-number of sharings. The two hypotheses have no glitches on the inputs. The conclusion has the
-glitches that go from the outputs of `G₁` into `G₂`. -/
+number of sharings. In the two hypotheses, the extended probes stay inside each gadget. The
+conclusion has the glitches that go from the outputs of `G₁` into `G₂` through the input wires that
+`src` marks. The theorem needs that `ext₁` is an extension and that the marks are correct. -/
 theorem IsRobustPINI.comp [Fintype κ] [Fintype μ] {G₂ : Gadget κ μ n n V R₂ W₂}
     {G₁ : Gadget ι κ n n V R₁ W₁} {src : W₂ → Option (κ × Fin n)} {t : ℕ}
     (h₂ : IsRobustPINI G₂ ext₂ t) (h₁ : IsRobustPINI G₁ ext₁ t) (hext : G₁.IsExtension ext₁)
@@ -391,7 +418,8 @@ private theorem IsRobustNI.comp_through_one [Unique κ] {G₂ : Gadget κ μ nM 
   rw [Subsingleton.elim k default] at hj ⊢
   exact Finset.mem_union_right _ (out_mem' _ _ hj)
 
-/-- Robust non-interference is closed under sequential composition through one sharing. -/
+/-- Robust non-interference is closed under sequential composition through exactly one sharing
+(`Unique κ`). The extended probes go into `G₁` through the input wires that `src` marks. -/
 theorem IsRobustNI.comp [Unique κ] {G₂ : Gadget κ μ nM nO V R₂ W₂}
     {G₁ : Gadget ι κ nI nM V R₁ W₁} {src : W₂ → Option (κ × Fin nM)} {t : ℕ}
     (h₂ : IsRobustNI G₂ ext₂ t) (h₁ : IsRobustNI G₁ ext₁ t) (hext : G₁.IsExtension ext₁)
@@ -404,7 +432,9 @@ theorem IsRobustNI.comp [Unique κ] {G₂ : Gadget κ μ nM nO V R₂ W₂}
   exact ⟨S, hS, h.restrict_obs
     (Finset.biUnion_subset_biUnion_of_subset_left _ Finset.subset_union_left)⟩
 
-/-- A robust SNI gadget after a robust NI gadget gives a robust SNI gadget. -/
+/-- A robust SNI gadget after a robust NI gadget gives a robust SNI gadget. The two gadgets have
+exactly one sharing between them (`Unique κ`). The extended probes go into `G₁` through the input
+wires that `src` marks. -/
 theorem IsRobustSNI.comp_isRobustNI [Unique κ] {G₂ : Gadget κ μ nM nO V R₂ W₂}
     {G₁ : Gadget ι κ nI nM V R₁ W₁} {src : W₂ → Option (κ × Fin nM)} {t : ℕ}
     (h₂ : IsRobustSNI G₂ ext₂ t) (h₁ : IsRobustNI G₁ ext₁ t) (hext : G₁.IsExtension ext₁)
@@ -424,7 +454,7 @@ open Cslib.Circuits
 
 variable {σ : Signature.{0}}
 
-/-- The input map of a circuit: the circuit inputs that carry a share. -/
+/-- The input map of a circuit. It marks each circuit input that has a share as its source. -/
 def inputSrc (c : RegisterCircuit σ ι κ nI nO) :
     Option (Wire c.inputCount c.size) → Option (ι × Fin nI)
   | some (.input a) => (c.src a).getLeft?
@@ -438,9 +468,9 @@ theorem isInputMap_inputSrc [Inhabited V] (c : RegisterCircuit σ ι κ nI nO)
   · exact absurd hw (by simp [inputSrc])
 
 /-- The composition theorem for glitches: two circuits with registers that are glitch-robust PINI
-give a glitch-robust PINI composition. The first hypothesis and the second hypothesis have no
-glitches on the inputs. The conclusion includes the glitches that go from the first circuit into
-the second circuit. -/
+give a glitch-robust PINI composition. In the two hypotheses, the extended probes stop at the
+circuit inputs. In the conclusion, the extended probes go from the second circuit into the first
+circuit through each circuit input that has a share as its source. -/
 theorem isRobustPINI_comp [Inhabited V] [Fintype V] [DecidableEq V] [Fintype κ] [Fintype μ]
     {c₂ : RegisterCircuit σ κ μ n n} {c₁ : RegisterCircuit σ ι κ n n} {I : Interpretation σ V}
     {t : ℕ} (h₂ : IsRobustPINI (c₂.toGadget I) c₂.glitchExt t)

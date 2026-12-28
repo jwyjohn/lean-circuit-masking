@@ -16,7 +16,7 @@ gadget computes the AND of the first two secrets. Its output shares go into the 
 
 The output shares of the HPC2 gadget are the outputs of combinational gates. Thus the glitches of
 the first gadget go into the second gadget, and the extension map `Masking.hpc2And3Ext` includes
-them.
+them. The file `Masking.Robust.And3Flat` transfers the statements to one flat circuit.
 
 ## Main statements
 

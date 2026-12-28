@@ -100,10 +100,10 @@ theorem domAnd_not_isRobustProbingSecure :
       domAnd.combinational.glitchExt (boolEncoding 2) 1 := by
   intro h
   have h₁ := isRobustProbingSecure_one_iff.mp h (domAnd.out 0 0) (fun _ => false) (fun _ => true)
-  have m₀ : some (.input (2 : Fin 5)) ∈ domAnd.combinational.glitchExt (domAnd.out 0 0) := by
-    decide +kernel
-  have m₁ : some (.input (3 : Fin 5)) ∈ domAnd.combinational.glitchExt (domAnd.out 0 0) := by
-    decide +kernel
+  have m₀ : some (.input (2 : Fin 5)) ∈ domAnd.combinational.glitchExt (domAnd.out 0 0) :=
+    domAnd_glitchExt_out ▸ by simp
+  have m₁ : some (.input (3 : Fin 5)) ∈ domAnd.combinational.glitchExt (domAnd.out 0 0) :=
+    domAnd_glitchExt_out ▸ by simp
   have hdec {s : Bool} (y : (boolEncoding 2).Sharing s) : (y.1 0 ^^ y.1 1) = s := by
     simpa [boolEncoding] using y.2
   have : Nonempty ((boolEncoding 2).Sharing false) := ⟨⟨fun _ => false, rfl⟩⟩
@@ -222,8 +222,10 @@ def domAndRegOutIndex :
     [(0, 0), (0, 1), (1, 0), (1, 1), (0, 1), (1, 0), (0, 0), (0, 0), (0, 0), (1, 1), (0, 0),
       (0, 0)]
 
-/-- The gadget is glitch-robust 1-SNI. The registers on the output shares are necessary: compare
-with `domAndReg_not_isRobustSNI`. -/
+/-- The gadget is glitch-robust 1-SNI. Thus the registers on the two output shares are sufficient
+to change `domAndReg`, which is not glitch-robust 1-SNI (`domAndReg_not_isRobustSNI`), into a
+glitch-robust 1-SNI gadget. The two theorems are about two fixed circuits. They do not say which
+registers are necessary. -/
 theorem domAndRegOut_isRobustSNI :
     IsRobustSNI (domAndRegOut.toGadget (regInterp boolInterp)) domAndRegOut.glitchExt 1 := by
   have hc : ∀ w, ShiftCheck domAndRegOutVal (domAndRegOut.glitchExt w)
@@ -283,8 +285,9 @@ theorem hpc2_implements :
       (fun s _ => s 0 && s 1) :=
   implements_and hpc2_isVal (by decide +kernel)
 
-/-- The share index for the simulation of each extended probe of `hpc2`. The probes on `b_j ⊕ r`
-need the index `j`. All other probes on the gates of the output share `i` need the index `i`. -/
+/-- A share index that is sufficient for the simulation of each extended probe of `hpc2`. For the
+gate `b_j ⊕ r`, the index is `j`. For all other gates of the output share `i`, the index is `i`.
+Some probes need no share: for example, the register of `r` contains the random bit only. -/
 def hpc2Index : Option (Wire hpc2.inputCount hpc2.size) → Fin 2 :=
   wireTable 0 [0, 1, 0, 1, 0]
     [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1]

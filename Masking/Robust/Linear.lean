@@ -48,8 +48,8 @@ def supAt (s : BuildState σ N) (a : WireId) : Finset (Fin N) :=
 theorem supAt_input (s : BuildState σ N) (a : WireId) (ha : a < N) : supAt s a = {⟨a, ha⟩} := by
   simp [supAt, resolve, ha]
 
-/-- A new gate keeps the support of the old wires. The support of the new wire is the union of the
-supports of its arguments. -/
+/-- A new gate keeps the support of the old wires. The support of the new wire is contained in the
+union of the supports of its arguments. -/
 theorem run_emitL (s : BuildState σ N) (op : σ.Op) (args : List WireId)
     (len : args.length = σ.Arity op) (ha : ∀ a ∈ args, a < N + s.size) :
     ∃ t, emitL op args s = (N + s.size, t) ∧ t.size = s.size + 1 ∧
@@ -84,7 +84,8 @@ theorem run_emitL (s : BuildState σ N) (op : σ.Op) (args : List WireId)
     · rw [supAt, ← Option.some_get (hv i)]
       exact hi
 
-/-- A map that emits one gate for each element: gate `i` has the support of element `i`. -/
+/-- A map that emits one gate for each element of `xs`. If the support of the gate for each element
+`a` is contained in `D a`, the support of gate `i` is contained in `D xs[i]`. -/
 theorem run_mapM (F : ℕ → BuildM σ N WireId) (D : ℕ → Finset (Fin N)) (xs : List ℕ)
     (s : BuildState σ N)
     (h : ∀ a ∈ xs, ∀ u, ∃ v, F a u = (N + u.size, v) ∧ v.size = u.size + 1 ∧

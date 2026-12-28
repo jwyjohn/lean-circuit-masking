@@ -36,6 +36,11 @@ public import Masking.Robust.Mult
 public import Masking.Robust.Composition
 public import Masking.Robust.And3
 public import Masking.Robust.Transition
+public import Masking.Robust.ConeTrace
+public import Masking.Robust.HPC2Coupling
+public import Masking.Robust.HPC2
+public import Masking.Robust.WireMap
+public import Masking.Robust.And3Flat
 
 /-!
 # Masking

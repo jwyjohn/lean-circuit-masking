@@ -38,10 +38,13 @@ A change of the order:
 
 The order one:
 
-* `Masking.isRobustProbingSecure_one_iff`, `Masking.isRobustNI_one_iff`,
-  `Masking.isRobustSNI_one_iff`, `Masking.isRobustPINI_one_iff`: each notion is equivalent to a
-  condition on each extended probe separately. These conditions are decidable without an
-  enumeration of all sets of wires.
+* `Masking.isRobustProbingSecure_one_iff`, `Masking.isRobustNI_one_iff`: the notion is equivalent
+  to a condition on each extended probe separately.
+* `Masking.isRobustSNI_one_iff`: there is one more condition for each output share separately.
+* `Masking.isRobustPINI_one_iff`: there is one more condition for each share index `j`. This
+  condition is about the joint observation of all output shares with the index `j`.
+
+These conditions are decidable without an enumeration of all sets of wires.
 -/
 
 @[expose] public section
@@ -166,23 +169,27 @@ theorem IsRobustPINI.mono_ext [Fintype κ] {G : Gadget ι κ n n V R W} (hG : Is
     (h : ∀ w, ext' w ⊆ ext w) : IsRobustPINI G ext' t :=
   hG.of_determines fun w => Gadget.Determines.of_subset (h w)
 
-/-- Robust probing security gives probing security. -/
+/-- Robust probing security gives probing security, if each extended probe determines the value of
+its wire (`G.IsExtension ext`). -/
 theorem IsRobustProbingSecure.isProbingSecure [Fintype ι] [DecidableEq ι] [Fintype V]
     {G : Gadget ι κ nI nO V R W} {enc : Encoding nI V} (hG : IsRobustProbingSecure G ext enc t)
     (h : G.IsExtension ext) : IsProbingSecure G enc t :=
   isRobustProbingSecure_singleton_iff.mp (hG.of_determines h)
 
-/-- Robust non-interference gives non-interference. -/
+/-- Robust non-interference gives non-interference, if each extended probe determines the value of
+its wire (`G.IsExtension ext`). -/
 theorem IsRobustNI.isNI {G : Gadget ι κ nI nO V R W} (hG : IsRobustNI G ext t)
     (h : G.IsExtension ext) : IsNI G t :=
   isRobustNI_singleton_iff.mp (hG.of_determines h)
 
-/-- Robust strong non-interference gives strong non-interference. -/
+/-- Robust strong non-interference gives strong non-interference, if each extended probe determines
+the value of its wire (`G.IsExtension ext`). -/
 theorem IsRobustSNI.isSNI {G : Gadget ι κ nI nO V R W} (hG : IsRobustSNI G ext t)
     (h : G.IsExtension ext) : IsSNI G t :=
   isRobustSNI_singleton_iff.mp (hG.of_determines h)
 
-/-- Robust probe-isolating non-interference gives probe-isolating non-interference. -/
+/-- Robust probe-isolating non-interference gives probe-isolating non-interference, if each extended
+probe determines the value of its wire (`G.IsExtension ext`). -/
 theorem IsRobustPINI.isPINI [Fintype κ] {G : Gadget ι κ n n V R W} (hG : IsRobustPINI G ext t)
     (h : G.IsExtension ext) : IsPINI G t :=
   isRobustPINI_singleton_iff.mp (hG.of_determines h)
@@ -328,8 +335,9 @@ theorem isRobustNI_one_iff {G : Gadget ι κ nI nO V R W} :
       rw [Finset.singleton_biUnion, Finset.card_singleton]
       exact h w
 
-/-- Robust strong non-interference for the order one is a condition on each extended probe.
-The extended probe on an output share must need no input shares. -/
+/-- Robust strong non-interference for the order one is equivalent to two conditions. The first
+condition is about the extended probe on each wire. The second condition is about the extended
+probe on each output share separately: its simulation must need no input shares. -/
 theorem isRobustSNI_one_iff {G : Gadget ι κ nI nO V R W} :
     IsRobustSNI G ext 1 ↔
       (∀ w, ∃ S : ι → Finset (Fin nI),
@@ -353,9 +361,11 @@ theorem isRobustSNI_one_iff {G : Gadget ι κ nI nO V R W} :
         Finset.image_singleton, Finset.empty_union, Finset.singleton_biUnion]
       exact ⟨fun _ => ∅, fun _ => le_rfl, hout k j⟩
 
-/-- Robust probe-isolating non-interference for the order one is a condition on each extended
-probe. The extended probes on the output shares with the index `j` must need the input shares
-with the index `j` only. -/
+/-- Robust probe-isolating non-interference for the order one is equivalent to two conditions. The
+first condition is about the extended probe on each wire. The second condition is about each share
+index `j`: the joint observation of the extended probes on all output shares with the index `j`
+must need the input shares with the index `j` only. A condition on each output share separately is
+not sufficient for a gadget with two or more output sharings. -/
 theorem isRobustPINI_one_iff [Fintype κ] {G : Gadget ι κ n n V R W} :
     IsRobustPINI G ext 1 ↔
       (∀ w, ∃ B : Finset (Fin n), B.card ≤ 1 ∧ Simulatable (G.obs (ext w)) (fun _ => B)) ∧

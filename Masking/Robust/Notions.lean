@@ -9,9 +9,11 @@ public import Masking.Security.Relations
 /-!
 # Security notions in the robust probing model
 
-In the robust probing model, one probe gives the values of more than one wire.
+In the robust probing model, one probe observes a finite set of wires.
 An extension map `ext : W → Finset W` gives the set of wires that a probe on `w` observes.
 A probe set `P` observes the wires in `P.biUnion ext`, but it counts as `|P|` probes.
+The definitions have no condition on the map `ext`: the set `ext w` can have one wire, and it can
+be empty.
 
 Each robust notion is the standard notion of `Masking.Security.Notions` with this change only.
 The file `Masking.Robust.Circuit` gives the extension map for glitches.
@@ -38,10 +40,12 @@ glitches, and `Gadget.IsExtension` is the correct condition.
 In `IsRobustSNI` and `IsRobustPINI`, the probes on the output shares are extended also.
 This agrees with Definition 5 of Müller and Moradi.
 
-The input shares of a gadget have no glitches: the notions quantify over the values of the input
-shares, and the extension map stays inside the gadget. This agrees with Definition 16 of Cassiers
-and Standaert. The composition theorem in `Masking.Robust.Composition` includes the glitches that
-go from one gadget to the next gadget.
+The notions quantify over the stable values of the input shares, and the extension map stays inside
+the gadget. Thus they do not include glitches that come from outside the gadget. This agrees with
+Definition 16 of Cassiers and Standaert. The notions have no rule for the extended probe on an
+input wire. For the glitch map of a circuit, `Masking.RegisterCircuit.glitchExt_input` proves that
+this probe observes the input wire only. The composition theorem in `Masking.Robust.Composition`
+includes the glitches that go from one gadget to the next gadget through the marked input wires.
 
 ## References
 

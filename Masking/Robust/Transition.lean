@@ -18,8 +18,9 @@ For glitches and transitions together, the source applies the transitions first,
 applies the glitches to each wire of the pair.
 
 This file contains the definitions and their basic relations only. It contains no theorem about a
-concrete sequential gadget. The composition of gadgets with transitions needs a stronger notion
-(O-PINI in the source), because the two executions of one gadget share its wires.
+concrete sequential gadget. The caller supplies the map `prev`. For the composition of gadgets
+with transitions, the source uses a stronger notion, O-PINI. This file does not define O-PINI, and
+it does not prove that a stronger notion is necessary.
 
 ## Main definitions
 
@@ -76,13 +77,17 @@ theorem isExtension_transitionExt (G : Gadget ι κ nI nO V R W)
     (prev : W → Option W) : G.IsExtension (transitionExt prev) :=
   Gadget.isExtension_of_mem fun _ => mem_transitionExt.mpr (.inl rfl)
 
-/-- The combined extended probe determines the transition-extended probe. -/
+/-- If `ext` is an extension, the combined extended probe determines the transition-extended
+probe. -/
 theorem Gadget.IsExtension.determines_transitionExt {G : Gadget ι κ nI nO V R W}
     {ext : W → Finset W} (h : G.IsExtension ext) (prev : W → Option W) (w : W) :
     G.Determines (transitionGlitchExt prev ext w) (transitionExt prev w) :=
   h.determines _
 
-/-- The combined extended probe determines the value of its wire. -/
+/-- If `ext` is an extension, the combined extended probe determines the value of its wire. The
+condition on `ext` cannot be omitted: for `ext = fun _ => ∅` the combined probe observes nothing.
+The glitch map of a circuit obeys the condition
+(`Masking.RegisterCircuit.isExtension_glitchExt`). -/
 theorem Gadget.IsExtension.transitionGlitchExt {G : Gadget ι κ nI nO V R W}
     {ext : W → Finset W} (h : G.IsExtension ext) (prev : W → Option W) :
     G.IsExtension (transitionGlitchExt prev ext) :=
@@ -90,13 +95,16 @@ theorem Gadget.IsExtension.transitionGlitchExt {G : Gadget ι κ nI nO V R W}
 
 variable [Fintype R] [DecidableEq V]
 
-/-- Robust PINI for transitions and glitches gives robust PINI for glitches. -/
+/-- Robust PINI for transitions and glitches gives robust PINI for glitches. This statement has no
+condition on `ext`, because the combined extended probe contains the extended probe for `ext`. -/
 theorem IsRobustPINI.of_transitionGlitchExt [Fintype κ] {G : Gadget ι κ n n V R W}
     {prev : W → Option W} {ext : W → Finset W} {t : ℕ}
     (h : IsRobustPINI G (transitionGlitchExt prev ext) t) : IsRobustPINI G ext t :=
   h.mono_ext (subset_transitionGlitchExt prev ext)
 
-/-- Robust PINI for transitions and glitches gives robust PINI for transitions. -/
+/-- Robust PINI for transitions and glitches gives robust PINI for transitions, if `ext` is an
+extension. The condition on `ext` cannot be omitted: for `ext = fun _ => ∅` the hypothesis `h` is
+true for each gadget. -/
 theorem IsRobustPINI.transitionExt [Fintype κ] {G : Gadget ι κ n n V R W}
     {prev : W → Option W} {ext : W → Finset W} {t : ℕ}
     (h : IsRobustPINI G (transitionGlitchExt prev ext) t) (hext : G.IsExtension ext) :

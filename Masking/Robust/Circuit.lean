@@ -34,8 +34,9 @@ the outputs of the registers.
   recursive definition in the literature (Müller and Moradi, Algorithm 1).
 * `Masking.RegisterCircuit.isExtension_glitchExt`: a glitch-extended probe determines the stable
   value of its wire. Thus each glitch-robust notion gives the standard notion.
-* `Masking.RegisterCircuit.isRobustPINI_of_wireSupport`: a circuit in which each wire depends on
-  one share index only is glitch-robust PINI for each order and for each set of registers.
+* `Masking.RegisterCircuit.isRobustPINI_of_wireSupport`: a circuit is glitch-robust PINI for each
+  order and for each set of registers, if it obeys two conditions. Each wire depends on shares with
+  one index only, and each output share `j` is a wire with the index `j`.
 * `Masking.MaskedCircuit.withRegs_register`: in a circuit with explicit registers, the input of
   each register is a wire of the circuit.
 
@@ -274,12 +275,18 @@ theorem isExtension_glitchExt [Inhabited V] (c : RegisterCircuit σ ι κ nI nO)
 
 /-! ### Share-isolating circuits -/
 
-/-- A circuit in which each wire depends on one share index only is glitch-robust PINI for each
-order. The set of registers can be arbitrary. This is the case "glitches only" of Proposition 5
-of Cassiers and Standaert, for the circuits that they call share-isolating.
+/-- A sufficient condition for glitch-robust PINI for each order. The set of registers can be
+arbitrary. The map `idx` gives one share index for each wire. There are two conditions:
 
-The hypothesis uses the syntactic support: `idx w` is an index such that each path from an input
-share to the wire `w` starts at a share with the index `idx w`. -/
+* `h`: each share in the syntactic support of the wire `w` has the index `idx w`. In other words,
+  each path from an input share to `w` starts at a share with this index.
+* `hout`: each wire at the output position `j` has the index `j`.
+
+The first condition alone is not sufficient. A circuit with no gates and with the output shares in
+the reverse order obeys it, but this circuit is not PINI.
+
+This is the case "glitches only" of Proposition 5 of Cassiers and Standaert, for the circuits that
+they call share-isolating. -/
 theorem isRobustPINI_of_wireSupport [Inhabited V] [DecidableEq V] [Fintype V] [Fintype κ]
     (c : RegisterCircuit σ ι κ m m) (I : Interpretation σ V)
     (idx : Wire c.inputCount c.size → Fin m)
