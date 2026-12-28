@@ -23,7 +23,7 @@ This file solves the recurrences that occur in the high-order conversion algorit
   This recurrence is the cost of an algorithm that calls itself two times and does a linear
   number of other operations.
 * `Masking.linear_rec_quadratic`: the closed form of `T (n + 1) = T n + a * n + b`.
-  This recurrence is the cost of an algorithm with a quadratic number of operations.
+  This gives a quadratic expression whose leading term can vanish.
 -/
 
 @[expose] public section
@@ -73,13 +73,14 @@ theorem linear_rec_quadratic (T : ℕ → ℤ) (a b : ℤ) (h : ∀ n, T (n + 1)
     rw [h, Nat.cast_succ]
     linarith
 
-/-- A doubling recurrence gives exponential growth: `T n ≥ 2 ^ n * T 0`. -/
+/-- A doubling recurrence gives `2 ^ n * T 0 ≤ T n`.
+For positive `T 0` this is an exponential lower bound. -/
 theorem doubling_rec_lower (T f : ℕ → ℕ) (h : ∀ n, T (n + 1) = 2 * T n + f n) (n : ℕ) :
     2 ^ n * T 0 ≤ T n := by
   rw [doubling_rec_unroll T f h n]
   exact Nat.le_add_right _ _
 
-/-- A recurrence with one recursive call and a linear cost gives quadratic growth. -/
+/-- A linear upper bound on each increment gives a quadratic upper bound on the cost. -/
 theorem linear_rec_upper (T : ℕ → ℕ) (a b : ℕ) (h : ∀ n, T (n + 1) ≤ T n + a * n + b) (n : ℕ) :
     T n ≤ T 0 + a * n * n + b * n := by
   induction n with

@@ -28,15 +28,16 @@ The builder uses natural numbers as wire identifiers.
 * `Masking.BuildM`: the builder monad.
 * `Masking.emit`: add one gate and return the identifier of its output.
 * `Masking.emitL`: the same operation with a list of arguments.
-* `Masking.freshRand`: allocate one new random input.
+* `Masking.freshRand`, `Masking.freshRands`: allocate identifiers from a supplied base.
 
 ## Implementation notes
 
 The builder uses signatures in the universe `Type` only. All gate bases of this library are in
 this universe.
 
-The builder is total. If a gate refers to a wire that does not exist, the builder does not add
-the gate, and it sets the flag `ok` to `false`. A correct generator always gives `ok = true`.
+The builder is total. An invalid gate argument or arity clears `ok` and skips the gate.
+An invalid list index in `getWire` also clears `ok`. The caller supplies the base of the
+random inputs. The allocation counter tracks requests. It does not track wire reads.
 -/
 
 @[expose] public section
@@ -68,7 +69,7 @@ structure BuildState (σ : Signature.{0}) (inputCount : ℕ) where
   program : Program σ inputCount size
   /-- `false` after an attempt to add a gate that is not well-formed. -/
   ok : Bool
-  /-- The number of random inputs that the builder has allocated. -/
+  /-- The number of identifiers requested by the allocation functions. -/
   nextRand : ℕ
 
 /-- The initial state: no gates. -/
@@ -101,12 +102,13 @@ def emitL (op : σ.Op) (args : List WireId) : BuildM σ inputCount WireId :=
     else
       (inputCount + s.size, ⟨s.size, s.program, false, s.nextRand⟩)
 
-/-- Allocate one new random input. The random inputs have the identifiers `base`, `base + 1`,
-and so on. The result is the identifier of the new random input. -/
+/-- Return `base + nextRand` and advance the counter by one.
+The caller must supply the base of the random inputs. -/
 def freshRand (base : ℕ) : BuildM σ inputCount WireId :=
   fun s => (base + s.nextRand, { s with nextRand := s.nextRand + 1 })
 
-/-- Allocate `count` new random inputs. -/
+/-- Return `count` consecutive identifiers starting at `base + nextRand` and advance the
+counter by `count`. The caller must supply the base of the random inputs. -/
 def freshRands (base count : ℕ) : BuildM σ inputCount (List WireId) :=
   fun s => ((List.range count).map (base + s.nextRand + ·), { s with nextRand := s.nextRand + count })
 

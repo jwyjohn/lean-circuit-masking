@@ -13,9 +13,10 @@ public import Masking.Complexity.Recurrence
 /-!
 # High-order conversion from Boolean masking to arithmetic masking
 
-Coron (CHES 2017) and Bettale, Coron, Zeitoun (TCHES 2018) gave conversion algorithms for each
-number of shares `n`. The algorithms are recursive: each call does two calls with one share
-less. Thus the cost is of the order `2 ^ n`. The cost does not depend on the word size `k`.
+This file gives numerical cost recurrences for Coron (CHES 2017) and Bettale, Coron
+and Zeitoun (TCHES 2018). It implements the latter conversion as a circuit.
+The circuit's gate count and declared number of random words are independent of the
+word size `k`. These measures count word operations and words.
 
 ## The algorithm of Bettale, Coron and Zeitoun
 
@@ -28,20 +29,27 @@ The function `C n` has `n + 1` Boolean shares as input and `n` arithmetic shares
   `B = C (n-1) (z₁, …, z_n)`. The result is `D_i = A_i + B_i` for `i ≤ n - 2`,
   `D_{n-1} = A_{n-1}` and `D_n = B_{n-1}`.
 
-The conversion of `n` shares calls `C n (x₁, …, x_n, 0)`.
+The conversion of `n` shares calls `C n (x₁, …, x_n, 0)`. Build and size include
+zero shares, with one constant gate. Correctness and SNI at order `n - 1` assume
+at least one share.
 
 ## Main definitions
 
 * `Masking.bczOps`, `Masking.bczRand`: the cost recurrences of Bettale, Coron and Zeitoun.
-* `Masking.coronOps`, `Masking.coronRand`: the cost recurrences of Coron.
+* `Masking.coronOps`, `Masking.coronRand`: numerical recurrences for comparison.
 * `Masking.bczCM`: the function `C n` as a program.
 * `Masking.bczB2A n k`: the conversion circuit for `n` shares on `k`-bit words.
 * `Masking.bczGates`: the gate count of `Masking.bczCM` in the gate basis of this library.
 
 ## Implementation notes
 
-The papers count elementary operations in their own cost model.
-The gate count of the circuit in this library is `bczGates`. It is at most `bczOps`.
+The BCZ recurrences start at one share and the Coron recurrences at two. Earlier
+arguments have value zero. The closed forms concern the defined sequences.
+The correspondence of `coronRand` with the paper's random draws remains unverified.
+
+The recursive program `C n` has `bczGates n` gates, at most `bczOps n`.
+The circuit adds one constant gate. At one share it has two gates and `bczOps 1 = 1`.
+The circuit declares `bczRand n` random inputs.
 
 ## References
 
@@ -56,7 +64,7 @@ namespace Masking
 
 open Cslib.Circuits
 
-/-! ### Cost recurrences of the papers -/
+/-! ### Numerical cost recurrences -/
 
 /-- The number of operations of `C n` in Bettale, Coron and Zeitoun:
 `T 1 = 1` and `T n = 2 * T (n - 1) + 6 * n + 1`. -/
@@ -72,14 +80,15 @@ def bczRand : ℕ → ℕ
   | 1 => 0
   | n + 2 => 2 * bczRand (n + 1) + (n + 2)
 
-/-- The number of operations in Coron: `T 2 = 11` and `T n = 2 * T (n - 1) + 12 * n - 3`. -/
+/-- Coron operation recurrence with `T 2 = 11` and `T n = 2 * T (n - 1) + 12 * n - 3` for `n ≥ 3`. -/
 def coronOps : ℕ → ℕ
   | 0 => 0
   | 1 => 0
   | 2 => 11
   | n + 3 => 2 * coronOps (n + 2) + 12 * (n + 3) - 3
 
-/-- The number of random values in Coron: `R 2 = 2` and `R n = 2 * R (n - 1) + 3 * n - 2`. -/
+/-- Assumed Coron randomness recurrence with `R 2 = 2` and
+`R n = 2 * R (n - 1) + 3 * n - 2` for `n ≥ 3`. -/
 def coronRand : ℕ → ℕ
   | 0 => 0
   | 1 => 0
@@ -123,8 +132,8 @@ theorem coronRand_closed (n : ℕ) (hn : 2 ≤ n) : coronRand n + 3 * n + 4 = 3 
     rw [coronRand, pow_succ]
     omega
 
-/-- The improved algorithm has a smaller number of operations for three or more shares.
-For two shares, the algorithm of Coron has 11 operations and the improved algorithm has 15. -/
+/-- For at least three shares, `bczOps` is at most `coronOps`.
+At two shares the counts are 15 and 11 respectively. -/
 theorem bczOps_le_coronOps (n : ℕ) (hn : 3 ≤ n) : bczOps n ≤ coronOps n := by
   induction n, hn using Nat.le_induction with
   | base => decide
@@ -133,7 +142,7 @@ theorem bczOps_le_coronOps (n : ℕ) (hn : 3 ≤ n) : bczOps n ≤ coronOps n :=
     rw [bczOps, coronOps, show m + 1 + 1 = m + 2 from rfl]
     omega
 
-/-- The improved algorithm has a smaller number of random values. -/
+/-- For at least two shares, `bczRand` is at most `coronRand`. Both equal two at two shares. -/
 theorem bczRand_le_coronRand (n : ℕ) (hn : 2 ≤ n) : bczRand n ≤ coronRand n := by
   induction n, hn using Nat.le_induction with
   | base => decide
@@ -160,7 +169,7 @@ theorem bczRand_isTheta : IsThetaAtTop bczRand fun n => 2 ^ n := by
 theorem coronOps_isTheta : IsThetaAtTop coronOps fun n => 2 ^ n := by
   exact isThetaAtTop_two_pow_of_eventual_closed_form coronOps 14 12 21 2 (by decide) coronOps_closed
 
-/-- The cost of the conversion has no polynomial bound in the number of shares. -/
+/-- The operation recurrence `bczOps` has no polynomial bound in the number of shares. -/
 theorem not_isPolyBounded_bczOps : ¬ IsPolyBounded bczOps := by
   exact not_isPolyBounded_of_isThetaAtTop_two_pow bczOps_isTheta
 
@@ -766,7 +775,7 @@ private theorem cm_succ (s : Word.State k N) (base n : ℕ) (xs : List WireId) :
   by_cases he : (n + 2) % 2 = 0 <;> simp only [psis, he, ↓reduceIte] <;> rfl
 
 /-- The recursive builder returns valid wires and meets the cost bounds.
-For positive orders the sum of the outputs equals the XOR of the inputs. -/
+For a positive output count the sum of the outputs equals the XOR of the inputs. -/
 theorem run_cm (s : Word.State k N) (n : ℕ) (xs : List WireId)
     (hx : Valid s xs) (hl : xs.length = n + 1) (hr : base + s.nextRand + bczRand n ≤ N) :
     ∃ ds t d, bczCM base n xs s = (ds,t) ∧ Step s t (bczGates n) (bczRand n) d ∧
@@ -1013,7 +1022,8 @@ private theorem simulate_aux (s t : Word.State k N) (xs ds : List WireId)
         · exact merged j (Finset.mem_union_right _ h)
       · exact merged j (Finset.mem_union_left _ hj)
 
-/-- Simulate the selected gates, allocated masks and output wires of a recursive call. -/
+/-- For a call with positive output count, valid inputs and enough random ports, simulate
+the selected gates, masks and outputs when the total probe count is at most `n`. -/
 theorem simulate (s t : Word.State k N) (xs ds : List WireId)
     (hn : 1 ≤ n) (hx : Valid s xs) (hl : xs.length = n+1)
     (hr : base+s.nextRand+bczRand n ≤ N) (e : bczCM base n xs s = (ds,t))
@@ -1034,10 +1044,10 @@ theorem bczB2A_size (n k : ℕ) : (bczB2A n k).size = bczGates n + 1 := by
   obtain ⟨ds, t, d, et, ht, _⟩ := BCZ.run_body n k
   simp [bczB2A, MaskedCircuit.build, et, ht.size, BuildState.empty]
 
-/-- The number of random values is the number in the paper. -/
+/-- The circuit declares `bczRand n` random word inputs by definition. -/
 theorem bczB2A_randCount (n k : ℕ) : (bczB2A n k).randCount = bczRand n := rfl
 
-/-- The gate count of this library is at most the number of operations in the paper. -/
+/-- The gate count of the recursive call `C n` alone is at most `bczOps n`. -/
 theorem bczGates_le_bczOps (n : ℕ) : bczGates n ≤ bczOps n := by
   induction n with
   | zero => exact le_rfl
@@ -1069,11 +1079,11 @@ theorem bczB2A_size_kIndependent : KIndependent fun n k => (bczB2A n k).size := 
   intro n k k'
   exact (bczB2A_size n k).trans (bczB2A_size n k').symm
 
-/-- The number of random values does not depend on the word size. -/
+/-- The number of declared random words does not depend on the word size. -/
 theorem bczB2A_randCount_kIndependent : KIndependent fun n k => (bczB2A n k).randCount := by
   exact fun _ _ _ => rfl
 
-/-- Correctness: the conversion keeps the secret (Bettale, Coron, Zeitoun, Theorem 1). -/
+/-- For at least one share the conversion keeps the secret (Bettale, Coron, Zeitoun, Theorem 1). -/
 theorem bczB2A_implements (n k : ℕ) (hn : 1 ≤ n) :
     Implements ((bczB2A n k).toGadget (wordInterp k)) (xorEncoding n k)
       (addEncoding n (BitVec k)) (fun s => s) := by
@@ -1281,7 +1291,7 @@ private theorem secure_top (n k : ℕ) (hn : 1 ≤ n)
 
 end BCZ
 
-/-- The conversion is `(n - 1)`-SNI (Bettale, Coron, Zeitoun, Theorem 2). -/
+/-- For at least one share the conversion is `(n - 1)`-SNI (Bettale, Coron, Zeitoun, Theorem 2). -/
 theorem bczB2A_isSNI (n k : ℕ) (hn : 1 ≤ n) :
     IsSNI ((bczB2A n k).toGadget (wordInterp k)) (n - 1) := by
   exact BCZ.secure_top n k hn (fun s t xs ds => BCZ.simulate s t xs ds hn)

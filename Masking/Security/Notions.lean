@@ -22,21 +22,23 @@ these wires.
 * `Masking.IsNI G t`: `t`-non-interference (Barthe et al., 2015).
   Each set `P` of at most `t` wires is simulatable from at most `|P|` shares of each input.
 * `Masking.IsSNI G t`: `t`-strong non-interference (Barthe et al., 2016).
-  The output shares in the probe set do not count for the number of input shares.
+  Separate output requests count towards the total probe budget only.
 * `Masking.IsPINI G t`: `t`-probe-isolating non-interference (Cassiers, Standaert, 2020).
   The simulation uses share indices, the same for all inputs.
 * `Masking.Implements G encIn encOut f`: functional correctness.
 
 ## Implementation notes
 
-The probe set `P` in `IsNI` can contain each wire: input wires, internal wires, output wires.
-In `IsSNI` and `IsPINI`, the adversary gives the output shares in a second set.
-A probe on an output wire that is in `P` counts as an internal probe.
+The set `P` can include any wire, including an output wire. In `IsSNI` and `IsPINI`
+each member of `P` counts as an internal probe. The second set counts output positions
+for SNI and common indices for PINI, even if several positions name the same wire.
 
-The definitions use the tight bound `|S i| ≤ |P|`, not `|S i| ≤ t`.
+All four security conditions hold at order zero. An empty tape type makes the count
+comparisons and the correctness condition vacuous. A tape with zero random coordinates
+has one value, the empty function.
 
-All notions are decidable when the types are finite. The decision procedure is exhaustive.
-Thus it is usable only for very small gadgets.
+The decision procedures use the `Fintype` and `DecidableEq` instances listed below.
+Exhaustive evaluation requires executable enumerations, equality tests and gadget data.
 -/
 
 @[expose] public section
@@ -45,7 +47,8 @@ namespace Masking
 
 variable {ι κ : Type*} {nI nO n : ℕ} {V R W : Type*}
 
-/-- Functional correctness: the gadget computes `f` on the secrets. -/
+/-- For every input tuple and tape, decoding each output gives `f` on the decoded inputs.
+An output sampling law requires a separate statement. -/
 def Implements (G : Gadget ι κ nI nO V R W) (encIn : Encoding nI V) (encOut : Encoding nO V)
     (f : (ι → V) → κ → V) : Prop :=
   ∀ x r k, encOut.decode (G.output x r k) = f (fun i => encIn.decode (x i)) k
@@ -54,8 +57,10 @@ section
 
 variable [Fintype R] [DecidableEq V] [DecidableEq W]
 
-/-- `t`-probing security for the input encoding `enc`.
-The inputs are independent and uniformly random sharings of the secrets. -/
+/-- Compare each joint observation of at most `t` wires across secret vectors.
+For a surjective input decoder and nonempty randomness, the experiment samples the
+input sharings and the tape independently and uniformly. A comparison with an empty
+experiment holds automatically. -/
 def IsProbingSecure [Fintype ι] [DecidableEq ι] [Fintype V] (G : Gadget ι κ nI nO V R W)
     (enc : Encoding nI V) (t : ℕ) : Prop :=
   ∀ P : Finset W, P.card ≤ t → ∀ s s' : ι → V,
@@ -63,19 +68,21 @@ def IsProbingSecure [Fintype ι] [DecidableEq ι] [Fintype V] (G : Gadget ι κ 
       (fun p : ((i : ι) → enc.Sharing (s i)) × R => G.obs P (fun i => (p.1 i).1) p.2)
       (fun p : ((i : ι) → enc.Sharing (s' i)) × R => G.obs P (fun i => (p.1 i).1) p.2)
 
-/-- `t`-non-interference. -/
+/-- Tight non-interference. Each input supplies at most the actual number of probes. -/
 def IsNI (G : Gadget ι κ nI nO V R W) (t : ℕ) : Prop :=
   ∀ P : Finset W, P.card ≤ t →
     ∃ S : ι → Finset (Fin nI), (∀ i, (S i).card ≤ P.card) ∧ Simulatable (G.obs P) S
 
-/-- `t`-strong non-interference. -/
+/-- Strong non-interference. The budget counts all internal probes and all requested
+output positions together. Each input supplies at most the number of internal probes. -/
 def IsSNI (G : Gadget ι κ nI nO V R W) (t : ℕ) : Prop :=
   ∀ (P : Finset W) (O : Finset (κ × Fin nO)), P.card + O.card ≤ t →
     ∃ S : ι → Finset (Fin nI),
       (∀ i, (S i).card ≤ P.card) ∧ Simulatable (G.obs (P ∪ G.outWires O)) S
 
 /-- `t`-probe-isolating non-interference.
-The input sharings and the output sharings have the same number of shares. -/
+All sharings have the same share count. The indices in `A` select positions on every
+output. Each input supplies `A ∪ B` for one common extra set `B` of size at most `|P|`. -/
 def IsPINI [Fintype κ] (G : Gadget ι κ n n V R W) (t : ℕ) : Prop :=
   ∀ (P : Finset W) (A : Finset (Fin n)), P.card + A.card ≤ t →
     ∃ B : Finset (Fin n),

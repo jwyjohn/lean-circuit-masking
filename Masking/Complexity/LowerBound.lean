@@ -26,6 +26,11 @@ This file gives the definitions for such statements.
 A lower bound `b ≤ niComplexity …` is equivalent to `∀ c, IsNIImpl … c → b ≤ cost c`
 (`Masking.le_minCost_iff`).
 An upper bound comes from one circuit (`Masking.minCost_le`).
+
+All three implementation predicates require `c.WellFormed`. They allow omitted and
+repeated input sources. A minimum restricted to complete layouts needs the extra
+condition `c.Complete` in the predicate passed to `minCost`. Completeness still allows
+repeated sources.
 -/
 
 @[expose] public section
@@ -55,7 +60,7 @@ theorem minCost_eq_top_iff {good : α → Prop} {cost : α → ℕ} :
   rw [← top_le_iff, le_minCost_iff]
   simp [ENat.natCast_ne_top]
 
-/-- A stronger property has a larger smallest cost. -/
+/-- Strengthening the property can only increase the minimum or leave it unchanged. -/
 theorem minCost_mono {good good' : α → Prop} {cost : α → ℕ} (h : ∀ a, good a → good' a) :
     minCost good' cost ≤ minCost good cost := by
   exact le_minCost_iff.mpr fun a ha => minCost_le (h a ha)
@@ -82,18 +87,21 @@ section Secure
 variable {σ : Signature.{0}} {ι κ : Type*} {nI nO : ℕ} {V : Type*}
 variable [Fintype ι] [DecidableEq ι] [Fintype V] [DecidableEq V] [Inhabited V]
 
-/-- The circuit `c` is well-formed, implements `f`, and is `t`-probing secure. -/
+/-- Require valid outputs, implementation of `f` and probing security at order `t`.
+The input layout may omit or repeat sources. -/
 def IsProbingSecureImpl (I : Interpretation σ V) (encIn : Encoding nI V) (encOut : Encoding nO V)
     (f : (ι → V) → κ → V) (t : ℕ) (c : MaskedCircuit σ ι κ nI nO) : Prop :=
   c.WellFormed ∧ Implements (c.toGadget I) encIn encOut f ∧
     IsProbingSecure (c.toGadget I) encIn t
 
-/-- The circuit `c` is well-formed, implements `f`, and is `t`-NI. -/
+/-- Require valid outputs, implementation of `f` and NI at order `t`.
+The input layout may omit or repeat sources. -/
 def IsNIImpl (I : Interpretation σ V) (encIn : Encoding nI V) (encOut : Encoding nO V)
     (f : (ι → V) → κ → V) (t : ℕ) (c : MaskedCircuit σ ι κ nI nO) : Prop :=
   c.WellFormed ∧ Implements (c.toGadget I) encIn encOut f ∧ IsNI (c.toGadget I) t
 
-/-- The circuit `c` is well-formed, implements `f`, and is `t`-SNI. -/
+/-- Require valid outputs, implementation of `f` and SNI at order `t`.
+The input layout may omit or repeat sources. -/
 def IsSNIImpl (I : Interpretation σ V) (encIn : Encoding nI V) (encOut : Encoding nO V)
     (f : (ι → V) → κ → V) (t : ℕ) (c : MaskedCircuit σ ι κ nI nO) : Prop :=
   c.WellFormed ∧ Implements (c.toGadget I) encIn encOut f ∧ IsSNI (c.toGadget I) t
