@@ -26,7 +26,9 @@ Each line gives the conversion, the PINI result, and the cost theorem of the tre
 * `coronB2A n k`: PINI for each order and each `n` (`coronB2A_isPINI`). Cost: `coronB2A_size`,
   `coronB2A_randCount`.
 * `cgvA2B n k`: PINI for each order and each `n` (`cgvA2B_isPINI`). Cost: `cgvA2B_size`,
-  `cgvA2B_randCount`. Its adder is the Kogge–Stone adder `secAdd`.
+  `cgvA2B_randCount`. Its adder is `secAdd`: the carry recursion of Goubin on shares with `k - 1`
+  steps and `3 * n ^ 2 * k` gates (`secAddGates_eq`). This cost is linear in `k`. It is not a
+  Kogge–Stone adder.
 * `bczB2A n k`: PINI for each order, `1 ≤ n` (`Masking.bczB2A_isPINI`, in the tree).
 * `secB2AWord n k q` (the conversion modulo `q` with one word input): PINI for each order
   (`secB2AWord_isPINI`).
@@ -90,7 +92,8 @@ theorem wordB2A_not_isPINI (k : ℕ) (hk : 2 ≤ k) :
     ¬ IsPINI ((RandomFreeB2A.wordB2A k).toGadget (wordInterp k)) 1 :=
   fun h => RandomFreeB2A.wordB2A_not_isNI k hk h.isNI
 
-/-- The Kogge–Stone secure addition with two shares on one-bit words is not 1-PINI. The kernel
+/-- The secure addition `secAdd` (the carry recursion of Goubin on shares, linear in `k`) with two
+shares on one-bit words is not 1-PINI. The kernel
 computes the test `fastIsPINI`. -/
 theorem secAdd_two_one_not_isPINI : ¬ IsPINI ((secAdd 2 1).toGadget (wordInterp 1)) 1 := by
   intro h
