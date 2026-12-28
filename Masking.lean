@@ -26,6 +26,12 @@ public import Masking.Gadgets.Mult
 public import Masking.Gadgets.Goubin
 public import Masking.Gadgets.BCZSimulation
 public import Masking.Gadgets.HighOrderB2A
+public import Masking.Explore.A2BCost.Model
+public import Masking.Explore.A2BCost.Induction
+public import Masking.Explore.A2BCost.Necessary
+public import Masking.Explore.A2BCost.Degree
+public import Masking.Explore.A2BCost.Bounds
+public import Masking.Explore.A2BCost.Small
 
 /-!
 # Masking
