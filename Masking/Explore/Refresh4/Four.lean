@@ -418,17 +418,17 @@ theorem four_mixIndependent (hk : 2 ≤ k) :
     funext j
     match j with
     | 0 => rw [diag 0, off 1 0 (by decide), off 2 0 (by decide), off 3 0 (by decide),
-        xor_zero_word, xor_zero_word, xor_zero_word]
+        Refresh4.xor_zero_word, Refresh4.xor_zero_word, Refresh4.xor_zero_word]
     | 1 => rw [diag 1, off 0 1 (by decide), off 2 1 (by decide), off 3 1 (by decide),
-        zero_xor_word, xor_zero_word, xor_zero_word]
+        zero_xor_word, Refresh4.xor_zero_word, Refresh4.xor_zero_word]
     | 2 => rw [diag 2, off 0 2 (by decide), off 1 2 (by decide), off 3 2 (by decide),
-        xor_zero_word, xor_zero_word, zero_xor_word]
+        Refresh4.xor_zero_word, Refresh4.xor_zero_word, zero_xor_word]
     | 3 => rw [diag 3, off 0 3 (by decide), off 1 3 (by decide), off 2 3 (by decide),
         zero_xor_word, zero_xor_word, zero_xor_word]
   refine ⟨fun q => (e 0 q ^^^ e 1 q) ^^^ (e 2 q ^^^ e 3 q), fun a ha => ?_, fun j hj => ?_⟩
   · rw [sum, fourWord_xor a (fun j => d 0 j ^^^ d 1 j) (fun j => d 2 j ^^^ d 3 j)
       (fun q => e 0 q ^^^ e 1 q) (fun q => e 2 q ^^^ e 3 q), fourWord_xor, fourWord_xor,
-      words a ha, words a ha, words a ha, words a ha, xor_zero_word, xor_zero_word]
+      words a ha, words a ha, words a ha, words a ha, Refresh4.xor_zero_word, Refresh4.xor_zero_word]
   · rw [sum, fourMask_xor j (fun q => e 0 q ^^^ e 1 q) (fun q => e 2 q ^^^ e 3 q), fourMask_xor,
       fourMask_xor, masks j hj, masks j hj, masks j hj, masks j hj]
 

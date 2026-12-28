@@ -109,12 +109,12 @@ theorem IsMixRefresh.isSNI [DecidableEq W]
       rw [e, e, out x x' δ i (by rw [hδ, hx]; exact BitVec.xor_self.symm)]
     · refine ⟨.inl i, fun x x' δ ⟨_, hδ⟩ r => ?_⟩
       have c := h.mask_xor i r δ
-      rw [hδ, xor_zero_word] at c
+      rw [hδ, Refresh4.xor_zero_word] at c
       rw [e, e]
       exact congrArg g c
     · refine ⟨.inr a, fun x x' δ hδ r => ?_⟩
       have c := h.word_xor a (x 0) (fun i => x 0 i ^^^ x' 0 i) r δ
-      rw [show L a (fun i => x 0 i ^^^ x' 0 i) δ = 0 from hδ, xor_zero_word] at c
+      rw [show L a (fun i => x 0 i ^^^ x' 0 i) δ = 0 from hδ, Refresh4.xor_zero_word] at c
       have hx : (fun i => x 0 i ^^^ (x 0 i ^^^ x' 0 i)) = x' 0 := by
         funext i
         rw [← BitVec.xor_assoc, BitVec.xor_self, BitVec.zero_xor]

@@ -47,7 +47,7 @@ variable {k m n : ℕ} {A W : Type*}
 /-! ### Perfect simulation of XOR-linear observations -/
 
 /-- The lemma `BitVec.xor_zero` for the zero of the type class `Zero`. -/
-theorem xor_zero_word (a : BitVec k) : a ^^^ 0 = a := BitVec.xor_zero
+theorem Refresh4.xor_zero_word (a : BitVec k) : a ^^^ 0 = a := BitVec.xor_zero
 
 /-- The XOR with a fixed vector is a permutation of the random values. -/
 def xorShift (δ : Fin m → BitVec k) : (Fin m → BitVec k) ≃ (Fin m → BitVec k) where
@@ -90,7 +90,7 @@ theorem simulatable_iff_of_xorLinear {ι P : Type*} [Fintype P]
     obtain ⟨δ, hδ⟩ := h (fun i j => x i j ^^^ x' i j) (fun i j hj => by simp [hx i j hj])
     refine sameDist_of_equiv (xorShift δ) fun r => funext fun p => ?_
     have e := hobs x (fun i j => x i j ^^^ x' i j) r δ p
-    rw [hδ p, xor_zero_word] at e
+    rw [hδ p, Refresh4.xor_zero_word] at e
     simp only [← BitVec.xor_assoc, BitVec.xor_self, BitVec.zero_xor] at e
     exact e
 
@@ -186,7 +186,7 @@ theorem IsMaskRefresh.isSNI [DecidableEq W]
         simp only [out i (Finset.mem_union_right _ this)]
       · have ha : a ∈ K.toRight := by simpa using hmem
         have e := h.rand_xor a r δ
-        rw [hU a ha, xor_zero_word] at e
+        rw [hU a ha, Refresh4.xor_zero_word] at e
         exact congrArg (g w.1) e
     · obtain ⟨⟨l, i⟩, hi, e⟩ := Finset.mem_image.mp hw
       have hl : l = 0 := Subsingleton.elim _ _
@@ -259,7 +259,7 @@ theorem exists_shift_of_single {t : Fin n → (Fin m → BitVec k) → BitVec k}
       obtain ⟨δ, hl, hδ⟩ := ih ((Finset.subset_insert _ _).trans hs)
       have hjO := Finset.mem_sdiff.mp (hs (Finset.mem_insert_self j s))
       obtain ⟨δ', hl', hδ'⟩ := h j hjO.1 hjO.2 (d j)
-      refine ⟨fun q => δ q ^^^ δ' q, by rw [rand_xor, hl, hl', xor_zero_word], fun i hi => ?_⟩
+      refine ⟨fun q => δ q ^^^ δ' q, by rw [rand_xor, hl, hl', Refresh4.xor_zero_word], fun i hi => ?_⟩
       rw [mask_xor, hδ i hi, hδ' i hi]
       by_cases e : i = j
       · subst e
