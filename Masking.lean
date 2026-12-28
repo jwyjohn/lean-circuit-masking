@@ -236,6 +236,13 @@ public import Masking.Explore.Refresh4.Main
 public import Masking.Explore.Joined
 public import Masking.Explore.Joined2
 public import Masking.Explore.Joined3
+public import Masking.Explore.PINIConv.Seq
+public import Masking.Explore.PINIConv.Compose
+public import Masking.Explore.PINIConv.LogA2B
+public import Masking.Explore.PINIConv.TwoShare
+public import Masking.Explore.PINIConv.EvenB2A
+public import Masking.Explore.PINIConv.EvenA2B
+public import Masking.Explore.PINIConv.Table
 
 /-!
 # Masking
