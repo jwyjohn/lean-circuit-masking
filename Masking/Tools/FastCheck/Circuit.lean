@@ -20,7 +20,7 @@ namespace Masking.FastCheck
 
 open Cslib.Circuits
 
-variable {σ : Signature.{0}} {ι κ V : Type} {n o q : ℕ}
+variable {σ : Signature.{0}} {ι κ : Type*} {V : Type} {n o q : ℕ}
 
 /-- Index functions by the base `q` representation of their values. -/
 def functionIndex {a : ℕ} (idx : ι ≃ Fin a) (e : V ≃ Fin q) :

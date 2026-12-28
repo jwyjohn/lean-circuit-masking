@@ -9,9 +9,10 @@ public import Masking.Tools.FastCheck.Bitwise
 /-!
 # Fast decisions for the four security notions
 
-The circuit signature selects the interpretation. Probing security also takes
-the input encoding. Each check has an equivalence with the corresponding gadget
-property, with no assumptions on the layout of the circuit.
+The inferred `FastCheck.Model` supplies the interpretation. The input and output
+index types can live in independent universes. The value type lives in `Type 0`.
+Probing security also takes the input encoding. Each check has an equivalence
+with the corresponding gadget property for any layout of the circuit.
 -/
 
 @[expose] public section
@@ -19,6 +20,8 @@ property, with no assumptions on the layout of the circuit.
 namespace Masking
 
 open Cslib.Circuits
+
+universe u v
 
 /-- An interpretation, an index for each value and a verified simulation check. -/
 class FastCheck.Model (σ : Signature.{0}) (V : outParam Type)
@@ -30,20 +33,20 @@ class FastCheck.Model (σ : Signature.{0}) (V : outParam Type)
   /-- The digit for each value. -/
   digit : V ≃ Fin radix
   /-- Compute the least simulation sets for this interpretation. -/
-  compile : ∀ {ι κ : Type} {n o : ℕ} [Fintype ι] [DecidableEq ι] [FinEnum ι]
+  compile : ∀ {ι : Type u} {κ : Type v} {n o : ℕ} [Fintype ι] [DecidableEq ι] [FinEnum ι]
     (c : MaskedCircuit σ ι κ n o), FastCheck.Support (c.toGadget interp)
 
 namespace FastCheck
 
 /-- The word model includes the verified reduction for bitwise programs. -/
-instance wordModel (k : ℕ) : Model (wordSignature k) (BitVec k) where
+instance wordModel (k : ℕ) : Model.{u, v} (wordSignature k) (BitVec k) where
   interp := wordInterp k
   radix := 2 ^ k
   digit := BitVec.equivFin.toEquiv
   compile := wordSupport
 
 /-- The Boolean model uses the two Boolean values as digits. -/
-instance boolModel : Model boolSignature Bool where
+instance boolModel : Model.{u, v} boolSignature Bool where
   interp := boolInterp
   radix := 2
   digit := finTwoEquiv.symm
@@ -51,9 +54,9 @@ instance boolModel : Model boolSignature Bool where
 
 end FastCheck
 
-variable {σ : Signature.{0}} {ι κ V : Type} {n o : ℕ}
+variable {σ : Signature.{0}} {ι : Type u} {κ : Type v} {V : Type} {n o : ℕ}
 variable [Fintype ι] [DecidableEq ι] [FinEnum ι]
-variable [Inhabited V] [Fintype V] [DecidableEq V] [model : FastCheck.Model σ V]
+variable [Inhabited V] [Fintype V] [DecidableEq V] [model : FastCheck.Model.{u, v} σ V]
 
 /-- Check order `t` probing security for the specified input encoding. -/
 def fastIsProbingSecure (c : MaskedCircuit σ ι κ n o) (enc : Encoding n V) (t : ℕ) : Bool :=

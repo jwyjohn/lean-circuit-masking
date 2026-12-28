@@ -27,6 +27,7 @@ public import Masking.Gadgets.Goubin
 public import Masking.Gadgets.BCZSimulation
 public import Masking.Gadgets.HighOrderB2A
 public import Masking.Tools.FastCheck.Decide
+public import Masking.Tools.FastCheck.Batched
 
 /-!
 # Masking
@@ -44,4 +45,6 @@ The library has five layers:
 * `Masking.Complexity`: cost measures (time, space, randomness), asymptotic cost, cost
   recurrences, vocabulary for lower bounds.
 * `Masking.Gadgets`: known gadgets and the theorems of known work.
+
+`Masking.Tools.FastCheck` provides verified decisions for probing security, NI, SNI and PINI.
 -/

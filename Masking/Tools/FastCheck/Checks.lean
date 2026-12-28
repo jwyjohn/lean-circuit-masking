@@ -19,7 +19,7 @@ the allowed input shares.
 
 namespace Masking.FastCheck
 
-variable {ι κ V R W A : Type} {n o a m q : ℕ}
+variable {ι κ A : Type*} {V R W : Type} {n o a m q : ℕ}
 
 /-- Quantify over the entries of a finite set using its own enumeration. -/
 def allIn (s : Finset A) (f : A → Bool) : Bool :=
@@ -29,7 +29,7 @@ def allIn (s : Finset A) (f : A → Bool) : Bool :=
 def exactSize [Fintype A] (k : ℕ) (f : Finset A → Bool) : Bool :=
   allIn (Finset.univ.powersetCard k) f
 
-/-- The enumeration visits exactly the requested cardinality. -/
+/-- The check succeeds exactly when every subset of size `k` passes. -/
 theorem exactSize_iff [Fintype A] (k : ℕ) (f : Finset A → Bool) :
     exactSize k f = true ↔ ∀ s, s.card = k → f s = true := by
   simp [exactSize, allIn]
@@ -38,7 +38,7 @@ theorem exactSize_iff [Fintype A] (k : ℕ) (f : Finset A → Bool) :
 def upTo [Fintype A] (t : ℕ) (f : Finset A → Bool) : Bool :=
   (List.range (min t (Fintype.card A) + 1)).all fun k => exactSize k f
 
-/-- The bounded enumeration visits all subsets of size at most `t`. -/
+/-- The check succeeds exactly when every subset of size at most `t` passes. -/
 theorem upTo_iff [Fintype A] (t : ℕ) (f : Finset A → Bool) :
     upTo t f = true ↔ ∀ s, s.card ≤ t → f s = true := by
   simp only [upTo, List.all_eq_true, List.mem_range, Nat.lt_succ_iff, exactSize_iff]
@@ -100,6 +100,26 @@ def prepare {T : Type} [Inhabited V] [DecidableEq ι] (G : Gadget ι κ n o V R 
 
 namespace Support
 
+/-- Compute the least simulation family indexed by the original inputs. -/
+def least (s : Support G) (P : Finset W) : ι → Finset (Fin n) :=
+  let needed := s.need P
+  fun i => needed[(s.index i).val]
+
+omit [DecidableEq W] [Fintype ι] in
+/-- A family permits simulation exactly when it contains the computed family. -/
+theorem simulatable_iff (s : Support G) (P : Finset W) (S : ι → Finset (Fin n)) :
+    Simulatable (G.obs P) S ↔ ∀ i, s.least P i ⊆ S i :=
+  s.correct P S
+
+omit [DecidableEq W] in
+/-- The computed family equals the intrinsic least family of the observation. -/
+theorem least_eq (s : Support G) (P : Finset W) : s.least P = leastShares (G.obs P) := by
+  funext i
+  exact Finset.Subset.antisymm
+    ((s.simulatable_iff P _).mp (simulatable_leastShares _) i)
+    ((simulatable_iff_leastShares _ _).mp
+      ((s.simulatable_iff P _).mpr fun _ => Finset.Subset.refl _) i)
+
 omit [DecidableEq W] in
 private theorem budget_iff (s : Support G) (P : Finset W) (b : ℕ) :
     decide (∀ i, ((s.need P)[(s.index i).val]).card ≤ b) = true ↔
@@ -154,7 +174,8 @@ theorem sni_iff (s : Support G) (t : ℕ) : s.sni t = true ↔ IsSNI G t := by
 
 variable {H : Gadget ι κ n n V R W}
 
-/-- Count the union of all required indices outside the selected output indices. -/
+/-- Range over feasible output index sets and stop on failure.
+Count the union of all required indices outside the selected output indices. -/
 def pini (s : Support H) (t : ℕ) : Bool :=
   upTo t fun P : Finset W =>
     upTo (t - P.card) fun A : Finset (Fin n) =>

@@ -18,10 +18,10 @@ that the necessary shares suffice.
 
 namespace Masking.FastCheck
 
-variable {ι V D R Ω A B : Type} {n m a : ℕ}
+variable {ι V D R Ω A B : Type*} {n m a : ℕ}
 
 /-- An array with a lookup function on the original index type. -/
-structure Table (A B : Type) where
+structure Table (A B : Type*) where
   /-- The number of entries. -/
   size : ℕ
   /-- Assign one position to each index. -/
@@ -43,6 +43,8 @@ def table (index : A ≃ Fin m) (f : A → B) : Table A B :=
   simp only [table, Table.get, Vector.getElem_ofFn, Fin.eta]
   exact congrArg f (index.symm_apply_apply x)
 
+section Reset
+
 variable [DecidableEq ι] [Inhabited V]
 
 /-- Replace share `j` of input `i` by the default value. -/
@@ -57,7 +59,7 @@ def edges (idx : ι ≃ Fin a) (e : (ι → Fin n → V) ≃ Fin m) :
       let s := e (reset (e.symm r) i j)
       if r = s then none else some (r, s)
 
-/-- Keep the shares whose reset changes a table entry. -/
+/-- Keep shares with a linked pair of entries that compare unequal. -/
 def support [BEq D] (links : Table ι (Table (Fin n) (List (Fin m × Fin m))))
     (v : Vector D m) (i : ι) : Finset (Fin n) :=
   Finset.univ.filter fun j => ((links.get i).get j).any fun p =>
@@ -138,4 +140,58 @@ theorem simulatable_iff_support [Fintype ι] [Fintype R] [DecidableEq Ω] [BEq D
     by_contra hz
     exact hj (hs i ((mem_support idx e v i j).mpr ⟨z, hz⟩))
 
+end Reset
+
+variable [Fintype R] [DecidableEq Ω]
+
+/-- The shares of each input that every simulation of `obs` needs. -/
+noncomputable def leastShares (obs : (ι → Fin n → V) → R → Ω) : ι → Finset (Fin n) := by
+  classical
+  exact fun i => Finset.univ.filter fun j => ∀ S, Simulatable obs S → j ∈ S i
+
+/-- A family simulates the observation exactly when it contains all necessary shares.
+The input shares range over the full product, so resetting any other share is valid. -/
+theorem simulatable_iff_leastShares [Finite ι] (obs : (ι → Fin n → V) → R → Ω)
+    (S : ι → Finset (Fin n)) :
+    Simulatable obs S ↔ ∀ i, leastShares obs i ⊆ S i := by
+  classical
+  constructor
+  · exact fun hs _ _ hj => (Finset.mem_filter.mp hj).2 S hs
+  · intro h x y ha
+    cases isEmpty_or_nonempty V with
+    | inl hV =>
+      rw [show x = y from funext fun i => funext fun j => isEmptyElim (x i j)]
+    | inr hV =>
+      let _ := Classical.inhabited_of_nonempty hV
+      let _ := Fintype.ofFinite ι
+      suffices count (obs x) = count (obs y) from fun v => by rw [this]
+      refine reset_induction (fun z => count (obs z)) S ?_ x y ha
+      intro i j hj z
+      have hn : j ∉ leastShares obs i := fun hm => hj (h i hm)
+      simp only [leastShares, Finset.mem_filter, Finset.mem_univ, true_and, not_forall] at hn
+      obtain ⟨T, ht, hT⟩ := hn
+      apply funext
+      apply SameDist.count_eq
+      apply ht
+      intro k l hl
+      have hkl : ¬ (k = i ∧ l = j) := by rintro ⟨rfl, rfl⟩; exact hT hl
+      simp [reset, hkl]
+
+/-- The necessary shares suffice for simulation. -/
+theorem simulatable_leastShares [Finite ι] (obs : (ι → Fin n → V) → R → Ω) :
+    Simulatable obs (leastShares obs) :=
+  (simulatable_iff_leastShares obs _).mpr fun _ => Finset.Subset.refl _
+
 end Masking.FastCheck
+
+namespace Masking
+
+/-- The pointwise intersection of two simulation families still permits simulation. -/
+theorem Simulatable.inter {ι V R Ω : Type*} {n : ℕ} [Finite ι] [Fintype R] [DecidableEq Ω]
+    {obs : (ι → Fin n → V) → R → Ω} {S T : ι → Finset (Fin n)}
+    (hs : Simulatable obs S) (ht : Simulatable obs T) :
+    Simulatable obs (fun i => S i ∩ T i) := by
+  simp only [FastCheck.simulatable_iff_leastShares] at hs ht ⊢
+  exact fun i => Finset.subset_inter (hs i) (ht i)
+
+end Masking

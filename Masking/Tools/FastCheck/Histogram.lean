@@ -17,10 +17,10 @@ digits of a joint observation. Each sample increments one bin in a vector of cou
 
 namespace Masking.FastCheck
 
-variable {R S W V T : Type} {q d : ℕ}
+variable {R S : Type*} {W V T : Type} {q d : ℕ}
 
 /-- An ordered enumeration of a finite type. -/
-structure Samples (R : Type) where
+structure Samples (R : Type*) where
   /-- The sample points. -/
   values : List R
   /-- Each point occurs at most once. -/
@@ -58,7 +58,7 @@ def Samples.select (l : Samples R) (p : R → Prop) [DecidablePred p] :
 /-- The sample list has the cardinality of the sample space. -/
 theorem Samples.length [Fintype R] (l : Samples R) : l.values.length = Fintype.card R := by
   have h : (⟨l.values, l.nodup⟩ : Finset R) = Finset.univ :=
-    Finset.ext fun r => iff_of_true (l.mem r) (Finset.mem_univ _)
+    Finset.eq_univ_of_forall l.mem
   exact congrArg Finset.card h
 
 /-- Encode a tuple of probe values as digits in base `q`. -/
@@ -112,12 +112,23 @@ private theorem histogram_get (key : T → Fin d) (rows : List T) (j : Fin d) :
     · simp [h, Nat.add_assoc, Nat.add_comm 1]
     · simp [h, Fin.val_ne_of_ne h]
 
+/-- Add counts bin by bin when two batches form one list of samples.
+Distinct assignments can give identical rows. Each occurrence contributes once. -/
+theorem histogram_append (key : T → Fin d) (xs ys : List T) :
+    histogram key (xs ++ ys) =
+      Vector.zipWith (· + ·) (histogram key xs) (histogram key ys) := by
+  apply Vector.ext
+  intro i hi
+  let j : Fin d := ⟨i, hi⟩
+  rw [Vector.getElem_zipWith, histogram_get _ _ j, histogram_get _ _ j,
+    histogram_get _ _ j, List.countP_append]
+
 /-- A bin counts exactly the samples whose key is its index. -/
 theorem histogram_count [Fintype R] (key : T → Fin d) (l : Samples R) (f : R → T)
     (j : Fin d) : (histogram key (l.values.map f))[j.val] = count (key ∘ f) j := by
   rw [histogram_get, List.countP_map]
   have h : (⟨l.values, l.nodup⟩ : Finset R) = Finset.univ :=
-    Finset.ext fun r => iff_of_true (l.mem r) (Finset.mem_univ _)
+    Finset.eq_univ_of_forall l.mem
   unfold count
   rw [← h]
   exact (Multiset.coe_countP (fun r => key (f r) = j) l.values).symm.trans
@@ -129,12 +140,9 @@ private theorem sameDist_pack [Fintype R] [Fintype S] [DecidableEq T]
   constructor
   · intro h v
     simpa [count, hp.eq_iff] using h (p v)
-  · intro h v
-    by_cases hv : ∃ a, p a = v
-    · obtain ⟨a, rfl⟩ := hv
-      simpa [count, hp.eq_iff] using h a
-    · have hv' : ∀ a, p a ≠ v := fun a he => hv ⟨a, he⟩
-      simp [count, hv']
+  · intro h
+    let _ := Fintype.ofInjective p hp
+    exact h.comp p
 
 variable [DecidableEq V]
 

@@ -21,9 +21,10 @@ namespace Masking.FastCheck
 
 open Cslib.Circuits
 
-variable {k u g n o r : ℕ} {ι κ : Type}
+variable {k u g n o r : ℕ} {ι κ : Type*}
 
-/-- Operations that act identically and independently at every bit position. -/
+/-- A sufficient syntactic test for identical independent operations at each bit.
+For example, the test rejects the identity shift `.shl 0`. -/
 def bitwiseOp : WordOp k → Bool
   | .and | .or | .xor | .not => true
   | .const c => c == 0 || c == BitVec.allOnes k
@@ -47,8 +48,8 @@ theorem bitwise_lines {p : Program (wordSignature k) u g}
     | last => simpa using hl
     | cast j => simpa using ih hp j
 
-/-- Read bit zero of the operation on arguments with identical bits.
-For a bitwise operation this gives the common Boolean operation. -/
+/-- For positive widths, read bit zero of the operation on arguments with identical bits.
+For an operation accepted by `bitwiseOp` this gives the common Boolean operation. -/
 def columnInterp (k : ℕ) : Interpretation (wordSignature k) Bool
   | .and, x => x 0 && x 1
   | .or, x => x 0 || x 1
@@ -120,8 +121,8 @@ private theorem obs_column (c : MaskedCircuit (wordSignature k) ι κ n o)
     exact (trace_column c.program h (c.inputVec x ρ) b w).trans
       (congrArg (fun z => c.program.trace (columnInterp k) z w) hi)
 
-/-- For identical bitwise gates, a simulation set works on words exactly when
-it works on one bit. The width must be positive. -/
+/-- For a positive width and gates accepted by `bitwiseOp`, a simulation family
+works on words exactly when it works on one bit. -/
 theorem bitwise_simulatable_iff (c : MaskedCircuit (wordSignature k) ι κ n o) (hk : 0 < k)
     (h : ∀ j, bitwiseOp (c.program.lines j).op = true)
     (P : Finset (Option (Wire c.inputCount c.size))) (S : ι → Finset (Fin n)) :
@@ -160,7 +161,7 @@ theorem bitwise_simulatable_iff (c : MaskedCircuit (wordSignature k) ι κ n o) 
     rw [Equiv.apply_symm_apply]
     exact congrFun ((hcol b).choose_spec (e ρ b)) w
 
-/-- Use the Boolean interpretation for a positive width and identical bitwise gates.
+/-- Use the Boolean interpretation for a positive width when `bitwiseProgram` succeeds.
 Use the full word interpretation for all other programs. -/
 def wordSupport [Fintype ι] [DecidableEq ι] [FinEnum ι]
     (c : MaskedCircuit (wordSignature k) ι κ n o) : Support (c.toGadget (wordInterp k)) :=

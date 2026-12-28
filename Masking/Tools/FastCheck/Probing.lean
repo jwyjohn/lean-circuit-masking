@@ -17,7 +17,7 @@ This reference experiment has a sample even when the encoding is not surjective.
 
 namespace Masking.FastCheck
 
-variable {ι κ V R W T : Type} {n o m q : ℕ}
+variable {ι κ : Type*} {V R W T : Type} {n o m q : ℕ}
 variable [Fintype ι] [DecidableEq V]
 
 /-- Enumerate the sharings of one tuple of secrets. -/
