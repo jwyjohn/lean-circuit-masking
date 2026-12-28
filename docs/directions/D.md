@@ -197,3 +197,95 @@ result: the library obeys the trust policy
 
 - The items 1 to 23 of "Differences between texts and Lean statements" need a change of a doc comment, of the README file, or of a research note. This direction did not change these files.
 - `not_isSNI_of_implements` and `domAnd_fanout_not_isNI` are possible additions to the library. The first one is a general theorem about `Implements` and `IsSNI`.
+
+## Update for the merged tree
+
+### Goal
+
+Document the Lean source at `ad89a4c` on 2026-12-28. Give the hypotheses, the
+proof arguments and the limits of the results in the [technical report](../paper/report.md).
+Link each selected theorem to its source and its axioms in the [index](../paper/theorems.md).
+
+### Results
+
+| Item | Evidence |
+| --- | --- |
+| Library | 196 modules under `Masking/` and the root module give 197 modules. |
+| Tests | The default group imports 81 individual modules. The separate group imports eight. The 89 distinct modules and the two entry points give 91 test modules. |
+| Build | `lake build Masking MaskingTest audit` passed in 4,432 jobs. The coordinator's build of `MaskingTest.Slow2` passed in 4,287 jobs. |
+| Trust | The audit examined 10,324 constants by defining module. It found zero dependencies on `sorryAx` and zero other forbidden axiom dependencies. Section 10 gives the output and the selector. |
+| Public theorem count | The library has 7,412 theorem constants. Of these, 4,256 have nonprivate names. Requiring a source location leaves 2,472. None of these names is internal. |
+| Index | 228 base theorems and 242 further library theorems give 470. The index also gives 20 kernel proofs from tests. Its 507 rows include 17 repeated entries. |
+| Name check | All 4,217 selected library declarations and 472 imported test declarations passed `#check`. The check covered the names in both documents. Separate checks covered external declarations and the applications in Appendix A. |
+| Axiom check | `#print axioms` ran for 2,472 library theorems and 75 test theorems. All 490 distinct indexed results agree with this output. Their defining files agree with the index. |
+| Statements | All 328 theorem headers quoted in Sections 2 through 9 agree with the Lean source through the conclusion. Section variables supply the surrounding assumptions. |
+| Coverage | Sections 9.5 through 9.15 cover the bounds, simulation, composition, gadgets, models, explorations, verified decisions, joint results and reviews. Sections 11 through 13 and Appendix A give model limits and examples at the boundaries. |
+
+### Differences between the texts and the Lean declarations
+
+Section 13 of the report gives the sources for the comparisons. Some statements in
+the direction reports concern one construction. A bound for that construction can
+coexist with a sharper result for the full class.
+
+| Text | Scope in the merged tree |
+| --- | --- |
+| A1, four-share question | `Joined.sniComplexity_xorRefresh_four_one` gives four bits at width one. `Joined.sniComplexity_xorRefresh_four` gives three words for `2 ≤ k`. For positive widths, B5's `exists_precomputed_refresh_iff` permits three words with precomputed masks exactly when `3 ≤ k`. |
+| A3, infinite inputs | The two existential counterexamples use input ports indexed by `ℕ`. The intersection identity holds for arbitrary input types. Simulation by that intersection uses finiteness. |
+| B1, random words | `niComplexity_randCount_le_two` bounds the cost of a circuit. The one-word argument by composition in B1 concerns gadgets. `Joined.b2a_randCount_minima` proves the circuit minima for order-one NI and SNI at `2 ≤ k`. The SNI minimum alone holds for `0 < k`. |
+| B4, downstream composition | The two theorems excluding PINI after the Goubin conversions require `2 ≤ k`, `1 ≤ t`, one downstream input and output, two shares on each side, finite nonempty downstream randomness and decidable equality on downstream wires. The detailed table specifies the restriction on randomness. |
+| C1, arbitrary fan-out | `Network.isPINI` uses a finite type of available sharings. Selection also uses a finite target type. The single-use NI rule requires at most one output per cell. The witness is `swapXor_not_isNI`. |
+| C2b, operation counts | `ksA2B_xorNonlinearCount` uses operation tags. `ksA2B_andGateCount` counts word AND gates. One-bit subtraction computes XOR even though the classifier gives it a negative tag. The positive Coron and Tchulkine result covers all chunk widths and counts. The Debraize failure needs `1 ≤ c` and `2 ≤ n`. |
+| C2c review, full conversion | `secB2A_isTotalSNI`, `secB2A_isSNI` and `secB2AWord_isSNI` give order `n - 1` for `1 ≤ k` and `[NeZero q]`. |
+| C3, robust composition | `IsRobustPINI.comp` allows finitely many middle and output ports. It requires `IsExtension` upstream and `IsInputMap` for the downstream marks. The robust NI and SNI rules use a unique middle port. |
+| C3 and C4 reviews, test procedures | The robust table includes the constant wire's extension and the empty share choice. The random probing evaluator caps the request at the share count. These procedures give compiled evaluations. |
+| D, order limits and repeated inputs | `IsSNI.lt_of_implements` uses a surjective input decoder, nonempty randomness and two secrets with different results at one port. `domAnd_fanOut` proves order-one SNI and failure of one-probe security after input identification. Appendix A derives the NI failure. `goubinA2B_not_isNI` applies to every `k ≥ 2`. |
+| D, base examples | X1 proves the zero-width SNI, one-bit subtraction, builder and BCZ cost facts in tests. The X1 guards include the two-share one-bit refresh. X2 proves facts about the distribution of refresh words and infinite input families. Section 9.15 distinguishes the proofs from the guards. |
+| X4 review, width-two gate budgets | The test theorems `binary_minimum` and `basic_minimum` prove thresholds four and five for every budget in their respective bases. The B1 word-gate searches are finite evaluations. |
+| X5 review, empty fibres | `UniformOnSharings` requires nonempty randomness, a surjective source decoder and a nonempty target fibre for each source secret. |
+
+The following replacement texts concern files outside this update.
+
+* For the result cell of row D in `README.md`, use `The [technical report](docs/paper/report.md) and [index](docs/paper/theorems.md) document 470 library theorems and 20 test theorems, including BCZ at order n − 1 for n ≥ 1.`
+* For the comment at `MaskingTest/Security.lean:39`, use `-- At widths zero and one, goubinB2A satisfies NI at every order.` The width-zero case follows from `goubinB2A_isPINI_iff_order` and `IsPINI.isNI`.
+
+### Not done and open points
+
+This update changes documentation only. It adds no Lean module. The index selects
+main results and leaves 2,002 library theorems outside that selection. The separate
+test group uses the coordinator's build. I did not run the benchmark or repeat the
+literature search. No build, audit, name or index check remains unresolved.
+
+Agreement of the specialized C3, C4 and B5 test evaluators with the semantic
+definitions is **not proved** here. Section 9 gives the agreement theorems for
+the verified procedures. The finite searches support only their stated ranges.
+The report makes no inference about a synthesized device from these checks.
+
+### Sources
+
+* V. Local texts read in this session include `README.md`, `Masking.lean`,
+  `Audit.lean`, the two test group files, the original paper files,
+  `docs/integration.md`, the direction and review reports including BASE,
+  and `docs/research/README.md`. The report cites the relevant research notes.
+  The Lean definitions, theorem statements, proofs and test files cited in the
+  paper determine the technical claims. The literature labels in Section 11
+  refer to the evidence recorded in the notes.
+* D. Counts, name and axiom checks, comparisons of hypotheses and applications
+  of the library theorems in the appendix.
+* M. No additional literature claim from memory.
+
+### How to check
+
+The build and audit commands each ran once. The last two commands used ignored
+scratch files in this worktree. The index describes the count. Section 14.1
+specifies the imports, selection rule and commands for individual declarations.
+
+```sh
+lake build Masking MaskingTest audit
+lake exe audit
+lake env lean .scratch/Inventory.lean
+lake env lean .scratch/Names.lean
+```
+
+### Deviations from the rules
+
+None.
