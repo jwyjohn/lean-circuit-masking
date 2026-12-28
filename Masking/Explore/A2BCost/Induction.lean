@@ -11,7 +11,7 @@ public import Masking.Explore.A2BCost.Model
 
 The value of each wire of a straight-line program is a function of the circuit inputs.
 This file gives one induction principle for such functions
-(`Masking.trace_induction`). A property that holds for the inputs and that each permitted gate
+(`Masking.A2BCost.trace_induction`). A property that holds for the inputs and that each permitted gate
 keeps holds for each wire. The property can have a grade, for example a bound on the algebraic
 degree that grows with the number of AND gates.
 
@@ -24,6 +24,8 @@ A2B circuit (`Masking.A2BCircuit.out_xor_out`).
 namespace Masking
 
 open Cslib.Circuits
+
+namespace A2BCost
 
 section Induction
 
@@ -92,7 +94,7 @@ theorem trace_induction' (I : Interpretation σ U) (ok : σ.Op → Bool)
 
 variable {g : ℕ}
 
-/-- A predicate that implies a second predicate counts fewer gates. -/
+/-- A predicate that implies a second predicate counts at most as many gates. -/
 theorem countOps_mono (p : Program σ n g) {pred pred' : σ.Op → Bool}
     (h : ∀ op, pred op = true → pred' op = true) : countOps p pred ≤ countOps p pred' := by
   induction p with
@@ -127,16 +129,16 @@ end Induction
 
 /-! ### A2B circuits -/
 
-section A2B
-
-variable {k : ℕ}
-
 /-- The value of a wire of the gadget of a masked circuit. -/
 theorem MaskedCircuit.toGadget_wire {ι κ : Type*} {nI nO : ℕ} {V : Type} [Inhabited V]
     {σ : Signature.{0}} (c : MaskedCircuit σ ι κ nI nO) (I : Interpretation σ V)
     (w : Option (Wire c.inputCount c.size)) (x : ι → Fin nI → V) (r : Fin c.randCount → V) :
     (c.toGadget I).wire w x r = w.elim default (c.program.trace I (c.inputVec x r)) := by
   cases w <;> rfl
+
+end A2BCost
+
+variable {k : ℕ}
 
 /-- The correctness equation of an A2B circuit: the XOR of the two output shares is the sum of
 the two input shares. -/
@@ -150,6 +152,8 @@ theorem A2BCircuit.out_xor_out {c : A2BCircuit k}
   simp only [xorEncoding, addEncoding, xorSum_two, Fin.sum_univ_two, Gadget.output_apply,
     MaskedCircuit.toGadget_out] at e
   exact e
+
+namespace A2BCost
 
 /-- The circuit inputs are additive in the shares and the random values. -/
 theorem MaskedCircuit.inputVec_add {ι κ : Type*} {nI nO : ℕ} {σ : Signature.{0}}
@@ -177,6 +181,6 @@ theorem MaskedCircuit.inputVec_xor {ι κ : Type*} {nI nO : ℕ} {σ : Signature
   unfold MaskedCircuit.inputVec
   cases c.src a <;> rfl
 
-end A2B
+end A2BCost
 
 end Masking

@@ -11,26 +11,22 @@ import Mathlib.Tactic.FinCases
 /-!
 # The algebraic degree of word circuits without arithmetic gates
 
-The algebraic degree over `GF(2)` (`Masking.HasXorDegreeLE`) gives a lower bound for circuits
-that have no arithmetic gate. The gates `const`, `not`, `shl`, `shr`, and `xor` do not increase
-the degree. The gates `and` and `or` at most add the degrees of their arguments. Thus a circuit
-with `c` gates `and` or `or` computes functions of degree at most `2 ^ c`.
+Parameterize every input by an XOR-affine function of one word `y`. In a program without
+`neg`, `add`, or `sub`, the degree of each wire is at most `2 ^ c` where `c` counts `and`
+and `or`. Each of these two operations adds at most the degrees of its arguments.
 
-The sum `A + r` has the degree `k` (`Masking.not_hasXorDegreeLE_addSplit`). Thus a correct A2B
-circuit without the gates `neg`, `add`, and `sub` has at least `log₂ k` gates `and` or `or`
-(`Masking.le_two_pow_andOrCount`). The proof uses correctness only.
-
-The same fact shows the limit of this method: the function `y ↦ (y &&& 1) + (y >>> 1)` has one
-`add` gate after two XOR-linear gates, and its degree is already `k`. Thus the degree does not
-bound the number of word gates of a circuit that has arithmetic gates.
+Choose the XOR-linear input maps `A = y &&& 1` and `r = y >>> 1`. For `k ≥ 1` their sum
+has degree at least `k` by `Masking.not_hasXorDegreeLE_addSplit` and at most `k` by
+`Masking.hasXorDegreeLE_width`. This proves a bound on a correct A2B without arithmetic
+gates. The restriction costs no gates. A literal program for the restricted sum uses
+`const 1`, `and`, `shr 1` and `add`. Its degree grows with the word size.
 
 ## Main statements
 
-* `Masking.hasXorDegreeLE_succ_iff`: degree `d + 1` means that each derivative has degree `d`.
-* `Masking.hasXorDegreeLE_and`: the product rule for the degree of a bitwise AND.
-* `Masking.not_hasXorDegreeLE_addSplit`: the degree of `y ↦ (y &&& 1) + (y >>> 1)` is `k`.
-* `Masking.le_two_pow_andOrCount`: `k ≤ 2 ^ (number of gates and or or)` for a correct A2B
-  without arithmetic gates.
+* `Masking.A2BCost.hasXorDegreeLE_succ_iff` relates degree at most `d + 1` to derivatives
+  of degree at most `d`.
+* `Masking.A2BCost.hasXorDegreeLE_and` bounds the degree of a bitwise AND.
+* `Masking.le_two_pow_andOrCount` gives `k ≤ 2 ^ c` for a correct A2B without arithmetic gates.
 -/
 
 @[expose] public section
@@ -40,6 +36,8 @@ namespace Masking
 open Cslib.Circuits
 
 variable {k m m' : ℕ}
+
+namespace A2BCost
 
 /-! ### Rules for the degree -/
 
@@ -55,7 +53,7 @@ theorem xorDerivs_append_singleton (as : List (BitVec k)) (a : BitVec k)
   simp [xorDerivs, List.foldr_append]
 
 /-- Degree at most `d + 1` means that each derivative has degree at most `d`. -/
-theorem hasXorDegreeLE_succ_iff (d : ℕ) (f : BitVec k → BitVec m) :
+theorem hasXorDegreeLE_succ_iff {d : ℕ} (f : BitVec k → BitVec m) :
     HasXorDegreeLE (d + 1) f ↔ ∀ a, HasXorDegreeLE d (xorDeriv a f) := by
   constructor
   · exact fun h a => h.xorDeriv a
@@ -99,7 +97,7 @@ theorem HasXorDegreeLE.comp_linear {d : ℕ} {L : BitVec m → BitVec m'} (hL : 
   intro as ha x
   rw [xorDerivs_comp_linear hL, hf as ha x, hL.map_zero]
 
-/-- A constant function has each degree. -/
+/-- A constant function has degree at most `d` for every natural number `d`. -/
 theorem hasXorDegreeLE_const (d : ℕ) (c : BitVec m) :
     HasXorDegreeLE d (fun _ : BitVec k => c) :=
   HasXorDegreeLE.mono ((hasXorDegreeLE_zero_iff _).mpr fun _ => rfl) (Nat.zero_le d)
@@ -121,7 +119,7 @@ theorem HasXorDegreeLE.translate {d : ℕ} {f : BitVec k → BitVec m} (hf : Has
   exact hf as ha _
 
 /-- The product rule for the derivative of a bitwise AND. -/
-theorem xorDeriv_and (a : BitVec k) (f g : BitVec k → BitVec m) (x : BitVec k) :
+theorem xorDeriv_and_shifted (a : BitVec k) (f g : BitVec k → BitVec m) (x : BitVec k) :
     xorDeriv a (fun y => f y &&& g y) x =
       (xorDeriv a f x &&& g (x ^^^ a)) ^^^ (f x &&& xorDeriv a g x) := by
   simp only [xorDeriv]
@@ -148,7 +146,7 @@ theorem hasXorDegreeLE_and (n : ℕ) :
     intro a
     have he : xorDeriv a (fun y => f y &&& g y) =
         fun x => (xorDeriv a f x &&& g (x ^^^ a)) ^^^ (f x &&& xorDeriv a g x) :=
-      funext (xorDeriv_and a f g)
+      funext (xorDeriv_and_shifted a f g)
     rw [he]
     apply HasXorDegreeLE.xor
     · cases d₁ with
@@ -164,7 +162,7 @@ theorem hasXorDegreeLE_and (n : ℕ) :
         rw [e]
         exact hasXorDegreeLE_const n 0
       | succ d₁ =>
-        exact ih (d₁ := d₁) (d₂ := d₂) (by omega) (hf.xorDeriv a) (hg.translate a)
+        exact ih (d₁ := d₁) (d₂ := d₂) (by omega) (hf.xorDeriv a) (HasXorDegreeLE.translate hg a)
     · cases d₂ with
       | zero =>
         have h0 (x : BitVec k) : xorDeriv a g x = 0 := by
@@ -189,7 +187,8 @@ theorem hasXorDegreeLE_or {d₁ d₂ : ℕ} {f g : BitVec k → BitVec m} (hf : 
     simp only [BitVec.getElem_or, BitVec.getElem_xor, BitVec.getElem_and]
     cases (f y)[i] <;> cases (g y)[i] <;> rfl
   rw [he]
-  exact ((hf.mono (Nat.le_add_right _ _)).xor (hg.mono (Nat.le_add_left _ _))).xor
+  exact HasXorDegreeLE.xor
+    (HasXorDegreeLE.xor (hf.mono (Nat.le_add_right _ _)) (hg.mono (Nat.le_add_left _ _)))
     (hasXorDegreeLE_and _ rfl hf hg)
 
 /-! ### The degree of the sum -/
@@ -198,13 +197,10 @@ theorem hasXorDegreeLE_or {d₁ d₂ : ℕ} {f g : BitVec k → BitVec m} (hf : 
 def allOnesFrom (k j : ℕ) (y : BitVec k) : BitVec k :=
   if ∀ i < k, j ≤ i → y.getLsbD i = true then 1 else 0
 
-private theorem one_toNat (hk : 1 ≤ k) : (1 : BitVec k).toNat = 1 := by
-  simp [Nat.mod_eq_of_lt (Nat.one_lt_two_pow (show k ≠ 0 by omega))]
-
 private theorem one_ne_zero_of_pos (hk : 1 ≤ k) : (1 : BitVec k) ≠ 0 := by
   intro h
   have := congrArg BitVec.toNat h
-  rw [one_toNat hk] at this
+  erw [BitVec.toNat_one hk] at this
   exact absurd this (by simp)
 
 private theorem xorDeriv_allOnesFrom {j : ℕ} (hj : j < k) :
@@ -239,7 +235,7 @@ private theorem xorDeriv_allOnesFrom {j : ℕ} (hj : j < k) :
   simp only [hsplit, hhigh, hlow]
   cases y.getLsbD j <;> simp
 
-/-- The function `allOnesFrom k j` has the degree `k - j`. -/
+/-- For `j < k`, the degree of `allOnesFrom k j` is at least `k - j`. -/
 private theorem not_hasXorDegreeLE_allOnesFrom (d : ℕ) :
     ∀ j, j + d + 1 = k → ¬ HasXorDegreeLE d (allOnesFrom k j) := by
   induction d with
@@ -262,13 +258,13 @@ private theorem not_hasXorDegreeLE_allOnesFrom (d : ℕ) :
     exact one_ne_zero_of_pos (by omega) h₁
   | succ d ih =>
     intro j hj h
-    have h' := (hasXorDegreeLE_succ_iff d _).mp h (BitVec.twoPow k j)
+    have h' := (hasXorDegreeLE_succ_iff _).mp h (BitVec.twoPow k j)
     rw [xorDeriv_allOnesFrom (by omega)] at h'
     exact ih (j + 1) (by omega) h'
 
 private theorem addSplit_toNat (hk : 1 ≤ k) (y : BitVec k) :
     ((y &&& (1 : BitVec k)) + (y >>> 1)).toNat = y.toNat % 2 + y.toNat / 2 := by
-  rw [BitVec.toNat_add, BitVec.toNat_and, BitVec.toNat_ushiftRight, one_toNat hk,
+  erw [BitVec.toNat_add, BitVec.toNat_and, BitVec.toNat_ushiftRight, BitVec.toNat_one hk,
     Nat.and_one_is_mod, Nat.shiftRight_eq_div_pow]
   have hy := y.isLt
   apply Nat.mod_eq_of_lt
@@ -308,7 +304,7 @@ private theorem addSplit_top (hk : 1 ≤ k) (y : BitVec k) :
   unfold allOnesFrom
   by_cases hC : ∀ i < k, 0 ≤ i → y.getLsbD i = true
   · simp only [eq_true hC, ↓reduceIte]
-    rw [one_toNat hk]
+    erw [BitVec.toNat_one hk]
     have h := (allOnesFrom_zero_iff y).mp hC
     have : y.toNat % 2 + y.toNat / 2 = 2 ^ (k - 1) := by omega
     rw [this, Nat.div_self hpos]
@@ -318,17 +314,22 @@ private theorem addSplit_top (hk : 1 ≤ k) (y : BitVec k) :
     apply Nat.div_eq_of_lt
     omega
 
-/-- **The degree of the sum is `k`.** The function `y ↦ (y &&& 1) + (y >>> 1)` is the sum of
-the two shares `A = y &&& 1` and `r = y >>> 1`. It has one addition after two XOR-linear gates.
-Its algebraic degree over `GF(2)` is `k`: it is not at most `k - 1`. -/
+end A2BCost
+
+open A2BCost
+
+/-- The degree of addition on the displayed one-word restriction is at least `k`.
+`hasXorDegreeLE_width` gives the matching upper bound on this restriction. -/
 theorem not_hasXorDegreeLE_addSplit (hk : 1 ≤ k) :
     ¬ HasXorDegreeLE (k - 1) (fun y : BitVec k => (y &&& (1 : BitVec k)) + (y >>> 1)) := by
   intro h
-  have h' := h.comp_linear (isXorLinear_ushiftRight (k - 1))
+  have h' := A2BCost.HasXorDegreeLE.comp_linear (isXorLinear_ushiftRight (k - 1)) h
   simp only [addSplit_top hk] at h'
   exact not_hasXorDegreeLE_allOnesFrom (k - 1) 0 (by omega) h'
 
 /-! ### Circuits without arithmetic gates -/
+
+namespace A2BCost
 
 /-- The word operations that are not arithmetic: all operations except `neg`, `add`, and
 `sub`. -/
@@ -345,13 +346,13 @@ def WordOp.IsAndOr {k : ℕ} : WordOp k → Bool
 `c` is the number of gates `and` and `or`. The inputs of the program are XOR-affine functions
 `z y` of one word `y`. -/
 theorem trace_hasXorDegreeLE {n g : ℕ} (p : Program (wordSignature k) n g)
-    (hp : countOps p (fun op => !op.IsBitwise) = 0) (z : BitVec k → Fin n → BitVec k)
+    (hp : countOps p (fun op => !WordOp.IsBitwise op) = 0) (z : BitVec k → Fin n → BitVec k)
     (hz : ∀ i, IsXorAffine (fun y => z y i)) (w : Wire n g) :
-    HasXorDegreeLE (2 ^ countOps p (fun op => op.IsAndOr))
+    HasXorDegreeLE (2 ^ countOps p WordOp.IsAndOr)
       (fun y => p.trace (wordInterp k) (z y) w) := by
   rw [← weightedSize_indicator]
-  refine trace_induction (wordInterp k) (fun op => op.IsBitwise)
-    (fun op => if op.IsAndOr then 1 else 0)
+  refine trace_induction (wordInterp k) WordOp.IsBitwise
+    (fun op => if WordOp.IsAndOr op then 1 else 0)
     (fun c F => HasXorDegreeLE (2 ^ c) (fun y => F (z y))) ?_ ?_ ?_ p hp w
   · intro c c' F hc hF
     exact hF.mono (Nat.pow_le_pow_right (by decide) hc)
@@ -361,12 +362,12 @@ theorem trace_hasXorDegreeLE {n g : ℕ} (p : Program (wordSignature k) n g)
     cases op with
     | const v => exact hasXorDegreeLE_const _ v
     | not =>
-      have h := (hargs 0).xor (hasXorDegreeLE_const (2 ^ c) (BitVec.allOnes k))
+      have h := HasXorDegreeLE.xor (hargs 0) (hasXorDegreeLE_const (2 ^ c) (BitVec.allOnes k))
       simp only [BitVec.xor_allOnes] at h
       exact h
-    | shl s => exact (hargs 0).comp_linear (isXorLinear_shiftLeft s)
-    | shr s => exact (hargs 0).comp_linear (isXorLinear_ushiftRight s)
-    | xor => exact (hargs 0).xor (hargs 1)
+    | shl s => exact HasXorDegreeLE.comp_linear (isXorLinear_shiftLeft s) (hargs 0)
+    | shr s => exact HasXorDegreeLE.comp_linear (isXorLinear_ushiftRight s) (hargs 0)
+    | xor => exact HasXorDegreeLE.xor (hargs 0) (hargs 1)
     | and =>
       change HasXorDegreeLE (2 ^ (c + 1)) _
       exact hasXorDegreeLE_and _ (by rw [pow_succ, Nat.mul_two]) (hargs 0) (hargs 1)
@@ -376,20 +377,20 @@ theorem trace_hasXorDegreeLE {n g : ℕ} (p : Program (wordSignature k) n g)
       exact hasXorDegreeLE_or (hargs 0) (hargs 1)
     | neg | add | sub => simp [WordOp.IsBitwise] at hop
 
-/-- **A correct A2B without arithmetic gates has at least `log₂ k` gates `and` or `or`.**
-More precisely: if no gate is `neg`, `add`, or `sub`, then `k ≤ 2 ^ c`, where `c` is the
-number of gates `and` and `or`. The proof uses correctness only. The bound has the order of
-the Kogge-Stone construction (`O(log k)` gates). -/
+end A2BCost
+
+/-- If no gate is `neg`, `add`, or `sub`, then `k ≤ 2 ^ c`, where `c` counts `and` and `or`.
+The proof uses correctness only. -/
 theorem le_two_pow_andOrCount (c : A2BCircuit k)
     (hc : Implements (c.toGadget (wordInterp k)) (addEncoding 2 (BitVec k)) (xorEncoding 2 k)
       (fun s => s))
-    (hb : c.countOps (fun op => !op.IsBitwise) = 0) :
-    k ≤ 2 ^ c.countOps (fun op => op.IsAndOr) := by
+    (hb : c.countOps (fun op => !WordOp.IsBitwise op) = 0) :
+    k ≤ 2 ^ c.countOps WordOp.IsAndOr := by
   rcases Nat.eq_zero_or_pos k with hk | hk
   · calc k = 0 := hk
       _ ≤ _ := Nat.zero_le _
   by_contra hlt
-  have hlt : 2 ^ c.countOps (fun op => op.IsAndOr) ≤ k - 1 := by omega
+  have hlt : 2 ^ c.countOps WordOp.IsAndOr ≤ k - 1 := by omega
   let xy (y : BitVec k) : Fin 1 → Fin 2 → BitVec k := fun _ => ![y &&& (1 : BitVec k), y >>> 1]
   let ρ : Fin c.randCount → BitVec k := fun _ => 0
   let z (y : BitVec k) := c.inputVec (xy y) ρ
@@ -403,13 +404,13 @@ theorem le_two_pow_andOrCount (c : A2BCircuit k)
       · exact (isXorLinear_ushiftRight 1).isXorAffine
     | inr q => exact isXorAffine_const 0
   have hw := trace_hasXorDegreeLE c.program hb z hz
-  have hout (j : Fin 2) : HasXorDegreeLE (2 ^ c.countOps (fun op => op.IsAndOr))
+  have hout (j : Fin 2) : HasXorDegreeLE (2 ^ c.countOps WordOp.IsAndOr)
       (fun y => (c.toGadget (wordInterp k)).wire (c.out 0 j) (xy y) ρ) := by
     simp only [MaskedCircuit.toGadget_wire]
     cases c.out 0 j with
     | none => exact hasXorDegreeLE_const _ _
     | some w => exact hw w
-  have hsum := (hout 0).xor (hout 1)
+  have hsum := A2BCost.HasXorDegreeLE.xor (hout 0) (hout 1)
   simp only [A2BCircuit.out_xor_out hc] at hsum
   exact not_hasXorDegreeLE_addSplit hk (hsum.mono hlt)
 

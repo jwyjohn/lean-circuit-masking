@@ -15,20 +15,21 @@ import Mathlib.Tactic.FinCases
 This file proves two necessary conditions for an A2B circuit on `k`-bit words with `k ≥ 2`.
 They hold for each word size and each number of random words.
 
-* `Masking.xorNonlinearCount_pos_of_implements`: a **correct** A2B has a gate that is not
-  affine over `GF(2)` (a gate `neg`, `and`, `or`, `add`, or `sub`). The proof uses correctness
-  only.
-* `Masking.addNonaffineCount_pos`: a **correct and first-order secure** A2B has a gate that is
-  not affine over `ℤ / 2 ^ k` (a gate `shr`, `xor`, `and`, or `or`). The proof uses the security
-  of the two output wires only. Without security the statement is false: a circuit with one
-  `add` gate and the outputs `A + r` and the constant `0` is correct.
+* `Masking.xorNonlinearCount_pos_of_implements` requires one of `neg`, `and`, `or`, `add`, `sub`
+  for correctness.
+* `Masking.addNonaffineCount_pos` requires one of `shr`, `xor`, `and`, `or` for correctness and
+  first-order security. The proof uses security of the two output wires only. The two gates
+  `A + r` and `const 0` suffice for correctness.
+
+Both counts classify operation names. Each test gives a sufficient condition for affinity.
+For example, `neg` is XOR-linear at width two, and `shr 0` is the identity at every width.
 
 For `k = 1` both statements are false: the circuit without gates is a secure A2B
 (`Masking.isSecureA2B_a2bWires`).
 
 ## The idea of the second proof
 
-Suppose that each gate is affine over `ℤ / 2 ^ k`. Then each output share `u` is an affine
+Suppose each gate passes the additive test. Then each output share `u` is an affine
 function of the input shares and the random words. Security of the probe on `u` gives a
 direction `d` with secret `1` along which `u` does not change. Let `d_u` and `d_v` be such
 directions for the two output shares `u` and `v`. Correctness at the points `0`, `d_u`, `d_v`,
@@ -43,6 +44,8 @@ open Cslib.Circuits
 
 variable {k : ℕ}
 
+namespace A2BCost
+
 /-- For `k ≥ 2` the word `1 + 1` is not zero. -/
 theorem one_add_one_ne_zero_of_two_le (hk : 2 ≤ k) : (1 : BitVec k) + 1 ≠ 0 := by
   intro e
@@ -51,7 +54,7 @@ theorem one_add_one_ne_zero_of_two_le (hk : 2 ≤ k) : (1 : BitVec k) + 1 ≠ 0 
   simp [BitVec.toNat_add, Nat.mod_eq_of_lt (show 1 < 2 ^ k by omega),
     Nat.mod_eq_of_lt (show 2 < 2 ^ k by omega)] at e
 
-/-! ### A gate that is not affine over `GF(2)` -/
+/-! ### The XOR-affine test -/
 
 /-- The complement commutes with an XOR of three words. -/
 private theorem not_xor_xor (a b c : BitVec k) : ~~~(a ^^^ b ^^^ c) = ~~~a ^^^ ~~~b ^^^ ~~~c := by
@@ -62,7 +65,11 @@ private theorem not_xor_xor (a b c : BitVec k) : ~~~(a ^^^ b ^^^ c) = ~~~a ^^^ ~
 private theorem const_xor_xor (v : BitVec k) : v = v ^^^ v ^^^ v := by
   simp
 
-/-- A correct A2B on words of two or more bits has a gate that is not affine over `GF(2)`.
+end A2BCost
+
+open A2BCost
+
+/-- A correct A2B on words of two or more bits uses `neg`, `and`, `or`, `add`, or `sub`.
 The proof uses correctness only. -/
 theorem xorNonlinearCount_pos_of_implements (hk : 2 ≤ k) (c : A2BCircuit k)
     (hc : Implements (c.toGadget (wordInterp k)) (addEncoding 2 (BitVec k)) (xorEncoding 2 k)
@@ -135,9 +142,11 @@ theorem xorNonlinearCount_pos_of_implements (hk : 2 ≤ k) (c : A2BCircuit k)
   apply one_add_one_ne_zero_of_two_le hk
   simpa [x₀, x₁, x₂, x₃] using e₃.symm
 
-/-! ### A gate that is not affine over `ℤ / 2 ^ k` -/
+/-! ### The additive test -/
 
-/-- The word operations that are affine over `ℤ / 2 ^ k` as functions.
+namespace A2BCost
+
+/-- A sufficient test for affinity over `ℤ / 2 ^ k`.
 This is `WordOp.IsAddAffine` together with the complement `not` (`~~~x = -1 - x`). -/
 def WordOp.IsAddAffineFn {k : ℕ} : WordOp k → Bool
   | .const _ | .not | .neg | .shl _ | .add | .sub => true
@@ -145,18 +154,18 @@ def WordOp.IsAddAffineFn {k : ℕ} : WordOp k → Bool
 
 /-- Each operation of `WordOp.IsAddAffine` is affine over `ℤ / 2 ^ k`. -/
 theorem WordOp.isAddAffineFn_of_isAddAffine (op : WordOp k) (h : op.IsAddAffine = true) :
-    op.IsAddAffineFn = true := by
+    WordOp.IsAddAffineFn op = true := by
   cases op <;> simp_all [WordOp.IsAddAffine, WordOp.IsAddAffineFn]
 
-/-- If each gate is affine over `ℤ / 2 ^ k`, then each wire is an affine function of the
+/-- If each gate passes the additive test, then each wire is an affine function of the
 circuit inputs. -/
 theorem trace_addAffine {n g : ℕ} (p : Program (wordSignature k) n g)
-    (hp : countOps p (fun op => !op.IsAddAffineFn) = 0) (w : Wire n g)
+    (hp : countOps p (fun op => !WordOp.IsAddAffineFn op) = 0) (w : Wire n g)
     (z z' : Fin n → BitVec k) :
     p.trace (wordInterp k) (z + z') w =
       p.trace (wordInterp k) z w + p.trace (wordInterp k) z' w - p.trace (wordInterp k) 0 w := by
   revert z z'
-  refine trace_induction' (wordInterp k) (fun op => op.IsAddAffineFn)
+  refine trace_induction' (wordInterp k) WordOp.IsAddAffineFn
     (fun f => ∀ z z', f (z + z') = f z + f z' - f 0) ?_ ?_ p hp w
   · intro i z z'
     simp
@@ -204,6 +213,8 @@ theorem SameDist.exists_eq {R R' Ω : Type*} [Fintype R] [Fintype R'] [Nonempty 
   obtain ⟨b, hb⟩ := Finset.card_pos.mp hg
   exact ⟨b, (Finset.mem_filter.mp hb).2⟩
 
+end A2BCost
+
 section Secure
 
 variable {c : A2BCircuit k}
@@ -213,7 +224,7 @@ private abbrev outFn (c : A2BCircuit k) (j : Fin 2) (x : Fin 1 → Fin 2 → Bit
     (ρ : Fin c.randCount → BitVec k) : BitVec k :=
   (c.toGadget (wordInterp k)).wire (c.out 0 j) x ρ
 
-private theorem outFn_affine (hp : countOps c.program (fun op => !op.IsAddAffineFn) = 0)
+private theorem outFn_affine (hp : countOps c.program (fun op => !WordOp.IsAddAffineFn op) = 0)
     (j : Fin 2) (x x' : Fin 1 → Fin 2 → BitVec k) (ρ ρ' : Fin c.randCount → BitVec k) :
     outFn c j (x + x') (ρ + ρ') = outFn c j x ρ + outFn c j x' ρ' - outFn c j 0 0 := by
   simp only [outFn, MaskedCircuit.toGadget_wire]
@@ -226,7 +237,7 @@ private theorem outFn_affine (hp : countOps c.program (fun op => !op.IsAddAffine
 /-- Security of the probe on an output share gives a direction with secret `1` along which the
 output share does not change. -/
 private theorem exists_invariant_direction
-    (hp : countOps c.program (fun op => !op.IsAddAffineFn) = 0)
+    (hp : countOps c.program (fun op => !WordOp.IsAddAffineFn op) = 0)
     (hsec : IsProbingSecure (c.toGadget (wordInterp k)) (addEncoding 2 (BitVec k)) 1)
     (j : Fin 2) :
     ∃ (dx : Fin 1 → Fin 2 → BitVec k) (dρ : Fin c.randCount → BitVec k),
@@ -240,7 +251,7 @@ private theorem exists_invariant_direction
     (fun _ => ⟨![1, 0], hsh 1⟩, 0)
   have : Nonempty (((i : Fin 1) → enc.Sharing ((fun _ => (0 : BitVec k)) i)) ×
       (Fin c.randCount → BitVec k)) := ⟨(fun _ => ⟨![0, 0], hsh 0⟩, 0)⟩
-  obtain ⟨a₀, ha₀⟩ := hs.exists_eq a₁
+  obtain ⟨a₀, ha₀⟩ := SameDist.exists_eq hs a₁
   have hval := congrFun ha₀ ⟨c.out 0 j, Finset.mem_singleton_self _⟩
   simp only [Gadget.obs_apply] at hval
   let x₀ : Fin 1 → Fin 2 → BitVec k := fun i => (a₀.1 i).1
@@ -265,18 +276,18 @@ private theorem exists_invariant_direction
     intro x ρ
     rw [outFn_affine hp, hd, add_sub_cancel_right]
 
-/-- A correct and first-order secure A2B on words of two or more bits has a gate that is not
-affine over `ℤ / 2 ^ k`: a gate `shr`, `xor`, `and`, or `or`. -/
+/-- A correct and first-order secure A2B on words of two or more bits uses
+`shr`, `xor`, `and`, or `or`. -/
 theorem addNonaffineCount_pos (hk : 2 ≤ k) (c : A2BCircuit k)
     (hc : Implements (c.toGadget (wordInterp k)) (addEncoding 2 (BitVec k)) (xorEncoding 2 k)
       (fun s => s))
     (hsec : IsProbingSecure (c.toGadget (wordInterp k)) (addEncoding 2 (BitVec k)) 1) :
-    0 < c.countOps (fun op => !op.IsAddAffineFn) := by
-  rcases Nat.eq_zero_or_pos (c.countOps (fun op => !op.IsAddAffineFn)) with hp | hp
+    0 < c.countOps (fun op => !WordOp.IsAddAffineFn op) := by
+  rcases Nat.eq_zero_or_pos (c.countOps (fun op => !WordOp.IsAddAffineFn op)) with hp | hp
   swap
   · exact hp
   exfalso
-  change countOps c.program (fun op => !op.IsAddAffineFn) = 0 at hp
+  change countOps c.program (fun op => !WordOp.IsAddAffineFn op) = 0 at hp
   obtain ⟨du, dρu, hsu, hu⟩ := exists_invariant_direction hp hsec 0
   obtain ⟨dv, dρv, hsv, hv⟩ := exists_invariant_direction hp hsec 1
   have corr := A2BCircuit.out_xor_out hc

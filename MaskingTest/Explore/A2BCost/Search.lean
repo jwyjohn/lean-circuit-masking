@@ -2,7 +2,7 @@
 Copyright (c) 2026 Jwy John. All rights reserved.
 Released under the MIT license as described in the file LICENSE.
 -/
-import Masking
+import Masking.Explore.A2BCost.Small
 
 /-!
 # An exhaustive search for small first-order A2B circuits
@@ -50,18 +50,19 @@ when for each nonempty set `T` of bit positions, the parity of the bits in `T` h
 distribution. The number of ones of the parity in each block is computed by the SWAR method on
 the natural number.
 
-A first-order secure circuit has only secure wires. A circuit with the least number of gates
-has no gate with the same function as an earlier wire, and its last gate is an output. Thus the
-search keeps sets of secure functions:
+A first-order secure circuit has only secure wires. The search tries pairs of inputs first,
+even when `G = 0`. A shortest positive-length solution has no gate with the same function as
+an earlier wire, and its last gate is an output. The exhaustive search keeps the following
+sets of secure functions.
 
 * level `d` is the set of all sets `{f₁, …, f_d}` of `d` distinct secure functions, different
   from the circuit inputs, that a program with `d` gates computes;
-* a solution with `d + 1` gates exists exactly when for some set of level `d` and some candidate
-  gate `f` on its wires, `f` is secure and `f ⊕ s` is a wire.
+* If all shorter lengths failed, the first success is at `d + 1` exactly when some set of
+  level `d` admits a new secure gate `f` with `f ⊕ s` already among its wires.
 
 Two programs with the same set of gate functions have the same continuations. Thus the search
-is exhaustive over the space above. The result for `(k, m, G)` is the least number of gates
-`≤ G`, or "none up to `G`".
+is exhaustive with the default options. A partition restricts the parents used to generate
+level `G - 1`. Exhaustive coverage requires all parts and a zero beam parameter.
 -/
 
 namespace MaskingTest.A2BSearch
@@ -120,12 +121,14 @@ def table (k N : Nat) (val : Nat → Nat) : Fn := Id.run do
         planes := planes.modify b (· ||| (1 <<< t))
   return Fn.mk' planes
 
-/-- The plane of the points `t < N` with bit `j` of `t` equal to one. -/
+/-- The plane of points `t < N` with bit `j` set, for complete periods.
+The formula requires `2 ^ (j + 1)` to divide `N`. -/
 def bitPlane (N j : Nat) : Nat :=
   let w := 2 ^ j
   (2 ^ N - 1) / (2 ^ (2 * w) - 1) * (2 ^ w - 1) * 2 ^ w
 
-/-- The function `t ↦ digit k t i` on `N` points. -/
+/-- The function `t ↦ digit k t i` on `N` points. For each `b < k`, the period
+`2 ^ (k * i + b + 1)` must divide `N`. The calls in `Ctx.make` satisfy this condition. -/
 def digitFn (k N i : Nat) : Fn :=
   Fn.mk' ((Array.range k).map fun b => bitPlane N (k * i + b))
 
@@ -178,8 +181,8 @@ def negF (c : Ctx) (a : Fn) : Fn := subF c (constF c 0) a
 
 /-! ### The contexts -/
 
-/-- The context for the word size `k ≥ 1` and `m` random words. The share `A` is computed as
-`s - r` by `subF`; the function `Ctx.makeByTable` computes it point by point. -/
+/-- The context for the word size `k` and `m` random words. The share `A` is computed as
+`s - r` by `subF`. The function `Ctx.makeByTable` computes it point by point. -/
 def Ctx.make (k m : Nat) : Ctx :=
   let N := 2 ^ (k * (m + 2))
   let B := 2 ^ (k * (m + 1))
@@ -207,7 +210,8 @@ def Ctx.makeByTable (k m : Nat) : Ctx :=
       (Array.range m).map fun i => table k N (fun t => digit k t (i + 1))
     target := table k N sOf }
 
-/-- `Ctx.make` and `Ctx.makeByTable` agree. -/
+/-- Compare inputs and secret tables with pointwise evaluation.
+`Checks` tests `(k,m) = (2,0), (2,1), (2,2), (3,1), (4,0)`. -/
 def Ctx.makeAgrees (k m : Nat) : Bool :=
   let c := Ctx.make k m
   let c' := Ctx.makeByTable k m
@@ -321,6 +325,20 @@ def evalDesc (c : Ctx) (ws : Array Fn) (d : Desc) : Fn :=
   | .add => addF c ws[d.a]! ws[d.b]!
   | .sub => subF c ws[d.a]! ws[d.b]!
 
+/-- Plane zero of a candidate gate at positive width. Addition and subtraction
+both give the XOR of the low bits. The search checks this plane before evaluating
+the full table of a last gate. -/
+def lowPlane (c : Ctx) (ws : Array Fn) (d : Desc) : Nat :=
+  match d.op with
+  | .const v => if v.testBit 0 then c.full else 0
+  | .not => c.full ^^^ ws[d.a]!.planes[0]!
+  | .neg => ws[d.a]!.planes[0]!
+  | .shl s => if s == 0 then ws[d.a]!.planes[0]! else 0
+  | .shr s => if s < c.k then ws[d.a]!.planes[s]! else 0
+  | .xor | .add | .sub => ws[d.a]!.planes[0]! ^^^ ws[d.b]!.planes[0]!
+  | .and => ws[d.a]!.planes[0]! &&& ws[d.b]!.planes[0]!
+  | .or => ws[d.a]!.planes[0]! ||| ws[d.b]!.planes[0]!
+
 /-! ### Checks of the evaluator -/
 
 /-- The value of a function at the point `t`. -/
@@ -335,13 +353,16 @@ def libTable (c : Ctx) (ws : Array Fn) (d : Desc) : Fn :=
     (wordInterp c.k (op.toWordOp c.k)
       (fun j => BitVec.ofNat c.k (ws[args.getD j.val 0]!.valueAt t))).toNat
 
-/-- On the circuit inputs, each candidate gate of the search has the table that
-`Masking.wordInterp` gives. -/
+/-- Compare one gate on the circuit inputs with `Masking.wordInterp`, including plane zero.
+`Checks` tests `(k,m) = (1,1), (2,1), (3,1), (4,0)`. -/
 def opsAgree (k m : Nat) : Bool :=
   let c := Ctx.make k m
-  (descs k c.inputs.size).all fun d => evalDesc c c.inputs d == libTable c c.inputs d
+  (descs k c.inputs.size).all fun d =>
+    let f := evalDesc c c.inputs d
+    f == libTable c c.inputs d && (k == 0 || lowPlane c c.inputs d == f.planes[0]!)
 
-/-- The security test agrees with a direct count of the values for each secret. -/
+/-- Compare the security test with a histogram for one gate on the inputs and the secret.
+`Checks` tests `(k,m) = (1,1), (2,1), (3,1), (4,0)`. -/
 def secureAgrees (k m : Nat) : Bool :=
   let c := Ctx.make k m
   let direct (f : Fn) : Bool :=
@@ -378,20 +399,21 @@ def sameSet (a b : Array Fn) : Bool :=
 structure Result where
   /-- The number of states at the levels `0, 1, …` that were stored. -/
   levels : Array Nat
-  /-- The least number of gates, if it is at most the bound. -/
+  /-- The first successful depth in the run. It gives the minimum for an exhaustive search. -/
   best : Option Nat
-  /-- One solution with the least number of gates. -/
+  /-- One solution at the reported depth. -/
   solution : Option UniformA2B
 
 /-- The options of a search. -/
 structure Options where
-  /-- The parents of level `maxG - 1` are split into `parts` parts by their index. -/
+  /-- For `maxG ≥ 2`, split level `maxG - 2` into `parts` parts by index. -/
   parts : Nat := 1
-  /-- The search uses only the parents with index `part` modulo `parts` for level `maxG - 1`.
-  The union of the runs for all parts is the exhaustive search. -/
+  /-- Only parents with index `part` modulo `parts` generate level `maxG - 1`.
+  With `beam = 0`, all parts together give exhaustive coverage. -/
   part : Nat := 0
-  /-- If not zero: keep a pseudo-random sample of about `beam` to `2 beam` sets in each level.
-  This is a heuristic search for solutions. It is not exhaustive. -/
+  /-- A positive value enables a deterministic hash threshold. Each time the number of
+  retained sets exceeds `2 * beam`, halve the threshold and filter the sets. The sample
+  size varies. This mode searches for witnesses only. -/
   beam : Nat := 0
   deriving Inhabited
 
@@ -402,6 +424,10 @@ def priority (h : UInt64) : UInt64 := mixHash h 0x2545f4914f6cdd1d
 the default `parts`, it is exhaustive over the search space. -/
 def search (c : Ctx) (maxG : Nat) (opts : Options := {}) : IO Result := do
   let nIn := c.inputs.size
+  for i in [0:nIn] do
+    let partner := xorF c.inputs[i]! c.target
+    if let some j := c.inputs.findIdx? (· == partner) then
+      return { levels := #[1], best := some 0, solution := some ⟨c.m, [], (i, j)⟩ }
   let mut level : Array State := #[⟨#[], #[]⟩]
   let mut sizes : Array Nat := #[1]
   let mut cache : Std.HashMap Fn Bool := {}
@@ -421,7 +447,9 @@ def search (c : Ctx) (maxG : Nat) (opts : Options := {}) : IO Result := do
       if d + 2 == maxG && (idx - 1) % opts.parts != opts.part then continue
       let ws := c.inputs ++ st.fns
       let tgts := ws.map (xorF · c.target)
+      let lows := if last then tgts.map (fun t => t.planes[0]!) else #[]
       for desc in ds do
+        if last && !lows.contains (lowPlane c ws desc) then continue
         let f := evalDesc c ws desc
         if ws.contains f then continue
         -- A solution: `f ⊕ s` is a wire, and `f` is secure.
@@ -459,10 +487,10 @@ def search (c : Ctx) (maxG : Nat) (opts : Options := {}) : IO Result := do
             seen := seen.insert hj (j :: seen.getD hj [])
     let t1 ← IO.monoMsNow
     if last then
-      IO.println s!"  k={c.k} m={c.m}: no solution with {d + 1} gates ({t1 - t0} ms)"
+      IO.println s!"  k={c.k} m={c.m}: no match at depth {d + 1} ({t1 - t0} ms)"
     else
       sizes := sizes.push next.size
-      IO.println s!"  k={c.k} m={c.m}: no solution with {d + 1} gates; \
+      IO.println s!"  k={c.k} m={c.m}: no match at depth {d + 1}, \
         level {d + 1} has {next.size} sets of {generated} programs ({t1 - t0} ms)"
     level := next
   return { levels := sizes, best := none, solution := none }
@@ -471,9 +499,8 @@ def search (c : Ctx) (maxG : Nat) (opts : Options := {}) : IO Result := do
 def showSolution (P : UniformA2B) : String :=
   s!"randCount := {P.randCount}, gates := {repr P.gates}, out := {P.out}"
 
-/-- The check of a program with the decision procedures of the library: the build check,
-`Masking.Implements`, and the hypothesis of `Masking.isProbingSecure_one_of_wire` (each wire
-has a distribution that does not depend on the secret). -/
+/-- Check the builder, correctness and the single-wire condition for probing security.
+A negative result can come from any one of the three checks. -/
 def libCheck (k : Nat) (P : UniformA2B) : Bool :=
   let c := P.circuit k
   MaskedCircuit.buildOk 1 2 2 1 P.randCount (P.body k) &&
@@ -487,8 +514,8 @@ def libCheck (k : Nat) (P : UniformA2B) : Bool :=
         (Fin c.randCount → BitVec k) =>
         (c.toGadget (wordInterp k)).wire w (fun i => (p.1 i).1) p.2))
 
-/-- Run a search, print the result, and fail when the least number of gates is not
-`expected`. -/
+/-- Run a search, print the result, and fail if the first match in this run differs
+from `expected`. A single partition only checks its assigned parents. -/
 def expect (k m maxG : Nat) (expected : Option Nat) (parts : Nat := 1) (part : Nat := 0) :
     IO Unit := do
   let t0 ← IO.monoMsNow
@@ -497,14 +524,14 @@ def expect (k m maxG : Nat) (expected : Option Nat) (parts : Nat := 1) (part : N
   let what := if parts == 1 then "" else s!" (part {part} of {parts})"
   match res.solution with
   | some P =>
-    IO.println s!"k={k} m={m}{what}: least number of gates = {res.best} ({t1 - t0} ms)"
+    IO.println s!"k={k} m={m}{what}: first match = {res.best} ({t1 - t0} ms)"
     IO.println s!"  {showSolution P}"
     -- The solution must pass the decision procedures of the library.
     unless libCheck k P do
       throw (IO.userError "the solution does not pass the check of the library")
     IO.println s!"  the solution passes the decision procedures of the library"
   | none =>
-    IO.println s!"k={k} m={m}{what}: no secure A2B with at most {maxG} gates ({t1 - t0} ms)"
+    IO.println s!"k={k} m={m}{what}: no match through {maxG} gates ({t1 - t0} ms)"
   unless res.best == expected do
     throw (IO.userError s!"unexpected result {res.best}, expected {expected}")
 

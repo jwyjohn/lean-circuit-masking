@@ -7,18 +7,15 @@ import MaskingTest.Explore.A2BCost.Search
 /-!
 # The exhaustive search for `k = 4`, with random words
 
-Checks by compiled evaluation, not proofs. Each `#eval` fails when the result is not the
-expected one. The run time is approximately three minutes.
+Checks by compiled evaluation. Each `#eval` fails on an unexpected result.
 
 Results (search space: see `MaskingTest.Explore.A2BCost.Search`):
 
 * `m = 1`: no secure A2B with at most `4` gates.
 * `m = 2`: no secure A2B with at most `3` gates.
-* With `m = 3` random words and at most `2` gates: none. Thus no secure A2B with at most `2`
-  gates exists for any number of random words (the argument on paper of
-  `MaskingTest.Explore.A2BCost.SearchK2`).
+* With `m = 3` random words there is no match through two gates.
 
-The search without random words is in `MaskingTest.Explore.A2BCost.SearchK4NoRand`.
+The four modules named `SearchK4NoRand*` cover the search without random words.
 -/
 
 namespace MaskingTest.A2BSearch

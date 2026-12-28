@@ -32,6 +32,10 @@ public import Masking.Explore.A2BCost.Necessary
 public import Masking.Explore.A2BCost.Degree
 public import Masking.Explore.A2BCost.Bounds
 public import Masking.Explore.A2BCost.Small
+public import Masking.Explore.A2BCost.Support
+public import Masking.Explore.A2BCost.Three
+public import Masking.Explore.A2BCost.Randomness
+public import Masking.Explore.A2BCost.Short
 
 /-!
 # Masking

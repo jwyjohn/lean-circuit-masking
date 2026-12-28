@@ -14,9 +14,10 @@ import Mathlib.Tactic.IntervalCases
 
 A conversion from arithmetic masking to Boolean masking (A2B) with two shares gets the shares
 `A` and `r` with the secret `x = A + r mod 2 ^ k`. It gives two shares `x'` and `r'` with
-`x = x' ⊕ r'`. Goubin (CHES 2001) gave a first-order secure A2B with `5 k + 5` gates
-(`Masking.goubinA2B`). All known first-order A2B algorithms have a cost that increases with the
-word size `k`. No lower bound is known.
+`x = x' ⊕ r'`. The library circuit `Masking.goubinA2B` retains `r`. It is secure at every
+width and has `5 * k + 5` gates for `k ≥ 1`. At width zero it has ten gates and the minimum
+is zero. The papers surveyed in research notes 02 and 04 give no constant-cost A2B or
+growing lower bound in this word model.
 
 This file states the question in two forms.
 
@@ -24,7 +25,7 @@ This file states the question in two forms.
   for each `k` some first-order secure A2B circuit on `k`-bit words has at most `C` gates.
   The circuits for different `k` can be different.
 * The **uniform form** (`Masking.UniformA2BQuestion`): one program text (`Masking.UniformA2B`)
-  gives a first-order secure A2B for each `k`. The same gate list is used for each `k`.
+  passes the builder check and gives a first-order secure A2B for each `k`.
 
 The uniform form implies the non-uniform form (`Masking.A2BConstantCostQuestion.of_uniform`).
 
@@ -40,13 +41,9 @@ The reasons for this rule:
 * A program for a processor has immediate constants and shift amounts in its text. The text does
   not change with the register width. Two's complement is the usual meaning of a negative
   immediate value.
-* The rule does not remove much: the word `100…0` is `~~~(-1 >>> 1)`, three gates of a uniform
-  program.
-* A word such as `0101…01` (a mask of a Kogge-Stone adder) is not a constant of a uniform
-  program. An argument on paper, not formalized here: the gates of a fixed text, applied to such
-  constants only, give words with a bounded number of low bits, then a run of equal bits, then a
-  bounded number of high bits. Such masks and the number of rounds of a Kogge-Stone adder
-  (about `log₂ k`) are a part of the cost that the question is about.
+* The word `100…0` is `~~~(-1 >>> 1)`, three gates of a uniform program.
+* A fixed integer has a constant sign extension. This excludes the alternating family
+  `0101…01` as the value of a single constant instruction across all widths.
 
 ## Main definitions
 
@@ -61,10 +58,10 @@ The reasons for this rule:
 ## Main statements
 
 * `Masking.isSecureA2B_goubinA2B`, `Masking.a2bGateComplexity_le_goubin`: the upper bound
-  `5 k + 5` from Goubin's algorithm.
+  `5 * k + 5` from Goubin's algorithm for `k ≥ 1`.
 * `Masking.a2bGateComplexity_eq_zero`: for `k ≤ 1` the least number of gates is zero.
 * `Masking.a2bGateComplexity_le_iff`: the complexity in terms of circuits.
-* `Masking.UniformA2B.size_circuit_le`, `Masking.A2BConstantCostQuestion.of_uniform`.
+* `Masking.UniformA2B.size_circuit_eq` gives the exact size of a valid text.
 -/
 
 @[expose] public section
@@ -118,7 +115,7 @@ theorem isSecureA2B_goubinA2B (k : ℕ) : IsSecureA2B (goubinA2B k) :=
   ⟨MaskedCircuit.wellFormed_of_buildOk _ _ _ _ _ _ (goubinA2B_buildOk k),
     goubinA2B_implements k, goubinA2B_isProbingSecure k⟩
 
-/-- The upper bound `5 k + 5` of Goubin (CHES 2001). -/
+/-- The upper bound `5 * k + 5` from Goubin's circuit for positive widths. -/
 theorem a2bGateComplexity_le_goubin (k : ℕ) (hk : 1 ≤ k) : a2bGateComplexity k ≤ 5 * k + 5 :=
   (a2bGateComplexity_le_iff k _).mpr ⟨goubinA2B k, isSecureA2B_goubinA2B k,
     (goubinA2B_size k hk).le⟩
@@ -152,8 +149,8 @@ theorem a2bWires_output (k : ℕ) (x : Fin 1 → Fin 2 → BitVec k)
   rw [List.map_cons, List.map_cons, List.map_nil, h₀, h₁]
   rfl
 
-/-- Each wire of the circuit without gates is one input share. Thus the circuit is
-first-order probing secure for each word size. -/
+/-- Each program wire is an input share. The gadget also has the constant probe `none`.
+The circuit is first-order probing secure for each word size. -/
 theorem a2bWires_isProbingSecure (k : ℕ) :
     IsProbingSecure ((a2bWires k).toGadget (wordInterp k)) (addEncoding 2 (BitVec k)) 1 := by
   apply IsNI.isProbingSecure _ (addEncoding_isPrivate 1 (BitVec k))
@@ -233,8 +230,8 @@ def UniformOp.toWordOp (k : ℕ) : UniformOp → WordOp k
   | .sub => .sub
 
 /-- A uniform A2B program. The circuit inputs have the identifiers `0` (the share `A`), `1` (the
-share `r`), and `2, …, randCount + 1` (the random words). Gate `j` has the identifier
-`randCount + 2 + j`. The same text gives a circuit for each word size. -/
+share `r`), and `2, …, randCount + 1` (the random words). In a text that passes the builder
+check, gate `j` has the identifier `randCount + 2 + j`. -/
 structure UniformA2B where
   /-- The number of random words. -/
   randCount : ℕ
@@ -243,7 +240,8 @@ structure UniformA2B where
   /-- The identifiers of the two output shares. -/
   out : WireId × WireId
 
-/-- Add the gates of a list in sequence. -/
+/-- Process the instructions in order. A wrong arity or an invalid argument makes
+`emitL` skip the instruction and clear the builder's `ok` flag. -/
 def emitGates (k : ℕ) {N : ℕ} : List (UniformOp × List WireId) → BuildM (wordSignature k) N Unit
   | [] => pure ()
   | g :: gs => do
@@ -287,6 +285,43 @@ theorem UniformA2B.size_circuit_le (P : UniformA2B) (k : ℕ) :
     (freshRands (randId 1 2 0) P.randCount (BuildState.empty (wordSignature k) _)).2
   exact h.trans (by simp [BuildState.empty, freshRands])
 
+private theorem emitL_size_eq {σ : Signature.{0}} {N : ℕ} (op : σ.Op) (args : List WireId)
+    (s : BuildState σ N) (h : (emitL op args s).2.ok = true) :
+    s.ok = true ∧ (emitL op args s).2.size = s.size + 1 := by
+  unfold emitL emit at h ⊢
+  split at h
+  · rename_i len
+    rw [ite_eq_left len]
+    split at h
+    · rename_i valid
+      rw [dite_eq_left valid]
+      exact ⟨h, rfl⟩
+    · contradiction
+  · contradiction
+
+private theorem emitGates_size_eq (k : ℕ) {N : ℕ} (gs : List (UniformOp × List WireId))
+    (s : BuildState (wordSignature k) N) (h : (emitGates k gs s).2.ok = true) :
+    s.ok = true ∧ (emitGates k gs s).2.size = s.size + gs.length := by
+  induction gs generalizing s with
+  | nil => exact ⟨h, rfl⟩
+  | cons g gs ih =>
+    let t := (emitL (g.1.toWordOp k) g.2 s).2
+    obtain ⟨ht, hs⟩ := ih t h
+    obtain ⟨ok, size⟩ := emitL_size_eq _ _ _ ht
+    refine ⟨ok, hs.trans ?_⟩
+    change t.size = _ at size
+    rw [size, List.length_cons]
+    omega
+
+/-- A text that passes the builder check contributes exactly one gate per instruction. -/
+theorem UniformA2B.size_circuit_eq (P : UniformA2B) (k : ℕ)
+    (h : MaskedCircuit.buildOk 1 2 2 1 P.randCount (P.body k) = true) :
+    (P.circuit k).size = P.gates.length := by
+  simp only [MaskedCircuit.buildOk, Bool.and_eq_true] at h
+  have e := emitGates_size_eq k (N := 1 * 2 + P.randCount) P.gates
+    (freshRands (randId 1 2 0) P.randCount (BuildState.empty (wordSignature k) _)).2 h.1.1.1
+  exact e.2.trans (by simp [BuildState.empty, freshRands])
+
 /-! ### The open question -/
 
 /-- **The open question, non-uniform form.** Is there a number `C` such that for each word size
@@ -295,17 +330,19 @@ This is a definition of a proposition. The library does not prove it or its nega
 def A2BConstantCostQuestion : Prop :=
   ∃ C : ℕ, ∀ k, a2bGateComplexity k ≤ C
 
-/-- **The open question, uniform form.** Is there one program text that is a first-order
-secure A2B for each word size?
+/-- **The open question, uniform form.** Does one program text pass the builder check and
+give a first-order secure A2B for each word size?
 This is a definition of a proposition. The library does not prove it or its negation. -/
 def UniformA2BQuestion : Prop :=
-  ∃ P : UniformA2B, ∀ k, IsSecureA2B (P.circuit k)
+  ∃ P : UniformA2B, ∀ k, MaskedCircuit.buildOk 1 2 2 1 P.randCount (P.body k) = true ∧
+    IsSecureA2B (P.circuit k)
 
 /-- The uniform form implies the non-uniform form. -/
 theorem A2BConstantCostQuestion.of_uniform (h : UniformA2BQuestion) : A2BConstantCostQuestion := by
   obtain ⟨P, hP⟩ := h
   exact ⟨P.gates.length, fun k =>
-    (a2bGateComplexity_le_iff k _).mpr ⟨P.circuit k, hP k, P.size_circuit_le k⟩⟩
+    (a2bGateComplexity_le_iff k _).mpr
+      ⟨P.circuit k, (hP k).2, (P.size_circuit_eq k (hP k).1).le⟩⟩
 
 /-- The non-uniform form in terms of circuits. -/
 theorem a2bConstantCostQuestion_iff :

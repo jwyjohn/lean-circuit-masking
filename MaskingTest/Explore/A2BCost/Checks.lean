@@ -7,13 +7,11 @@ import MaskingTest.Explore.A2BCost.Search
 /-!
 # Checks of the A2B search and of the small A2B circuits
 
-These are checks by compiled evaluation, not proofs. The run time is approximately half a
-minute.
-
-* The bit-plane evaluator of the search agrees with `Masking.wordInterp` and with a direct
-  count of values.
-* The circuits that the search found pass the decision procedures of the library.
-* The search for `k = 2` with one random word finds four gates.
+These are compiled evaluations. The input and secret tables use `(k,m) = (2,0), (2,1),
+(2,2), (3,1), (4,0)`. The gate and security comparisons use `(1,1), (2,1), (3,1), (4,0)`.
+They test one gate on the inputs. The security comparison also allows the secret as an
+argument. The small searches check zero gates at widths zero and one, and four gates at
+width two with one random word.
 -/
 
 namespace MaskingTest.A2BSearch
@@ -35,7 +33,7 @@ open Masking Cslib.Circuits
 #guard opsAgree 3 1
 #guard opsAgree 4 0
 
--- The security test agrees with a direct count of the values for each secret.
+-- The security comparison includes the secret as a possible argument.
 #guard secureAgrees 1 1
 #guard secureAgrees 2 1
 #guard secureAgrees 3 1
@@ -45,35 +43,41 @@ open Masking Cslib.Circuits
 
 -- The circuit of `Masking.Explore.A2BCost.Small` (there the kernel checks it).
 #guard libCheck 2 a2bTwoBit
-#guard !libCheck 3 a2bTwoBit
-#guard !libCheck 4 a2bTwoBit
-
-/-- A first-order secure A2B for `k = 2` with six gates and no random word, found by the search:
-`g₀ = A <<< 1`, `g₁ = A ||| g₀`, `g₂ = r <<< 1`, `g₃ = A ⊕ g₂`, `g₄ = g₀ &&& g₃`,
-`g₅ = g₄ - g₁`. The output shares are `g₅` and `r`. -/
-def a2bTwoBitNoRand : UniformA2B where
-  randCount := 0
-  gates := [(.shl 1, [0]), (.or, [0, 2]), (.shl 1, [1]), (.xor, [0, 4]), (.and, [2, 5]),
-    (.sub, [6, 3])]
-  out := (7, 1)
+#guard !decide (Implements ((a2bTwoBit.circuit 3).toGadget (wordInterp 3))
+  (addEncoding 2 (BitVec 3)) (xorEncoding 2 3) id)
+#guard !decide (Implements ((a2bTwoBit.circuit 4).toGadget (wordInterp 4))
+  (addEncoding 2 (BitVec 4)) (xorEncoding 2 4) id)
 
 #guard (a2bTwoBitNoRand.circuit 2).size == 6
 #guard libCheck 2 a2bTwoBitNoRand
 #guard decide (IsProbingSecure ((a2bTwoBitNoRand.circuit 2).toGadget (wordInterp 2))
   (addEncoding 2 (BitVec 2)) 1)
-#guard !libCheck 3 a2bTwoBitNoRand
+#guard !decide (Implements ((a2bTwoBitNoRand.circuit 3).toGadget (wordInterp 3))
+  (addEncoding 2 (BitVec 3)) (xorEncoding 2 3) id)
 
--- Tests of `libCheck`: the program without gates with the outputs `A` and `r` is a secure A2B
--- for `k = 1` only.
+-- Direct input wires give a secure conversion for k ≤ 1.
+#guard libCheck 0 ⟨0, [], (0, 1)⟩
 #guard libCheck 1 ⟨0, [], (0, 1)⟩
-#guard !libCheck 2 ⟨0, [], (0, 1)⟩
--- The program with the gates `A + r` and `0` is correct and not secure. Thus correctness alone
--- gives no lower bound that grows with `k`.
-#guard !libCheck 2 ⟨0, [(.add, [0, 1]), (.const 0, [])], (2, 3)⟩
-#guard decide (Implements ((UniformA2B.circuit ⟨0, [(.add, [0, 1]), (.const 0, [])], (2, 3)⟩ 2
-  ).toGadget (wordInterp 2)) (addEncoding 2 (BitVec 2)) (xorEncoding 2 2) (fun s => s))
-#guard decide (Implements ((UniformA2B.circuit ⟨0, [(.add, [0, 1]), (.const 0, [])], (2, 3)⟩ 4
-  ).toGadget (wordInterp 4)) (addEncoding 2 (BitVec 4)) (xorEncoding 2 4) (fun s => s))
+#guard !decide (Implements ((a2bWires 2).toGadget (wordInterp 2))
+  (addEncoding 2 (BitVec 2)) (xorEncoding 2 2) id)
+
+-- An invalid instruction clears the flag even when the surviving gates are correct.
+private def wrongArity : UniformA2B := { a2bTwoBit with gates := (.xor, [0]) :: a2bTwoBit.gates }
+#guard !MaskedCircuit.buildOk 1 2 2 1 wrongArity.randCount (wrongArity.body 2)
+#guard (wrongArity.circuit 2).size == 4
+#guard decide (Implements ((wrongArity.circuit 2).toGadget (wordInterp 2))
+  (addEncoding 2 (BitVec 2)) (xorEncoding 2 2) id)
+
+-- The output sum and zero give correctness and fail the probing-security test.
+private def sumZero : UniformA2B := ⟨0, [(.add, [0, 1]), (.const 0, [])], (2, 3)⟩
+#guard decide (Implements ((sumZero.circuit 2).toGadget (wordInterp 2))
+  (addEncoding 2 (BitVec 2)) (xorEncoding 2 2) id)
+#guard decide (Implements ((sumZero.circuit 4).toGadget (wordInterp 4))
+  (addEncoding 2 (BitVec 4)) (xorEncoding 2 4) id)
+#guard !decide (IsProbingSecure ((sumZero.circuit 2).toGadget (wordInterp 2))
+  (addEncoding 2 (BitVec 2)) 1)
+#guard !decide (IsProbingSecure ((sumZero.circuit 4).toGadget (wordInterp 4))
+  (addEncoding 2 (BitVec 4)) 1)
 
 /-! ### The analogue of the B2A function of Goubin -/
 
@@ -85,12 +89,9 @@ def a2bTwoBitNoRand : UniformA2B where
 
 /-! ### A small search -/
 
-/-
-Output:
-  k=2 m=1: least number of gates = (some 4)
-  randCount := 1, gates := [(xor, [0, 2]), (add, [0, 2]), (xor, [1, 3]), (sub, [5, 0])],
-  out := (6, 4)
--/
+#eval expect 0 0 0 (some 0)
+#eval expect 1 0 0 (some 0)
+#eval expect 1 0 2 (some 0)
 #eval expect 2 1 4 (some 4)
 
 end MaskingTest.A2BSearch
