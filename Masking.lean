@@ -178,6 +178,17 @@ public import Masking.Explore.RandomFreeB2A.WordTwo
 public import Masking.Explore.RandomFreeB2A.NonInterference
 public import Masking.Explore.RandomFreeB2A.Composition
 
+public import Masking.Explore.A2BCost.Model
+public import Masking.Explore.A2BCost.Induction
+public import Masking.Explore.A2BCost.Necessary
+public import Masking.Explore.A2BCost.Degree
+public import Masking.Explore.A2BCost.Bounds
+public import Masking.Explore.A2BCost.Small
+public import Masking.Explore.A2BCost.Support
+public import Masking.Explore.A2BCost.Three
+public import Masking.Explore.A2BCost.Randomness
+public import Masking.Explore.A2BCost.Short
+
 public import Masking.Explore.A2BCostAlt.Circuit
 public import Masking.Explore.A2BCostAlt.Carry
 public import Masking.Explore.A2BCostAlt.Wire
