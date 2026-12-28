@@ -236,6 +236,14 @@ public import Masking.Explore.Refresh4.Main
 public import Masking.Explore.Joined
 public import Masking.Explore.Joined2
 public import Masking.Explore.Joined3
+public import Masking.Explore.PINIMixed.Typed
+public import Masking.Explore.PINIMixed.Sharewise
+public import Masking.Explore.PINIMixed.Cells
+public import Masking.Explore.PINIMixed.Adder
+public import Masking.Explore.PINIMixed.Arx
+public import Masking.Explore.PINIMixed.RobustLower
+public import Masking.Explore.PINIMixed.Robust
+public import Masking.Explore.PINIMixed.Chain
 
 /-!
 # Masking
