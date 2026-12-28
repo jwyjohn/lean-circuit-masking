@@ -243,6 +243,7 @@ public import Masking.Explore.PINILimits.Tight
 public import Masking.Explore.PINILimits.OneBit
 public import Masking.Explore.PINILimits.Internal
 public import Masking.Explore.PINILimits.Relation
+public import Masking.Explore.PINILimits.Gates
 
 /-!
 # Masking

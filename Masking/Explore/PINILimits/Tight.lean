@@ -465,6 +465,40 @@ theorem two_mul_min_isPINI_eq_min_isSNI_two (k : ℕ) (hk : 1 ≤ k) :
   congr 1
   omega
 
+/-- The exact separation for two shares, for the two minima themselves (Boolean to arithmetic). For
+one or more bits, the least random space `a` of a correct 1-PINI conversion and the least random
+space `b` of a correct 1-SNI conversion obey `b = 2 * a`. -/
+theorem exists_isLeast_isPINI_isSNI_b2a_two (k : ℕ) (hk : 1 ≤ k) :
+    ∃ a b : ℕ,
+      IsLeast {c : ℕ | ∃ (R W : Type) (_ : Fintype R) (_ : Nonempty R) (_ : DecidableEq W)
+        (G : Gadget (Fin 1) (Fin 1) 2 2 (BitVec k) R W),
+        Implements G (xorEncoding 2 k) (addEncoding 2 (BitVec k)) (fun s => s) ∧
+          IsPINI G 1 ∧ Fintype.card R = c} a ∧
+      IsLeast {c : ℕ | ∃ (R W : Type) (_ : Fintype R) (_ : Nonempty R) (_ : DecidableEq W)
+        (G : Gadget (Fin 1) (Fin 1) 2 2 (BitVec k) R W),
+        Implements G (xorEncoding 2 k) (addEncoding 2 (BitVec k)) (fun s => s) ∧
+          IsSNI G 1 ∧ Fintype.card R = c} b ∧
+      b = 2 * a :=
+  ⟨_, _, isLeast_card_isPINI_b2a 1 k, isLeast_card_isSNI_b2a_two k,
+    (two_mul_min_isPINI_eq_min_isSNI_two k hk).symm⟩
+
+/-- The exact separation for two shares, for the two minima themselves (arithmetic to Boolean). For
+one or more bits, the least random space `a` of a correct 1-PINI conversion and the least random
+space `b` of a correct 1-SNI conversion obey `b = 2 * a`. -/
+theorem exists_isLeast_isPINI_isSNI_a2b_two (k : ℕ) (hk : 1 ≤ k) :
+    ∃ a b : ℕ,
+      IsLeast {c : ℕ | ∃ (R W : Type) (_ : Fintype R) (_ : Nonempty R) (_ : DecidableEq W)
+        (G : Gadget (Fin 1) (Fin 1) 2 2 (BitVec k) R W),
+        Implements G (addEncoding 2 (BitVec k)) (xorEncoding 2 k) (fun s => s) ∧
+          IsPINI G 1 ∧ Fintype.card R = c} a ∧
+      IsLeast {c : ℕ | ∃ (R W : Type) (_ : Fintype R) (_ : Nonempty R) (_ : DecidableEq W)
+        (G : Gadget (Fin 1) (Fin 1) 2 2 (BitVec k) R W),
+        Implements G (addEncoding 2 (BitVec k)) (xorEncoding 2 k) (fun s => s) ∧
+          IsSNI G 1 ∧ Fintype.card R = c} b ∧
+      b = 2 * a :=
+  ⟨_, _, isLeast_card_isPINI_a2b 1 k, isLeast_card_isSNI_a2b_two k,
+    (two_mul_min_isPINI_eq_min_isSNI_two k hk).symm⟩
+
 /-! ### The hypotheses of the lower bounds can hold -/
 
 /-- The circuit `Masking.goubinB2AOneRand` obeys the hypotheses of
