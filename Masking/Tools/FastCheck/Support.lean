@@ -187,7 +187,7 @@ end Masking.FastCheck
 namespace Masking
 
 /-- The pointwise intersection of two simulation families still permits simulation. -/
-theorem Simulatable.inter {ι V R Ω : Type*} {n : ℕ} [Finite ι] [Fintype R] [DecidableEq Ω]
+theorem FastCheck.simulatable_inter {ι V R Ω : Type*} {n : ℕ} [Finite ι] [Fintype R] [DecidableEq Ω]
     {obs : (ι → Fin n → V) → R → Ω} {S T : ι → Finset (Fin n)}
     (hs : Simulatable obs S) (ht : Simulatable obs T) :
     Simulatable obs (fun i => S i ∩ T i) := by
