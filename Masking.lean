@@ -31,6 +31,13 @@ public import Masking.LowerBounds.Refresh.Randomness
 public import Masking.LowerBounds.Refresh.FixedProgram
 public import Masking.LowerBounds.Refresh.ThreeShares
 public import Masking.LowerBounds.Refresh.LowOrder
+public import Masking.LowerBounds.AndCount.Degree
+public import Masking.LowerBounds.AndCount.Addition
+public import Masking.LowerBounds.AndCount.Synthesis
+public import Masking.LowerBounds.AndCount.Transfer
+public import Masking.LowerBounds.AndCount.Words
+public import Masking.LowerBounds.AndCount.Conversion
+public import Masking.LowerBounds.AndCount.TrivialB2A
 
 /-!
 # Masking
