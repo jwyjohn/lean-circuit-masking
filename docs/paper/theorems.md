@@ -1,6 +1,6 @@
 # Index of the main theorems
 
-The [report](report.md) cites results from a library of **2,472 public theorems with source positions**. This index gives 470 of them and 20 kernel proofs from the tests. Its 507 rows refer to 490 distinct theorems. Section 1 repeats 17 entries for quick reference.
+The [report](report.md) cites results from a library of **2,562 public theorems with source positions**. This index gives 512 of them and 20 kernel proofs from the tests. Its 549 rows refer to 532 distinct theorems. Section 1 repeats 17 entries for quick reference.
 
 Library names and paths are relative to `Masking` and `Masking/`. Test rows use full names and repository paths. Each row states the result in words. The linked report gives source excerpts and proof arguments. The source gives all type class parameters. In particular, finite experiments use the relevant finiteness and equality instances. Interpreting a masked circuit as a gadget requires an inhabited value type.
 
@@ -8,17 +8,17 @@ Here `n` usually counts shares, `k` counts bits and `t` is the order. Subtractio
 
 ## Count and selection
 
-A scratch file imported `Masking` and `Lean` and iterated over the environment. It kept constants whose defining module has root `Masking` and whose kind is `Lean.ConstantInfo.thmInfo`. Of 7,412 such constants, 4,256 had nonprivate names. Requiring a source range from `Lean.findDeclarationRanges?` left 2,472. None of these names was internal. Section 10 of the report explains the wider audit of 10,324 constants.
+A scratch file imported `Masking` and `Lean` and iterated over the environment. It kept constants whose defining module has root `Masking` and whose kind is `Lean.ConstantInfo.thmInfo`. Of 7,919 such constants, 4,458 had nonprivate names. Requiring a source range from `Lean.findDeclarationRanges?` left 2,562. None of these names was internal. Section 10 of the report explains the wider audit of 10,989 constants.
 
 Sections 2 through 15 cover the foundation, base circuits and composition rules. Sections 16 through 27 select bounds, equivalences, counterexamples, constructions, verified decisions and results connecting the modules. Section 28 lists kernel proofs from the conversion search and the two reviews. Compiled searches and timings have no rows.
 
 ## Axioms
 
-The scratch check issued `#check` for each declaration and `#print axioms` for each theorem with a public name and a source position in the imported project modules. It covered all 2,472 library theorems and 75 test theorems on 2026-12-28.
+The round 3 checks ran `lake env lean .scratch/Inventory3.lean` for the count and `lake env lean .scratch/Names3.lean` for the names, source modules and axioms. The latter issued `#check` for each selected declaration and `#print axioms` for each theorem with a public name and a source position in the imported project modules. It covered all 2,562 library theorems and 75 imported test theorems on 2026-12-28. Section 14.1 of the report gives the imports. The four anonymous Cross2 examples have no index rows.
 
 | Code | Axioms | Library entries | Test entries |
 | --- | --- | ---: | ---: |
-| PCQ | `propext`, `Classical.choice`, `Quot.sound` | 450 | 19 |
+| PCQ | `propext`, `Classical.choice`, `Quot.sound` | 492 | 19 |
 | PC | `propext`, `Classical.choice` | 5 | 0 |
 | PQ | `propext`, `Quot.sound` | 4 | 0 |
 | P | `propext` | 3 | 0 |
@@ -596,6 +596,34 @@ The probability bounds use 0 ≤ p ≤ 1. Failure counts refer to subsets of the
 
 | Name | File | Statement | Axioms |
 | --- | --- | --- | --- |
+| `a2bGateComplexity_le_iff` | `Explore/A2BCost/Model.lean` | The minimum is at most a natural C exactly when a secure two-share A2B circuit at width k uses at most C gates. | PCQ |
+| `a2bGateComplexity_le_goubin` | `Explore/A2BCost/Model.lean` | For k ≥ 1 Goubin's circuit gives an upper bound of 5k + 5 gates. | PCQ |
+| `a2bGateComplexity_eq_zero` | `Explore/A2BCost/Model.lean` | For k ≤ 1 the minimum is zero. | PCQ |
+| `UniformA2B.size_circuit_eq` | `Explore/A2BCost/Model.lean` | A uniform text that passes the builder at width k contributes exactly one gate per instruction there. | PCQ |
+| `A2BConstantCostQuestion.of_uniform` | `Explore/A2BCost/Model.lean` | One valid secure text for all widths implies a common gate bound. | PCQ |
+| `a2bConstantCostQuestion_iff` | `Explore/A2BCost/Model.lean` | Bounded cost is equivalent to a single natural bound with a secure witness at each width. | PCQ |
+| `xorNonlinearCount_pos_of_implements` | `Explore/A2BCost/Necessary.lean` | At k ≥ 2 correctness requires negation, AND, OR, addition or subtraction. | PCQ |
+| `addNonaffineCount_pos` | `Explore/A2BCost/Necessary.lean` | At k ≥ 2 correctness and one-probe security require a right shift, XOR, AND or OR. | PCQ |
+| `A2BCost.trace_hasXorDegreeLE` | `Explore/A2BCost/Degree.lean` | With XOR-affine inputs in one word and no arithmetic gates, each wire has degree at most 2^b for b AND and OR gates. | PCQ |
+| `not_hasXorDegreeLE_addSplit` | `Explore/A2BCost/Degree.lean` | At k ≥ 1 the sum of the low bit of y and y shifted right by one has degree at least k. | PCQ |
+| `le_two_pow_andOrCount` | `Explore/A2BCost/Degree.lean` | For correct A2B without arithmetic gates, k ≤ 2^b where b counts AND and OR. | PCQ |
+| `arithCount_pos_of_lt` | `Explore/A2BCost/Bounds.lean` | If 2^g < k, a correct g-gate circuit needs negation, addition or subtraction. | PCQ |
+| `IsSecureA2B.necessary` | `Explore/A2BCost/Bounds.lean` | From width two, each affine test must reject at least one gate. If 2^g < k for g gates, the circuit needs an arithmetic gate. | PCQ |
+| `three_le_size_of_isSecureA2B` | `Explore/A2BCost/Three.lean` | Every secure two-share A2B circuit at k ≥ 2 uses at least three gates. | PCQ |
+| `three_le_a2bGateComplexity` | `Explore/A2BCost/Three.lean` | The unrestricted minimum is at least three at k ≥ 2. | PCQ |
+| `A2BCost.output_sources` | `Explore/A2BCost/Three.lean` | For secure A2B at k ≥ 2 the two output wires together use both shares and at most g + 1 distinct sources in a g-gate circuit. | PCQ |
+| `IsSecureA2B.reduce_randomness` | `Explore/A2BCost/Randomness.lean` | At k ≥ 2 a secure g-gate circuit admits a secure circuit of the same size using at most g − 1 fresh words. | PCQ |
+| `a2bTwoBit_size` | `Explore/A2BCost/Small.lean` | The width-two circuit with one fresh word uses four gates. | PCQ |
+| `isSecureA2B_a2bTwoBit` | `Explore/A2BCost/Small.lean` | The four-gate circuit is a secure A2B at width two. | PCQ |
+| `a2bGateComplexity_two_le` | `Explore/A2BCost/Small.lean` | The width-two minimum is at most four. | PCQ |
+| `a2bTwoBitNoRand_size` | `Explore/A2BCost/Small.lean` | The width-two circuit without fresh words uses six gates. | PCQ |
+| `isSecureA2B_a2bTwoBitNoRand` | `Explore/A2BCost/Small.lean` | The six-gate deterministic circuit is a secure A2B at width two. | PCQ |
+| `isXorAffine_add_xor_iff` | `Explore/A2BCost/Small.lean` | The map r ↦ (A + r) ⊕ r is XOR-affine for all A if and only if k ≤ 2. | PCQ |
+| `a2bTwoBit_not_implements` | `Explore/A2BCost/Small.lean` | The four-gate text fails correctness at every k ≥ 3. | PCQ |
+| `shortA2B_size` | `Explore/A2BCost/Short.lean` | For k ≥ 3 the shortened carry loop uses 5k + 3 gates. | PCQ |
+| `shortA2B_output` | `Explore/A2BCost/Short.lean` | For k ≥ 3 both shares agree with Goubin's outputs at every input and tape. | PCQ |
+| `isSecureA2B_shortA2B` | `Explore/A2BCost/Short.lean` | The shortened circuit is a secure A2B for k ≥ 3. | PCQ |
+| `a2bGateComplexity_le_short` | `Explore/A2BCost/Short.lean` | The minimum is at most 5k + 3 gates for k ≥ 3. | PCQ |
 | `A2BCostAlt.Serial.secure` | `Explore/A2BCostAlt/SerialProof.lean` | The serial word circuit gives a well-formed, correct, one-probe secure A2B implementation. | PCQ |
 | `A2BCostAlt.Serial.size` | `Explore/A2BCostAlt/SerialProof.lean` | Its size is 3 + 14(k − 1). | PCQ |
 | `A2BCostAlt.Serial.randomness_minimum` | `Explore/A2BCostAlt/SerialProof.lean` | The minimum number of fresh words for one-probe secure two-share A2B is zero. | PCQ |
@@ -658,6 +686,20 @@ The four fast decisions use a verified model, finite enumerated input ports and 
 | `Joined.isLeast_randCount_four_of_two_le` | `Explore/Joined2.lean` | For k ≥ 2 the four-share strong refresh minimum is three words. | PCQ |
 | `Joined.sniComplexity_xorRefresh_four` | `Explore/Joined2.lean` | For k ≥ 2 the order-three SNI complexity of four-share XOR refresh is three random words. | PCQ |
 | `Joined.sniComplexity_xorRefresh_four_one` | `Explore/Joined2.lean` | At width one this complexity is four random words. | PCQ |
+| `Joined.isSecureA2B_ksA2B` | `Explore/Joined3.lean` | The prefix circuit is an admissible secure A2B witness at every width. | PCQ |
+| `Joined.a2bGateComplexity_le_ks` | `Explore/Joined3.lean` | The unrestricted minimum is at most 28 times the prefix round count minus three. | PCQ |
+| `Joined.a2bGateComplexity_le_min` | `Explore/Joined3.lean` | For k ≥ 3 take the smaller of the shortened loop and prefix bounds. | PCQ |
+| `Joined.ksA2B_size_lt_shortBound_iff` | `Explore/Joined3.lean` | The prefix size is strictly below 5k + 3 exactly for k ≥ 27. | PCQ |
+| `Joined.a2bGateComplexity_natCast_toNat` | `Explore/Joined3.lean` | The natural value of the gate minimum casts back to its exact extended value at every width. | PCQ |
+| `Joined.a2bGateComplexity_isBigOAtTop` | `Explore/Joined3.lean` | The natural gate minimum is O(log k). | PCQ |
+| `Joined.isSecureA2B_fast` | `Explore/Joined3.lean` | The selected parallel circuit meets the secure specification for every k. | PCQ |
+| `Joined.a2bGateComplexity_le_fast` | `Explore/Joined3.lean` | The upper bound is zero for k ≤ 1 and the selected parallel gate count otherwise. | PCQ |
+| `Joined.isSecureA2B_reuse` | `Explore/Joined3.lean` | The circuit with shared products meets the secure specification for every k. | PCQ |
+| `Joined.a2bGateComplexity_le_reuse` | `Explore/Joined3.lean` | The upper bound is zero for k ≤ 1 and the selected shared-product count otherwise. | PCQ |
+| `Joined.reuse_le_min` | `Explore/Joined3.lean` | For k ≥ 3 the shared-product count meets both the prefix and shortened loop bounds. | PCQ |
+| `Joined.a2bGateComplexity_bounds` | `Explore/Joined3.lean` | For k ≥ 2 the minimum is at least three. The upper bound is four at width two and the shared-product count at larger widths. | PCQ |
+| `Joined.two_mul_clog_le_size` | `Explore/Joined3.lean` | A correct two-share A2B without arithmetic uses at least twice the natural ceiling logarithm of k in base two. | PCQ |
+| `Joined.restrictedCost_bounds` | `Explore/Joined3.lean` | The restricted minimum is at least the maximum of the full minimum and twice the ceiling logarithm. The shared-product circuit bounds it above. | PCQ |
 | `Joined.le_andCount_of_matchesShares` | `Explore/Joined.lean` | Matching both output shares of a correct two-share word A2B requires at least k − 1 bit AND gates. | PCQ |
 | `Joined.minCost_of_keepsSecond` | `Explore/Joined.lean` | When the circuit keeps the second input share this bound is exact. | PCQ |
 | `Joined.ksA2B_bitCost` | `Explore/Joined.lean` | The minimum to match the prefix circuit is k − 1 bit AND gates. | PCQ |

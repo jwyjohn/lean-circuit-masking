@@ -235,6 +235,7 @@ public import Masking.Explore.Refresh4.Main
 
 public import Masking.Explore.Joined
 public import Masking.Explore.Joined2
+public import Masking.Explore.Joined3
 
 /-!
 # Masking
@@ -269,7 +270,8 @@ The library has eleven layers.
 * `Masking.Tools.FastCheck` gives verified decisions for the four standard security notions.
 * `Masking.Explore` studies conversions, refresh circuits and their costs.
   * `Masking.Explore.RandomFreeB2A` gives bit and word circuits with no fresh randomness.
-  * `Masking.Explore.A2BCostAlt` compares parallel and serial adders.
+  * `Masking.Explore.A2BCost` bounds the minimum gate count for two-share A2B on words.
+  * `Masking.Explore.A2BCostAlt` compares parallel and serial A2B circuits and restricted costs.
   * `Masking.Explore.RandomFreeB2AAlt` characterizes reachable functions.
   * `Masking.Explore.New` studies output distributions and conversions with one random word.
   * `Masking.Explore.Refresh4` studies the randomness of four-share Boolean refresh circuits.

@@ -5,10 +5,10 @@ Technical report on the library `lean-circuit-masking`.
 | Item | Value |
 | --- | --- |
 | Date | 2026-12-28 |
-| Lean source | Merged tree at `ad89a4c` |
+| Lean source | Round 3 of `integration/all`, including B3 and Joined3 |
 | Lean toolchain | `leanprover/lean4:v4.37.1` |
 | Dependencies | Mathlib `v4.37.1`, CSLib `v4.37.1` |
-| Audit | 10,324 constants examined, 0 with `sorry`, 0 with another forbidden axiom |
+| Audit | 10,989 constants examined, 0 with `sorry`, 0 with another forbidden axiom |
 
 ## Reading the report
 
@@ -18,7 +18,7 @@ Technical report on the library `lean-circuit-masking`.
 - **Evaluated** means that the Lean evaluator computed a result for fixed small parameters. An evaluation is not a proof.
 - **Checked in scratch** refers to applications of public results in a local Lean file. Appendix A gives the checked expressions and their assumptions.
 - `n` is the number of shares, `k` is the word size in bits, and `t` is the order.
-- The [theorem index](theorems.md) lists 470 library results and 20 test theorems with their axioms.
+- The [theorem index](theorems.md) lists 512 library results and 20 test theorems with their axioms.
 
 | Question | Report sections |
 | --- | --- |
@@ -81,7 +81,7 @@ Section 11 compares these items with other work.
 
 ### 1.3 Size of the library
 
-There are 196 files under `Masking/` and the root module `Masking`, hence 197 library modules.
+There are 207 files under `Masking/` and the root module `Masking`, hence 208 library modules.
 The counts below include subdirectories. Section 10 gives the two test groups.
 
 | Directory under `Masking/` | Contents | Modules |
@@ -96,7 +96,7 @@ The counts below include subdirectories. Section 10 gives the two test groups.
 | Robust | Extended observations, registers and composition | 15 |
 | RandomProbing | Failure sets, probabilities and exact counts | 7 |
 | Tools | Verified decisions | 8 |
-| Explore | Conversions, four-share refresh and combined results | 52 |
+| Explore | Conversions, A2B gate bounds, four-share refresh and combined results | 63 |
 
 ## 2. The circuit model
 
@@ -2919,6 +2919,309 @@ explicit witnesses for the upper bounds. The separate count of 1,810
 reachable functions among 65,536 bit functions in `Two.lean` is a
 compiled evaluation.
 
+#### The minimum gate count for two-share A2B
+
+[B3](../directions/B3.md) minimizes the number of word gates for one-probe
+security. The input shares A and r have sum s modulo 2^k. The two output
+shares must have XOR s for every input and tape. Either output may change.
+Each probe reads a whole word. The input experiment samples a uniform
+additive sharing of s independently of the tape.
+
+```lean
+abbrev A2BCircuit (k : ℕ) : Type := MaskedCircuit (wordSignature k) (Fin 1) (Fin 1) 2 2
+
+def IsSecureA2B {k : ℕ} (c : A2BCircuit k) : Prop :=
+  IsProbingSecureImpl (wordInterp k) (addEncoding 2 (BitVec k)) (xorEncoding 2 k) (fun s => s) 1 c
+
+noncomputable def a2bGateComplexity (k : ℕ) : ℕ∞ :=
+  probingComplexity (wordInterp k) (addEncoding 2 (BitVec k)) (xorEncoding 2 k) (fun s => s) 1
+    (fun c : A2BCircuit k => c.size)
+
+theorem a2bGateComplexity_le_iff (k C : ℕ) :
+    a2bGateComplexity k ≤ C ↔ ∃ c : A2BCircuit k, IsSecureA2B c ∧ c.size ≤ C
+
+theorem a2bGateComplexity_le_goubin (k : ℕ) (hk : 1 ≤ k) : a2bGateComplexity k ≤ 5 * k + 5
+
+theorem a2bGateComplexity_eq_zero {k : ℕ} (hk : k ≤ 1) : a2bGateComplexity k = 0
+```
+
+**Kernel proofs.** The implementation predicate checks the output references
+and permits input aliases and omitted sources. Random words have no gate
+charge. Constants and unused gates each cost one. A finite upper bound
+excludes the empty class, so a circuit attaining the minimum supplies a
+witness. A witness conversely bounds the minimum. Goubin's circuit gives
+the displayed positive-width bound. At widths zero and one, addition
+equals XOR. Forwarding the two private shares uses zero gates.
+
+##### Uniform programs and bounded cost
+
+The type `UniformOp` has the ten operations of the word basis. Each shift
+has a fixed natural amount. A constant with integer value z denotes
+`BitVec.ofInt k z`. The program fixes the tape length, instructions and
+output indices. Its body allocates the tape before emitting the gates.
+
+```lean
+structure UniformA2B where
+  /-- The number of random words. -/
+  randCount : ℕ
+  /-- The gates: an operation and the identifiers of its arguments. -/
+  gates : List (UniformOp × List WireId)
+  /-- The identifiers of the two output shares. -/
+  out : WireId × WireId
+
+def UniformA2B.circuit (P : UniformA2B) (k : ℕ) : A2BCircuit k :=
+  MaskedCircuit.build 1 2 2 1 P.randCount (P.body k)
+
+theorem UniformA2B.size_circuit_eq (P : UniformA2B) (k : ℕ)
+    (h : MaskedCircuit.buildOk 1 2 2 1 P.randCount (P.body k) = true) :
+    (P.circuit k).size = P.gates.length
+
+def A2BConstantCostQuestion : Prop :=
+  ∃ C : ℕ, ∀ k, a2bGateComplexity k ≤ C
+
+def UniformA2BQuestion : Prop :=
+  ∃ P : UniformA2B, ∀ k, MaskedCircuit.buildOk 1 2 2 1 P.randCount (P.body k) = true ∧
+    IsSecureA2B (P.circuit k)
+
+theorem A2BConstantCostQuestion.of_uniform (h : UniformA2BQuestion) : A2BConstantCostQuestion
+
+theorem a2bConstantCostQuestion_iff :
+    A2BConstantCostQuestion ↔
+      ∃ C : ℕ, ∀ k, ∃ c : A2BCircuit k, IsSecureA2B c ∧ c.size ≤ C
+```
+
+**Kernel proofs.** A successful builder check rules out skipped
+instructions. Induction over the list gives exactly one gate per
+instruction. Thus a single valid text at every width gives a common
+bound equal to its length. Applying the finite witness equivalence at
+each width gives the formulation with separate circuits. Both existence
+questions remain open.
+
+##### Necessary operations
+
+Here `k : ℕ` is implicit. The three predicates on operations below belong
+to `A2BCost.WordOp`. The source opens `A2BCost` for the outer theorems.
+
+```lean
+def WordOp.IsAddAffineFn {k : ℕ} : WordOp k → Bool
+  | .const _ | .not | .neg | .shl _ | .add | .sub => true
+  | .shr _ | .xor | .and | .or => false
+
+def WordOp.IsBitwise {k : ℕ} : WordOp k → Bool
+  | .neg | .add | .sub => false
+  | .const _ | .not | .shl _ | .shr _ | .xor | .and | .or => true
+
+def WordOp.IsAndOr {k : ℕ} : WordOp k → Bool
+  | .and | .or => true
+  | .const _ | .not | .neg | .shl _ | .shr _ | .xor | .add | .sub => false
+
+theorem xorNonlinearCount_pos_of_implements (hk : 2 ≤ k) (c : A2BCircuit k)
+    (hc : Implements (c.toGadget (wordInterp k)) (addEncoding 2 (BitVec k)) (xorEncoding 2 k)
+      (fun s => s)) :
+    0 < c.xorNonlinearCount
+
+theorem addNonaffineCount_pos (hk : 2 ≤ k) (c : A2BCircuit k)
+    (hc : Implements (c.toGadget (wordInterp k)) (addEncoding 2 (BitVec k)) (xorEncoding 2 k)
+      (fun s => s))
+    (hsec : IsProbingSecure (c.toGadget (wordInterp k)) (addEncoding 2 (BitVec k)) 1) :
+    0 < c.countOps (fun op => !WordOp.IsAddAffineFn op)
+```
+
+**Kernel proofs.** From width two, correctness requires a negation, AND,
+OR, addition or subtraction. The other symbols preserve zero XOR over the
+four inputs in {0,1}² with zero tape. The four sums have XOR two.
+Correctness and security together require a right shift, XOR, AND or OR.
+Otherwise every wire is affine for modular addition, including complement.
+For each output, match its value at secrets one and zero. Affinity makes
+the difference of those samples a translation that preserves that output
+and adds one to the secret. Applying both translations forces the decoded
+XOR to be zero at secret two. These tests classify symbols. A single AND
+or OR can contribute to both counts.
+
+The trace theorem belongs to `A2BCost`. Its inputs depend on one word.
+The source opens `Cslib.Circuits` for programs and wires.
+
+```lean
+theorem trace_hasXorDegreeLE {n g : ℕ} (p : Program (wordSignature k) n g)
+    (hp : countOps p (fun op => !WordOp.IsBitwise op) = 0) (z : BitVec k → Fin n → BitVec k)
+    (hz : ∀ i, IsXorAffine (fun y => z y i)) (w : Wire n g) :
+    HasXorDegreeLE (2 ^ countOps p WordOp.IsAndOr)
+      (fun y => p.trace (wordInterp k) (z y) w)
+
+theorem not_hasXorDegreeLE_addSplit (hk : 1 ≤ k) :
+    ¬ HasXorDegreeLE (k - 1) (fun y : BitVec k => (y &&& (1 : BitVec k)) + (y >>> 1))
+
+theorem le_two_pow_andOrCount (c : A2BCircuit k)
+    (hc : Implements (c.toGadget (wordInterp k)) (addEncoding 2 (BitVec k)) (xorEncoding 2 k)
+      (fun s => s))
+    (hb : c.countOps (fun op => !WordOp.IsBitwise op) = 0) :
+    k ≤ 2 ^ c.countOps WordOp.IsAndOr
+
+theorem arithCount_pos_of_lt (c : A2BCircuit k)
+    (hc : Implements (c.toGadget (wordInterp k)) (addEncoding 2 (BitVec k)) (xorEncoding 2 k)
+      (fun s => s))
+    (hlt : 2 ^ c.size < k) : 0 < c.countOps (fun op => !WordOp.IsBitwise op)
+
+theorem IsSecureA2B.necessary (hk : 2 ≤ k) {c : A2BCircuit k} (hc : IsSecureA2B c) :
+    0 < c.xorNonlinearCount ∧ 0 < c.countOps (fun op => !WordOp.IsAddAffineFn op) ∧
+      (2 ^ c.size < k → 0 < c.countOps (fun op => !WordOp.IsBitwise op))
+```
+
+**Kernel proofs.** Without negation, addition and subtraction, only AND
+and OR can increase the degree bound. Each at most doubles it. Induction
+on the program gives the trace bound. Restrict the inputs to the low bit
+of y and y shifted right by one. Fix the tape to zero. The top bit of
+their sum indicates that every bit of y is one. Successive derivatives
+remove one required bit at a time. Together with `hasXorDegreeLE_width`
+this gives degree k on that restriction at positive width. The output
+XOR preserves the trace bound, which therefore must reach k. Counting
+all gates gives the arithmetic condition in the last two theorems.
+It permits bounded-size programs that contain arithmetic.
+
+##### Three gates and a bound on random words
+
+```lean
+theorem three_le_size_of_isSecureA2B {k : ℕ} (hk : 2 ≤ k) {c : A2BCircuit k}
+    (hc : IsSecureA2B c) : 3 ≤ c.size
+
+theorem three_le_a2bGateComplexity {k : ℕ} (hk : 2 ≤ k) : 3 ≤ a2bGateComplexity k
+```
+
+**Kernel proofs.** The lower bound covers every layout and tape length.
+Security lets a wire attain any of its values at every secret. Fixing one
+output value then forces the other output to attain every word. The
+four-input XOR argument excludes two outputs each depending on at most
+one share. The low two bits exclude a secure first binary gate directly
+on both shares. After exchanging the shares if needed, all earlier wires
+are r or stay fixed as r varies. A remaining binary gate must combine r
+with such a fixed value. The kernel checks each binary operation on the
+low two bits, including both orders of subtraction. Correctness or the
+output range fails in every case. Earlier shifts can have any amount.
+
+The first theorem below is `A2BCost.output_sources` with implicit k.
+The source map counts aliases of the same input once.
+
+```lean
+theorem output_sources (hk : 2 ≤ k) {c : A2BCircuit k} (hc : IsSecureA2B c)
+    {w v : Wire c.inputCount c.size} (hw : c.out 0 0 = some w) (hv : c.out 0 1 = some v) :
+    let S := (c.program.wireSupport w).image c.src ∪ (c.program.wireSupport v).image c.src
+    S.card ≤ c.size + 1 ∧ ∀ j, Sum.inl (0, j) ∈ S
+
+theorem IsSecureA2B.reduce_randomness {k : ℕ} (hk : 2 ≤ k) {c : A2BCircuit k}
+    (hc : IsSecureA2B c) :
+    ∃ d : A2BCircuit k, IsSecureA2B d ∧ d.size = c.size ∧ d.randCount ≤ c.size - 1
+```
+
+**Kernel proofs.** In a g-gate program the union of d distinct supports
+has at most g + d sources. Induction replaces the latest gate by its at
+most two arguments. Equality forces the supports to be pairwise disjoint.
+One output uses both shares. Disjointness would let the proof set the
+other output's private coins to zero while preserving the first output.
+Correctness would force the other output to be constant, contradicting
+its range. The union thus contains at most g + 1 sources, including both
+shares. Keep the remaining at most g − 1 coins. Redirect discarded inputs
+to an existing share and replace affected gates by zero. Each new probe
+matches an old one after projecting the tape. The discarded coordinates
+multiply both sample counts by the same factor. The size stays fixed.
+
+##### Two-bit witnesses
+
+```lean
+def a2bTwoBit : UniformA2B where
+  randCount := 1
+  gates := [(.xor, [0, 2]), (.add, [0, 2]), (.xor, [1, 3]), (.sub, [5, 0])]
+  out := (6, 4)
+
+theorem a2bTwoBit_size : (a2bTwoBit.circuit 2).size = 4
+
+theorem isSecureA2B_a2bTwoBit : IsSecureA2B (a2bTwoBit.circuit 2)
+
+theorem a2bGateComplexity_two_le : a2bGateComplexity 2 ≤ 4
+
+def a2bTwoBitNoRand : UniformA2B where
+  randCount := 0
+  gates := [(.shl 1, [0]), (.or, [0, 2]), (.shl 1, [1]), (.xor, [0, 4]), (.and, [2, 5]),
+    (.sub, [6, 3])]
+  out := (7, 1)
+
+theorem a2bTwoBitNoRand_size : (a2bTwoBitNoRand.circuit 2).size = 6
+
+theorem isSecureA2B_a2bTwoBitNoRand : IsSecureA2B (a2bTwoBitNoRand.circuit 2)
+
+theorem isXorAffine_add_xor_iff (k : ℕ) :
+    (∀ A : BitVec k, IsXorAffine (fun r => (A + r) ^^^ r)) ↔ k ≤ 2
+
+theorem a2bTwoBit_not_implements {k : ℕ} (hk : 3 ≤ k) :
+    ¬ Implements ((a2bTwoBit.circuit k).toGadget (wordInterp k)) (addEncoding 2 (BitVec k))
+      (xorEncoding 2 k) (fun s => s)
+```
+
+**Kernel proofs.** Four gates suffice with one fresh word. Six suffice
+without a fresh word. Both proofs check the builder, decoded outputs and
+the distribution of each single wire by finite reduction. The second
+size proof uses the instruction count. XOR with the identity reduces
+the affinity test to addition by a constant. From width three, A = 1
+violates that test. The four-gate text also fails correctness at every
+such width. On A = r = 1 and tape zero the builder trace gives outputs
+−1 and 1. Their XOR has low three bits equal to six. The sum gives two.
+
+##### The shortened carry loop
+
+```lean
+def shortA2B (k : ℕ) : A2BCircuit k :=
+  MaskedCircuit.build 1 2 2 1 1 (shortA2BBody k)
+
+theorem shortA2B_size {k : ℕ} (hk : 3 ≤ k) : (shortA2B k).size = 5 * k + 3
+
+theorem shortA2B_output {k : ℕ} (hk : 3 ≤ k) (x : Fin 1 → Fin 2 → BitVec k)
+    (ρ : Fin 1 → BitVec k) :
+    ((shortA2B k).toGadget (wordInterp k)).output x ρ 0 =
+      ((goubinA2B k).toGadget (wordInterp k)).output x ρ 0
+
+theorem isSecureA2B_shortA2B {k : ℕ} (hk : 3 ≤ k) : IsSecureA2B (shortA2B k)
+
+theorem a2bGateComplexity_le_short {k : ℕ} (hk : 3 ≤ k) :
+    a2bGateComplexity k ≤ 5 * k + 3
+```
+
+**Kernel proofs.** For k ≥ 3 the circuit uses one random word and saves
+one AND and one XOR. In the first round let t be the shifted random
+word. The loop parameter is ω = b ⊕ (t AND A). The expression
+(t AND r) ⊕ ω ⊕ (t AND A) reduces to (t AND r) ⊕ b. The circuit keeps ω
+for later rounds. The proof matches each wire below index 13 with the
+same index in Goubin's program and each later wire i with i + 2.
+Induction through the loop preserves this relation. It transfers both
+outputs and every one-probe law, yielding the stated upper bound.
+
+##### Evidence from finite search
+
+**Compiled evaluations and a paper argument (D).** The search under
+`MaskingTest/Explore/A2BCost/` starts with both shares and m fresh words.
+It checks input pairs before generating gates. It stores secure wire
+functions as bit tables and compares full sets after hashing. At the
+first successful positive depth the new wire must pair with an existing
+wire to give the secret by XOR. The exhaustive runs below use
+`MaskingTest.A2BSearch.expect`. Here G is the gate budget.
+
+| Width | Kernel bounds on the unrestricted minimum | Extra evidence from search and the paper argument |
+| --- | --- | --- |
+| 0 and 1 | 0 | The input pair succeeds with zero gates. |
+| 2 | 3 to 4 | At (m,G) = (5,3) no solution exists in the search space. The minimum over all budgets is four by the paper argument. At (0,6) the first match uses six gates. |
+| 3 | 3 to 18 | At (2,4) no match occurs. The unrestricted lower bound from the argument is four. A four-gate circuit could use three coins after reduction. |
+| 4 | 3 to 23 | At (2,3) no match occurs. The argument gives at least four gates. All four partitions at (0,5) together exclude five or fewer gates without coins. |
+
+To extend an exclusion to arbitrary layouts, the paper argument merges
+aliases and adds missing standard inputs. Each added wire alone has a
+secret-independent law. Identity shifts, overshifts and repeated arguments
+reduce to wires, constants or a left shift without increasing size.
+A shortest solution needs no duplicate function. Adding unused coins
+multiplies all old counts and sample sizes by a common factor. The proved
+randomness reduction takes any candidate with at most three gates to at
+most two coins. Padding then reaches the tested budget at each width.
+The enumeration, normalization and padding arguments lack kernel proofs.
+The deterministic beam run at width three supplies no exclusion.
+The exact minima at widths three and four remain open.
+
 #### A2B with serial and parallel carries
 
 [X3](../directions/X3.md) counts gates and random words in `wordSignature`.
@@ -3353,9 +3656,9 @@ widths at least two is independent of those guards.
 ### 9.14 Results that connect the constructions
 
 The [integration tables](../integration.md) compare the hypotheses. The
-following are kernel proofs in `Explore/Joined.lean`, `Explore/Joined2.lean`
-and `Security/LeastSetBridge.lean`. The loose NI bridge appears in Section
-9.6. The first four groups below use namespace `Joined`.
+following are kernel proofs in `Explore/Joined.lean`, `Explore/Joined2.lean`,
+`Explore/Joined3.lean` and `Security/LeastSetBridge.lean`. The loose NI bridge
+appears in Section 9.6. The first five groups below use namespace `Joined`.
 
 #### Minima for B2A and Boolean refresh
 
@@ -3394,6 +3697,102 @@ This transfers the general lower bound to `IsStrongRefresh`. The four-share
 minimum is three words from width two and four bits at width one.
 The proof supplies well-formed witnesses from the 18-gate circuit and the
 ring construction. Neither minimum requires a complete input layout.
+
+#### Bounds on the two-share A2B gate minimum
+
+The prefix circuit of Section 9.8 has the ports and encodings of B3.
+Its number of rounds is `ksRounds k = max (Nat.clog 2 (k - 1)) 1`.
+
+```lean
+theorem isSecureA2B_ksA2B (k : ℕ) : IsSecureA2B (ksA2B k)
+
+theorem a2bGateComplexity_le_ks (k : ℕ) :
+    a2bGateComplexity k ≤ ↑(28 * ksRounds k - 3 : ℕ)
+
+theorem a2bGateComplexity_le_min {k : ℕ} (hk : 3 ≤ k) :
+    a2bGateComplexity k ≤ ↑(min (5 * k + 3) (28 * ksRounds k - 3) : ℕ)
+
+theorem ksA2B_size_lt_shortBound_iff (k : ℕ) :
+    (ksA2B k).size < 5 * k + 3 ↔ 27 ≤ k
+
+theorem a2bGateComplexity_natCast_toNat (k : ℕ) :
+    ((a2bGateComplexity k).toNat : ℕ∞) = a2bGateComplexity k
+
+theorem a2bGateComplexity_isBigOAtTop :
+    IsBigOAtTop (fun k => (a2bGateComplexity k).toNat) (fun k => Nat.log 2 k)
+```
+
+The builder, correctness and probing theorems supply a witness at every
+width. Its size uses natural subtraction before the cast. For k ≥ 3
+the shortened loop also supplies a witness. The kernel compares the
+formulas for k < 27. For k ≥ 27 at most five rounds cost at most 137
+gates. For n + 1 rounds with n ≥ 5 the ceiling logarithm gives
+2^n < k − 1. Induction gives 28(n + 1) ≤ 5·2^n + 8, which proves the
+strict comparison also when the number of rounds increases. The prefix
+bound excludes infinity, so conversion to natural numbers loses no
+information. Pointwise comparison and `ksA2B_size_isBigOAtTop` give a
+logarithmic upper bound. A matching lower bound for the full basis
+remains open.
+
+The following statements use `open A2BCostAlt`. For the original parallel
+circuit, e is the ceiling base-two logarithm of ⌈(k − 2)/7⌉. With shared
+products take zero for k < 8 and the maximum of one and that exponent
+otherwise. In each case m = ⌈(k − 2)/2^e⌉ with natural subtraction.
+The original count is 13 + 16e + 5m. The shared count is 9 for m = 0,
+13 + 5m for positive m and e = 0, and 10 + 16e + 5m otherwise.
+
+```lean
+theorem isSecureA2B_fast (k : ℕ) : IsSecureA2B (fast k)
+
+theorem a2bGateComplexity_le_fast (k : ℕ) :
+    a2bGateComplexity k ≤ ↑(if k ≤ 1 then 0 else gates k : ℕ)
+
+theorem isSecureA2B_reuse (k : ℕ) : IsSecureA2B (reuse k)
+
+theorem a2bGateComplexity_le_reuse (k : ℕ) :
+    a2bGateComplexity k ≤ ↑(if k ≤ 1 then 0 else Reuse.gates k : ℕ)
+
+theorem reuse_le_min {k : ℕ} (hk : 3 ≤ k) :
+    Reuse.gates k ≤ min (5 * k + 3) (28 * ksRounds k - 3)
+
+theorem a2bGateComplexity_bounds {k : ℕ} (hk : 2 ≤ k) :
+    3 ≤ a2bGateComplexity k ∧ a2bGateComplexity k ≤ ↑(if k = 2 then 4 else Reuse.gates k : ℕ)
+```
+
+Both X3 specifications give the required predicate directly. Each
+selected circuit forwards both shares below width two. Sharing products
+never increases the original count, which meets the linear bound.
+At width three the kernel compares the sizes directly. For k ≥ 4 the
+round count R is at least two. The X3 logarithmic bound gives at most
+18 + 16R ≤ 28R − 3 gates. Thus the best upper bound among these circuits
+uses four gates at width two and the shared count at larger widths.
+At width 32 the bounds on the full minimum are 3 and 78.
+
+```lean
+theorem two_mul_clog_le_size {k : ℕ} (c : A2BCircuit k) (ha : c.countOps arithmetic = 0)
+    (hc : Implements (c.toGadget (wordInterp k)) (addEncoding 2 (BitVec k)) (xorEncoding 2 k)
+      (fun s => s)) : 2 * Nat.clog 2 k ≤ c.size
+
+theorem restrictedCost_bounds (k : ℕ) :
+    max (a2bGateComplexity k) ↑(2 * Nat.clog 2 k : ℕ) ≤ restrictedCost k ∧
+      restrictedCost k ≤ ↑(if k ≤ 1 then 0 else Reuse.gates k : ℕ)
+```
+
+Without arithmetic, `A2BCostAlt.shift_lower_bound` forces at least
+`Nat.clog 2 k` shifts. The B3 degree proof requires at least that many
+AND or OR gates. Case analysis on the operation proves disjointness.
+`A2BCost.countOps_add_le` adds the two counts. Correctness alone suffices
+for this size bound. Minimizing over the restricted secure class also
+preserves the unrestricted lower bound. The shared-product circuit has
+no arithmetic gates and witnesses the upper bound. Neither constant-cost
+question in Section 9.11 follows from this restricted lower bound.
+
+**Kernel proofs in tests.** `MaskingTest/Tools/FastCheck/Cross2.lean`
+uses `fastIsProbingSecure_iff` with `addEncoding 2 (BitVec k)` at order one.
+Kernel reduction confirms security of both width-two witnesses and
+`shortA2B 3`. It rejects the width-two program that outputs the sum and
+zero. The first output reveals the secret. These decisions concern
+individual circuits. They supply no certificate of search completeness.
 
 #### Cost of matching two output shares
 
@@ -3677,7 +4076,7 @@ environment. It counts dependence on `sorryAx` separately from dependence on oth
 axioms outside the three permitted ones.
 
 ```text
-declarations examined: 10324
+declarations examined: 10989
 declarations that use sorry: 0
 declarations that use other axioms: 0
 result: the library obeys the trust policy
@@ -3690,15 +4089,15 @@ source locations separately and gives their individual axiom dependencies.
 
 ### 10.3 Proofs and evaluations in tests
 
-The two group files import 89 distinct individual modules. Together they account for
-91 test modules. Tests lie outside the library audit. The kernel checks their theorems
+The two group files import 101 distinct individual modules. Together they account for
+103 test modules. Tests lie outside the library audit. The kernel checks their theorems
 and examples. The compiler executes `#guard` and `#eval` for the specified finite cases.
 A successful cached build can replay earlier output.
 
 | Target | Individual modules | Coverage and evidence |
 | --- | ---: | --- |
-| `MaskingTest` | 81 | Default build passed. It includes the base circuit and security checks, network and conversion tests, lower bounds, model checks, reviews and decision comparisons. It compiles the benchmark entry point without running it. |
-| `MaskingTest.Slow2` | 8 | The [integration build](../integration.md) passed with 4,287 jobs. This report did not rerun it. It includes the longer refresh, multiplication, random probing, search and decision checks, width-two gate minimum proofs and the audit inventory. |
+| `MaskingTest` | 86 | Default build passed. It includes the base circuit and security checks, network and conversion tests, lower bounds, model checks, reviews and decision comparisons. Four B3 modules and the Cross2 kernel examples belong here. It compiles the benchmark entry point without running it. |
+| `MaskingTest.Slow2` | 15 | This group includes the longer refresh, multiplication, random probing, search and decision checks, width-two gate minimum proofs and the audit inventory. The seven B3 searches passed by name. The group imports elaborated against existing compiled modules. See the [integration checks](../integration.md). |
 
 The inventory imports the audit entry point. The benchmark defines its own entry
 point, so they belong to different groups. Each decision in the left column
@@ -3840,11 +4239,12 @@ For publications, Section 11 gives the evidence available in the research notes.
 
 | Text | Point to distinguish | Lean statement or witness |
 | --- | --- | --- |
-| [README](../../README.md), row D | The figure 228 refers to the base selection. | The [index](theorems.md) covers 470 library theorems and 20 test theorems. The public library count with source locations is 2,472. |
+| [README](../../README.md), row D | The row counts selected results. | The [index](theorems.md) covers 512 library theorems and 20 test theorems. The public library count with source locations is 2,562. |
 | [Security tests](../../MaskingTest/Security.lean), comment on one-bit B2A | The width-zero case also satisfies NI. | `goubinB2A_isPINI_iff_order` and `IsPINI.isNI` give NI at every order for both widths zero and one. At width two `goubinB2A_not_isNI` excludes order one. |
 | [A1](../directions/A1.md), four shares | The general lower bound leaves attainability open. | `Joined.sniComplexity_xorRefresh_four` gives three words for widths at least two. `Joined.sniComplexity_xorRefresh_four_one` gives four bits at width one. |
 | [A3](../directions/A3.md), infinite inputs | The existential examples specify a particular infinite type. | `exists_not_exists_isLeast_simulatable` uses natural-number input ports, one Boolean share per port and a singleton tape. The intersection in `FastCheck.leastShares_eq_simSupport` still exists. It need not simulate. |
 | [B1](../directions/B1.md), order-one minima | Its refresh composition is semantic. The cost question concerns a single program. | `Joined.b2a_randCount_minima` gives one word for both NI and SNI when `k ≥ 2`. The SNI minimum alone holds at every positive width. |
+| [B3](../directions/B3.md), width-two A2B | The exact minimum uses compiled evaluation and a paper argument. | The kernel proves `three_le_a2bGateComplexity` from width two and `a2bGateComplexity_two_le` at width two. The upper bound of six without fresh words concerns a separate budget. |
 | [C1](../directions/C1.md), arbitrary fan-out | The number of available sharings is unrestricted within finite types. | `Network.isPINI` needs `[Fintype κ]`. `Network.isPINI_select` also needs `[Fintype μ]`. The NI rule using single use requires at most one output per cell. `swapXor_not_isNI` witnesses the need for that condition. |
 | [C2b](../directions/C2b.md), XOR nonlinearity | The operation classifier counts symbols. | `ksA2B_xorNonlinearCount` counts negative tags. `ksA2B_andGateCount` counts word AND symbols directly. For example a one-bit subtraction computes XOR and still has a negative tag. |
 | [README](../../README.md), row C2b | The two table results are presented over their common range. | `ctA2B_isProbingSecure` holds for every chunk width and count. `debraizeA2B_not_isProbingSecure` requires `1 ≤ c` and `2 ≤ n`. |
@@ -3866,9 +4266,11 @@ The commands run from the repository root with the pinned toolchain and dependen
 
 | Command | Scope | Evidence |
 | --- | --- | --- |
-| `lake build Masking MaskingTest audit` | Library, default tests and audit executable | Passed, 4,432 jobs |
-| `lake exe audit` | Imported constants defined in the library | Passed, 10,324 examined, zero forbidden dependencies |
-| `lake build MaskingTest.Slow2` | Separate group including the two kernel minimum proofs and the inventory | Coordinator's build passed, 4,287 jobs. This report uses that result. |
+| `lake build Masking` | Library including Joined3 | Passed, 4,283 jobs |
+| `lake build Masking MaskingTest audit` | Library, default tests and audit executable | Passed, 4,464 jobs |
+| `lake exe audit` | Imported constants defined in the library | Passed, 10,989 examined, zero forbidden dependencies. The two listing modes gave the same output. |
+| `lake build MaskingTest.Tools.FastCheck.Cross2` | Four kernel decisions with additive inputs | Passed, 4,285 jobs |
+| `lake build MaskingTest.Slow2` | Separate group including the two kernel minimum proofs and the inventory | Round 3 used named builds for all B3 modules and the inventory. `lake env lean MaskingTest/Slow2.lean` checked the imports. The full separate group was not rebuilt. |
 
 For a single declaration, the following file uses the same imports as the name
 check. The command is `lake env lean <file>`.
@@ -3895,14 +4297,14 @@ import the separate group entry point.
 
 | Defining modules | Declarations checked | Theorems with axiom output | Distinct theorems indexed |
 | --- | ---: | ---: | ---: |
-| Library | 4,217 | 2,472 | 470 |
-| Imported tests | 472 | 75 | 20 |
-| Total | 4,689 | 2,547 | 490 |
+| Library | 4,368 | 2,562 | 512 |
+| Imported tests | 616 | 75 | 20 |
+| Total | 4,984 | 2,637 | 532 |
 
 Every project declaration named in this report and the index passed the
 name check. The check also covered the referenced Lean, Mathlib and CSLib
-declarations separately. All 328 quoted theorem headers in Sections 2 to 9
-match their source through the conclusion. The 507 index rows agree with
+declarations separately. All 370 quoted theorem headers in Sections 2 to 9
+match their source through the conclusion. The 549 index rows agree with
 the defining files and the axiom output. Checking a name verifies that it
 resolves. The statements in words and proof descriptions require reading
 the source.

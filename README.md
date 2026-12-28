@@ -16,9 +16,9 @@ The library obeys the trust policy.
 | --- | --- |
 | Lean toolchain | leanprover/lean4:v4.37.1 |
 | Dependencies | Mathlib v4.37.1, CSLib v4.37.1 |
-| Library modules | 196 modules under Masking/ and the root module Masking, 197 in total |
-| Individual test modules | 81 in the default group and 8 in the separate group |
-| Imported Masking constants examined | 10324 |
+| Library modules | 207 modules under Masking/ and the root module Masking, 208 in total |
+| Individual test modules | 86 in the default group and 15 in the separate group |
+| Imported Masking constants examined | 10989 |
 | Declarations that use sorry | 0 |
 | Declarations that use an axiom outside the trust policy | 0 |
 
@@ -70,6 +70,7 @@ The rows use n shares and width k unless stated otherwise.
 | A3 | Simulation is closed under binary intersection for any input index type. For finite input indices, `simSupport` is the least simulation family. | Kernel proofs `Simulatable.inter`, `simulatable_iff_simSupport_subset` |
 | A4 | Over a finite nontrivial commutative ring, correct multiplication with d + 1 additive shares and order d NI needs at least d independent uniform ring elements on the random tape. | Kernel proof `MultRandomness.le_randomness_of_isNI` |
 | B1 | Two-share B2A on bits or words needs no fresh randomness for one-probe security at any width. | Kernel proofs `RandomFreeB2A.bitB2A_isRandomFree`, `RandomFreeB2A.wordB2A_isRandomFree` |
+| B3 | For one-probe secure two-share A2B the minimum word gate count is zero for k ≤ 1 and at least three for k ≥ 2. Four gates suffice at width two and 5k + 3 suffice for k ≥ 3. | Kernel proofs `a2bGateComplexity_eq_zero`, `three_le_a2bGateComplexity`, `a2bGateComplexity_two_le`, `a2bGateComplexity_le_short`. The exact width-two minimum of four uses compiled search and a paper argument. |
 | B4 | PINI composes across different share counts with matching domain labels. Two-share B2A and A2B with one fresh word satisfy PINI at every order and width. | Kernel proofs `IsPINIOn.comp`, `goubinB2AOneRand_isPINI`, `goubinA2BOneRand_isPINI` |
 | B5 | Over `wordSignature`, a four-share 3-SNI Boolean refresh costs four random bits at k = 1 and three words at k ≥ 2. At positive widths, three words suffice with precomputed masks exactly when k ≥ 3. | Kernel proofs `Joined.sniComplexity_xorRefresh_four_one`, `Joined.sniComplexity_xorRefresh_four`, `exists_precomputed_refresh_iff` |
 | C1 | At order t, networks of PINI cells preserve PINI with arbitrary fan-out. NI cells preserve NI under `Network.SinglePath` with SNI at marked cells. | Kernel proofs `Network.isPINI`, `Network.isNI_of_singlePath` |
@@ -78,13 +79,22 @@ The rows use n shares and width k unless stated otherwise.
 | C2c | For k ≥ 1 and q ≥ 1, B2A modulo q satisfies SNI at order n − 1 for both bit and word inputs. | Kernel proofs `secB2A_isSNI`, `secB2AWord_isSNI` |
 | C3 | HPC2 satisfies glitch-robust PINI at every share count and order. The two-share DOM AND without registers fails glitch-robust probing security at order one. | Kernel proofs `hpc2Shares_isRobustPINI`, `domAnd_not_isRobustProbingSecure` |
 | C4 | For two shares and k ≥ 1, with all circuit wires leaking independently at probability 0 < p < 1, `goubinB2A` has lower failure probability than `goubinSNI`. | Kernel proof `goubinB2A_failureFn_lt_goubinSNI` |
-| D | The [technical report](docs/paper/report.md) and [index](docs/paper/theorems.md) document 228 base theorems, including BCZ at order n − 1 for n ≥ 1. | Documentation of kernel proofs including `bczB2A_isSNI` |
+| D | The [technical report](docs/paper/report.md) and [index](docs/paper/theorems.md) document 512 library theorems and 20 test theorems, including BCZ at order n − 1 for n ≥ 1. | Documentation of kernel proofs including `bczB2A_isSNI` |
 | X1 | A circuit can have valid outputs and omit an input. At width zero every gadget satisfies SNI at every order. The inventory checks the audit selection. | Kernel proofs in tests `MaskingTest.Review.X1.missing_input`, `MaskingTest.Review.X1.zero_width_sni`. Evaluation for the inventory. |
 | X2 | For n + 1 Boolean shares and k ≥ 1, a correct order-n SNI refresh uses at least n random words. | Kernel proof in tests `MaskingTest.Review.X2.refresh_words` |
 | X3 | Two-share A2B admits a one-probe secure circuit with no fresh words at every width and a parallel circuit with at most one fresh word. | Kernel proofs `A2BCostAlt.Serial.randomness_minimum`, `A2BCostAlt.fast_spec` |
 | X4 | For two Boolean shares and k ≥ 1, secure binary gates without fresh bits reach exactly the bits independent of the secret. | Kernel proof `RandomFreeB2AAlt.reachable_iff_independent` |
 | X5 | Two-share B2A achieves order-one SNI with one fresh word at every width. This cost is minimal for k ≥ 1. | Kernel proofs `oneWordB2A_isSNI`, `b2a_sni_randCount_eq_one` |
 | X6 | The four standard circuit decisions agree with the definitions for every order and supported interpretation. PINI uses equal share counts. | Kernel proofs `fastIsProbingSecure_iff`, `fastIsNI_iff`, `fastIsSNI_iff`, `fastIsPINI_iff` |
+
+The combined kernel proofs give a logarithmic upper bound on `a2bGateComplexity`
+(`Joined.a2bGateComplexity_isBigOAtTop`). The prefix circuit costs fewer than
+5k + 3 gates exactly when k ≥ 27 (`Joined.ksA2B_size_lt_shortBound_iff`).
+For k ≥ 3 the circuit with shared products meets both bounds
+(`Joined.a2bGateComplexity_bounds`, `Joined.reuse_le_min`). It uses 78 gates
+at width 32 (`A2BCostAlt.reuse_32`). Without negation, addition or subtraction,
+the minimum is at least twice the ceiling of the base-two logarithm for positive k
+(`Joined.restrictedCost_bounds`). The constant-cost question for the full basis remains open.
 
 ## Build
 
@@ -143,9 +153,11 @@ The [library import list](Masking.lean) groups the modules by directory.
 | Masking/RandomProbing | Failure sets, `failureCoeff`, `failureFn`, `IsRandomProbingSecure`, composition and exact counts for Goubin circuits. |
 | Masking/Robust | Extended probes, registers, transitions, composition and glitch-robust multiplication. |
 | Masking/Tools/FastCheck | Verified finite decisions with shared circuit evaluations, histograms, bitwise reduction and batched SNI. |
-| Masking/Explore | Conversions with zero or one fresh word, adder costs, output distributions and joint results in Joined and Joined2. |
+| Masking/Explore | Conversions with zero or one fresh word, output distributions and joint results in Joined, Joined2 and Joined3. |
+| Masking/Explore/A2BCost | Two-share A2B gate minima, uniform programs, necessary operations, randomness reduction and small circuits. |
+| Masking/Explore/A2BCostAlt | Serial and parallel A2B circuits, parameter minima and gate bounds without arithmetic. |
 | Masking/Explore/Refresh4 | Four-share refresh, precomputed masks, XOR-affine observations and randomness minima. |
-| MaskingTest | Compiled evaluations and kernel proofs in two groups. |
+| MaskingTest | Compiled evaluations and kernel proofs in two groups. Explore/A2BCost searches small circuits. Tools/FastCheck/Cross2 checks one-probe security with additive inputs. |
 | Audit.lean | The axiom audit program. |
 | docs/proofs | Base proof report and helper lemmas. |
 | docs/research | Literature notes on verification, conversions, security notions, lower bounds and research directions. |

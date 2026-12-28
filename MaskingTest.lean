@@ -53,9 +53,14 @@ import MaskingTest.Robust.Gadgets
 import MaskingTest.Tools.FastCheck.Agreement
 import MaskingTest.Tools.FastCheck.Benchmark
 import MaskingTest.Tools.FastCheck.Cross
+import MaskingTest.Tools.FastCheck.Cross2
 import MaskingTest.Tools.FastCheck.Examples
 import MaskingTest.Tools.FastCheck.Kernel
 
+import MaskingTest.Explore.A2BCost.Search
+import MaskingTest.Explore.A2BCost.Checks
+import MaskingTest.Explore.A2BCost.SearchBeam
+import MaskingTest.Explore.A2BCost.SearchK4
 import MaskingTest.Explore.A2BCostAlt.Checks
 import MaskingTest.Explore.A2BCostAlt.Reuse
 import MaskingTest.Explore.A2BCostAlt.Serial
@@ -110,7 +115,10 @@ Thus these files are not part of the library `Masking`, and no theorem uses them
 * `MaskingTest.Tools.FastCheck` compares decisions and checks examples in the kernel.
   The build compiles the benchmark entry point without running it.
   `MaskingTest.Tools.FastCheck.Cross` checks refresh, conversion and separation examples.
+  `MaskingTest.Tools.FastCheck.Cross2` proves one-probe decisions for additive input shares.
 * `MaskingTest.Explore` checks costs, output laws and searches on small circuits.
+  `MaskingTest.Explore.A2BCost.Search` supplies the search engine for both groups.
+  This group includes its checks, the beam search and the short width-four search.
   Its refresh tests compare simulation checks and search for four-share circuits.
 * `MaskingTest.Review` checks the circuit model and security definitions.
 * `MaskingTest.Slow` contains the longer checks for refresh and multiplication.
