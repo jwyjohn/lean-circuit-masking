@@ -20,6 +20,7 @@ public import Masking.Security.Notions
 public import Masking.Security.Relations
 public import Masking.Security.Composition
 public import Masking.Security.LooseNIBridge
+public import Masking.Security.LeastSetBridge
 
 public import Masking.Security.Folklore.XorSum
 public import Masking.Security.Folklore.Intersection
@@ -56,21 +57,6 @@ public import Masking.Gadgets.Mult
 public import Masking.Gadgets.Goubin
 public import Masking.Gadgets.BCZSimulation
 public import Masking.Gadgets.HighOrderB2A
-public import Masking.Robust.Notions
-public import Masking.Robust.Relations
-public import Masking.Robust.Circuit
-public import Masking.Robust.Linear
-public import Masking.Robust.FirstOrder
-public import Masking.Robust.MultDefs
-public import Masking.Robust.Mult
-public import Masking.Robust.Composition
-public import Masking.Robust.And3
-public import Masking.Robust.Transition
-public import Masking.Robust.ConeTrace
-public import Masking.Robust.HPC2Coupling
-public import Masking.Robust.HPC2
-public import Masking.Robust.WireMap
-public import Masking.Robust.And3Flat
 
 public import Masking.Gadgets.Coron17.Program
 public import Masking.Gadgets.Coron17.Values
@@ -156,6 +142,31 @@ public import Masking.RandomProbing.GoubinWires
 public import Masking.RandomProbing.GoubinExact
 public import Masking.RandomProbing.GoubinSNIExact
 
+public import Masking.Robust.Notions
+public import Masking.Robust.Relations
+public import Masking.Robust.Circuit
+public import Masking.Robust.Linear
+public import Masking.Robust.FirstOrder
+public import Masking.Robust.MultDefs
+public import Masking.Robust.Mult
+public import Masking.Robust.Composition
+public import Masking.Robust.And3
+public import Masking.Robust.Transition
+public import Masking.Robust.ConeTrace
+public import Masking.Robust.HPC2Coupling
+public import Masking.Robust.HPC2
+public import Masking.Robust.WireMap
+public import Masking.Robust.And3Flat
+
+public import Masking.Tools.FastCheck.Histogram
+public import Masking.Tools.FastCheck.Support
+public import Masking.Tools.FastCheck.Checks
+public import Masking.Tools.FastCheck.Probing
+public import Masking.Tools.FastCheck.Circuit
+public import Masking.Tools.FastCheck.Bitwise
+public import Masking.Tools.FastCheck.Decide
+public import Masking.Tools.FastCheck.Batched
+
 public import Masking.Explore.RandomFreeB2A.Execution
 public import Masking.Explore.RandomFreeB2A.Model
 public import Masking.Explore.RandomFreeB2A.BitValues
@@ -196,36 +207,30 @@ public import Masking.Explore.New.ShortMask
 public import Masking.Explore.New.Reuse
 public import Masking.Explore.New.Rounds
 
-public import Masking.Explore.Joined
-public import Masking.Explore.Refresh4.Affine
 public import Masking.Explore.Refresh4.Criterion
-public import Masking.Explore.Refresh4.Four
-public import Masking.Explore.Refresh4.Impossible
-public import Masking.Explore.Refresh4.Main
-public import Masking.Explore.Refresh4.MixCriterion
-public import Masking.Explore.Refresh4.MulX
-public import Masking.Explore.Refresh4.Netlist
-public import Masking.Explore.Refresh4.Precompute
+public import Masking.Explore.Refresh4.Affine
 public import Masking.Explore.Refresh4.Rigidity
+public import Masking.Explore.Refresh4.Impossible
+public import Masking.Explore.Refresh4.Netlist
+public import Masking.Explore.Refresh4.MixCriterion
+public import Masking.Explore.Refresh4.Four
 public import Masking.Explore.Refresh4.Ring
-public import Masking.Explore.Refresh4.Wide
+public import Masking.Explore.Refresh4.MulX
 public import Masking.Explore.Refresh4.WideWords
 public import Masking.Explore.Refresh4.WidthTwo
-public import Masking.Tools.FastCheck.Batched
-public import Masking.Tools.FastCheck.Bitwise
-public import Masking.Tools.FastCheck.Checks
-public import Masking.Tools.FastCheck.Circuit
-public import Masking.Tools.FastCheck.Decide
-public import Masking.Tools.FastCheck.Histogram
-public import Masking.Tools.FastCheck.Probing
-public import Masking.Tools.FastCheck.Support
+public import Masking.Explore.Refresh4.Precompute
+public import Masking.Explore.Refresh4.Wide
+public import Masking.Explore.Refresh4.Main
+
+public import Masking.Explore.Joined
+public import Masking.Explore.Joined2
 
 /-!
 # Masking
 
 A Lean 4 framework for masked circuits in the probing model.
 
-The library has nine layers.
+The library has eleven layers.
 
 * `Masking.Foundations`: counting semantics for uniform randomness, XOR-affine functions,
   carry chains and borrow chains.
@@ -249,9 +254,12 @@ The library has nine layers.
   * `Masking.LowerBounds.AndCount` covers addition and conversions.
   * `Masking.LowerBounds.MultRandomness` covers multiplication gadgets.
 * `Masking.RandomProbing` studies failure probabilities and composition.
-* `Masking.Explore` studies conversion circuits and their costs.
+* `Masking.Robust` models glitch-extended probes, registers and composition.
+* `Masking.Tools.FastCheck` gives verified decisions for the four standard security notions.
+* `Masking.Explore` studies conversions, refresh circuits and their costs.
   * `Masking.Explore.RandomFreeB2A` gives bit and word circuits with no fresh randomness.
   * `Masking.Explore.A2BCostAlt` compares parallel and serial adders.
   * `Masking.Explore.RandomFreeB2AAlt` characterizes reachable functions.
   * `Masking.Explore.New` studies output distributions and conversions with one random word.
+  * `Masking.Explore.Refresh4` studies the randomness of four-share Boolean refresh circuits.
 -/

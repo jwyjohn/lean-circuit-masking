@@ -46,6 +46,16 @@ import MaskingTest.RandomProbing.SNIExact
 import MaskingTest.RandomProbing.SlowSNI
 import MaskingTest.RandomProbing.SlowSNIFour
 
+import MaskingTest.Robust.Util
+import MaskingTest.Robust.Checker
+import MaskingTest.Robust.Gadgets
+
+import MaskingTest.Tools.FastCheck.Agreement
+import MaskingTest.Tools.FastCheck.Benchmark
+import MaskingTest.Tools.FastCheck.Cross
+import MaskingTest.Tools.FastCheck.Examples
+import MaskingTest.Tools.FastCheck.Kernel
+
 import MaskingTest.Explore.A2BCostAlt.Checks
 import MaskingTest.Explore.A2BCostAlt.Reuse
 import MaskingTest.Explore.A2BCostAlt.Serial
@@ -61,12 +71,15 @@ import MaskingTest.Explore.RandomFreeB2A.SearchThree
 import MaskingTest.Explore.RandomFreeB2AAlt.Selection
 import MaskingTest.Explore.RandomFreeB2AAlt.Two
 import MaskingTest.Explore.RandomFreeB2AAlt.Word
+import MaskingTest.Explore.Refresh4.Checker
+import MaskingTest.Explore.Refresh4.Gadgets
+import MaskingTest.Explore.Refresh4.Generic
+import MaskingTest.Explore.Refresh4.SearchBits
 
 import MaskingTest.Review.X1.Circuits
 import MaskingTest.Review.X1.Costs
 import MaskingTest.Review.X1.Decisions
 import MaskingTest.Review.X1.Semantics
-import MaskingTest.Review.X1.Trust
 import MaskingTest.Review.X2.Arithmetic
 import MaskingTest.Review.X2.Components
 import MaskingTest.Review.X2.Conversion
@@ -93,10 +106,14 @@ Thus these files are not part of the library `Masking`, and no theorem uses them
 * `MaskingTest.Gadgets` checks conversions and arithmetic circuits.
 * `MaskingTest.LowerBounds` checks hypotheses and boundary cases.
 * `MaskingTest.RandomProbing` checks failure probabilities and coefficients.
+* `MaskingTest.Robust` checks extended probes on circuits with and without registers.
+* `MaskingTest.Tools.FastCheck` compares decisions and checks examples in the kernel.
+  The build compiles the benchmark entry point without running it.
+  `MaskingTest.Tools.FastCheck.Cross` checks refresh, conversion and separation examples.
 * `MaskingTest.Explore` checks costs, output laws and searches on small circuits.
-* `MaskingTest.Review` checks the circuit model, trust policy and security definitions.
+  Its refresh tests compare simulation checks and search for four-share circuits.
+* `MaskingTest.Review` checks the circuit model and security definitions.
 * `MaskingTest.Slow` contains the longer checks for refresh and multiplication.
-* `lake build MaskingTest.Slow2` runs the separate group of tests that took about a minute
-  or more each. It includes `MaskingTest.Slow`, the longer searches, the minimum gate count
-  proofs and random probing checks.
+* `lake build MaskingTest.Slow2` runs the longer tests and the trust inventory.
+  The inventory imports the audit entry point. It must run separately from the benchmark.
 -/

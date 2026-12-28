@@ -1,5 +1,7 @@
 # Round 1 integration
 
+All counts, timings and file assignments in this part refer to round 1.
+
 ## Goal
 
 Build the 17 reviewed directions together on `integration/all`. Check the trust
@@ -314,3 +316,264 @@ All the joined theorems build with the library alone.
 ## Deviations from the rules
 
 None.
+
+# Round 2
+
+## Goal
+
+Integrate the base corrections, C3, B5 and X6 with the round 1 tree.
+Check the imports, both test groups and all three modes of the wider audit.
+Compare the overlapping results and prove the joint statements in Lean.
+
+## State of the merged tree
+
+### Results
+
+| Check | Result |
+| --- | --- |
+| Initial `lake build Masking` | Build completed successfully (4257 jobs). |
+| After grouping the imports | All 194 files under `Masking/` had one direct public import each. |
+| Initial `lake build Masking MaskingTest audit` | Build completed successfully (4406 jobs). |
+| Initial `lake exe audit`, `lake exe audit --sorry`, `lake exe audit --list` | Each examined 10315 constants. Each reported zero uses of `sorry` and zero other disallowed axioms. Both detail lists were empty. |
+| Final library modules | 196 files under `Masking/`, each with one direct public import, plus the root `Masking.lean`. |
+| Final test modules | 89 individual modules. The default group imports 81 and the separate group imports eight. The sets are disjoint. The two group files are additional modules. |
+| Final `lake build Masking` | Build completed successfully (4261 jobs). |
+| Final `lake build Masking MaskingTest audit` | Build completed successfully (4432 jobs). |
+| Final `lake build MaskingTest.Slow2` | Build completed successfully (4287 jobs). The group took 516.06 seconds, including 511 seconds for `MaskingTest.Slow` and 513 seconds for `MaskingTest.Tools.FastCheck.Slow` in the same build. |
+| Final `lake exe audit` | 10324 examined, 0 with `sorry`, 0 with other disallowed axioms. Exit code 0. |
+| Final `lake exe audit --sorry` | 10324 examined, both counts zero, no names listed. Exit code 0. |
+| Final `lake exe audit --list` | 10324 examined, both counts zero, no names listed. Exit code 0. |
+| Final `MaskingTest.Review.X1.Trust` | The inventory evaluation selected all 10324 constants and all 133 instances. It found zero forbidden dependencies. |
+
+The selector in `Audit.lean` now checks the defining module of each imported
+constant. This includes private declarations, instances and generated proofs.
+The round 1 audit used a different selector. The inventory also printed the
+compiler's unsafe flag on 18 generated `ctorIdx._impl` constants. The selector
+included all of them. All three final audits printed the same output.
+
+```text
+declarations examined: 10324
+declarations that use sorry: 0
+declarations that use other axioms: 0
+result: the library obeys the trust policy
+```
+
+## Corrections for the merge
+
+| File | Evidence | Change |
+| --- | --- | --- |
+| `Masking.lean` | The initial library build passed. The Robust imports split the gadget group. The other two new groups followed the round 1 joint results. | Group all imports by directory. Describe Robust, Tools.FastCheck and Explore.Refresh4 in the layer list. |
+| `MaskingTest.lean`, `MaskingTest/Slow2.lean` | A scratch import of `MaskingTest.Review.X1.Trust` followed by `MaskingTest.Tools.FastCheck.Benchmark` gave `error: import MaskingTest.Tools.FastCheck.Benchmark failed, environment already contains 'main' from Audit`. | Import the short benchmark module in the default group. Put the trust inventory, which imports `Audit`, in the separate group. Keep both entry points unchanged. |
+
+All library imports remain present. No existing public statement changed.
+
+## Test modules
+
+Each row gives the elapsed time of a separate named build, including startup,
+and the module time that Lake printed. Times are in seconds. The names omit
+`MaskingTest.`. I used about 60 seconds of module time as the threshold.
+The two groups are separate Lean import environments.
+
+| Module | Named build | Module time | Imported by |
+| --- | ---: | ---: | --- |
+| `Robust.Util` | 1.93 | 0.959 | MaskingTest |
+| `Robust.Checker` | 1.90 | 0.986 | MaskingTest |
+| `Robust.Gadgets` | 2.24 | 1.3 | MaskingTest |
+| `Explore.Refresh4.Checker` | 3.66 | 2.5 | MaskingTest |
+| `Explore.Refresh4.Gadgets` | 12.95 | 11 | MaskingTest |
+| `Explore.Refresh4.Generic` | 13.86 | 12 | MaskingTest |
+| `Explore.Refresh4.SearchBits` | 22.57 | 21 | MaskingTest |
+| `Explore.Refresh4.SearchFive` | 76.55 | 75 | Slow2 |
+| `Tools.FastCheck.Agreement` | 33.73 | 32 | MaskingTest |
+| `Tools.FastCheck.Benchmark` | 2.79 | 1.7 | MaskingTest |
+| `Tools.FastCheck.Cross` | 21.90 | 20 | MaskingTest |
+| `Tools.FastCheck.Examples` | 3.09 | 1.0 | MaskingTest |
+| `Tools.FastCheck.Kernel` | 4.74 | 3.6 | MaskingTest |
+| `Tools.FastCheck.Slow` | 512.12 | 510 | Slow2 |
+
+All thirteen incoming modules and the new Cross module passed.
+The build compiled `main` in `Tools.FastCheck.Benchmark` without running it.
+The guards in the search and agreement files are evaluations. The six
+examples in `Tools.FastCheck.Kernel` are kernel proofs.
+The grouped builds also covered all 75 individual round 1 modules. Before the
+new joint results, `MaskingTest` passed with 4420 jobs and `MaskingTest.Slow2`
+passed with 4283 jobs in 518.63 seconds.
+
+## Additions to the overlap table
+
+Names are relative to `Masking` unless they start with `MaskingTest`.
+Library and scratch proofs are kernel checks. Inspection compares the stated
+hypotheses and conclusions. Each row describes a derivation of this project (D).
+
+### Simulation and randomness
+
+| Directions | Declarations | Scope | Check |
+| --- | --- | --- | --- |
+| A3, X6 | `Simulatable.inter`, `FastCheck.simulatable_inter`, `simulatable_iff_simSupport_subset`, `FastCheck.simulatable_iff_leastShares` | A3 proves binary intersection for arbitrary input indices. X6 assumes finite indices. On the full product, `simSupport` equals `FastCheck.leastShares` even for infinitely many inputs. Both characterize simulation for finite indices. The infinite example `exists_simSupport_empty_not_simulatable` shows why equality alone does not give a simulator. | Library proof, `FastCheck.leastShares_eq_simSupport` |
+| A3, B5, X6 | `simulatable_iff_neededShares`, `neededShares_subset`, `isSNI_iff_neededShares`, `isSNI_iff_card_simSupport`, `FastCheck.Support.least_eq` | For finite input and observation indices, a tape of word values and `IsXorAffineObs`, the three families agree. Thus both SNI tests count the same indices for each joint observation. Without affinity B5 proves the subset condition for any simulation. | Library proofs, `neededShares_eq_simSupport`, `neededShares_eq_leastShares` |
+| A1, B5 | `MaskedCircuit.le_randCount_of_xorRefresh`, `exists_refresh_four_three_random`, `fourRefresh`, `isLeast_randCount_four_one` | At positive width the A1 bound is the share count minus one. Four shares cost three words at widths at least two. At width one the minimum is four. A1 alone gives only three as the lower bound there. | Library proofs in Joined theorems below |
+| A1, B5 | `minCost_outputsSimulatable_xorRefresh`, `exists_precomputed_refresh_iff`, `not_isSNI_of_precomputesMasks`, `wideRefresh_precomputesMasks` | With four shares, output simulation alone costs three words at each positive width. For full 3-SNI with three words, requiring `PrecomputesMasks` raises the width threshold from two to three. At width two the exclusion covers all gates of arity at most two. The condition concerns the wires used to compute each mask. Its value may depend only on the tape even when its computation reads shares. | Inspection of library proofs |
+| C3, A4 | `hpc2Shares_implements`, `hpc2Shares_isRobustPINI`, `RegisterCircuit.isExtension_glitchExt`, `IsRobustPINI.isPINI`, `IsPINI.isNI`, `MultRandomness.le_randomness_of_isNI_bool`, `MultRandomness.le_randomness_of_isNI` | For `n = d + 1`, HPC2 has two inputs, one output and a tape of `n * (n - 1) / 2` bits. Robust PINI at order `d` gives standard NI at that order. The Boolean theorem gives `d ≤ (hpc2Shares (d + 1)).randCount` directly. All ring hypotheses also hold with Mathlib's Boolean ring. Multiplication is AND and `MultRandomness.sum_eq_boolEncoding_decode` identifies the additive decoder with XOR. Registers do not affect the hypotheses. The bound is tight for one and two shares. | Scratch proofs of the tape count and both applications. Inspection of tightness. |
+
+The scratch proof of the ring application uses the following declarations.
+The sum equality accounts for the different definitions of the two decoders.
+
+```lean
+import Masking
+import Mathlib.Algebra.Ring.BooleanRing
+
+open Masking
+
+theorem hpcNI (d : ℕ) :
+    IsNI ((hpc2Shares (d + 1)).toGadget (regInterp boolInterp)) d :=
+  ((hpc2Shares_isRobustPINI (d + 1) d).isPINI
+    ((hpc2Shares (d + 1)).isExtension_glitchExt _)).isNI
+
+theorem bool_add_encoding (n : ℕ) : addEncoding n Bool = boolEncoding n :=
+  congrArg (Encoding.mk (n := n) (V := Bool)) (funext MultRandomness.sum_eq_boolEncoding_decode)
+
+example (d : ℕ) : d ≤ (hpc2Shares (d + 1)).randCount := by
+  refine MultRandomness.le_randomness_of_isNI ?_ (hpcNI d)
+  rw [bool_add_encoding]
+  exact hpc2Shares_implements (d + 1)
+```
+
+### What the verified decisions check
+
+The equivalences are `fastIsSNI_iff`, `fastIsNI_iff`, `fastIsPINI_iff` and
+`fastIsProbingSecure_iff`. The supplied instances `FastCheck.wordModel` and
+`FastCheck.boolModel` interpret word and bit circuits. Probing requires an
+input encoding. PINI requires equal input and output share counts.
+
+| Directions | Declarations | Scope | Check |
+| --- | --- | --- | --- |
+| B5, X6 | `MaskingTest.Refresh4.linViolation`, `MaskingTest.Refresh4.distViolation`, `MaskedCircuit.isSNI_iff_neededShares`, `fastIsSNI` | X6 decides the whole standard SNI property for either test's word circuits. B5's linear test first requires zero XOR nonlinear count. Its distribution test enumerates values. The fast Boolean answer supplies neither the first violating pair nor a verification of the elimination code. NI, PINI and probing have separate budgets and tests. | Scratch proof from `fastIsSNI_iff` to the B5 cardinality criterion. Inspection of the two test functions. |
+| C3, X6 | `MaskingTest.Robust.agrees`, `MaskingTest.Robust.Table.notions`, `fastIsProbingSecure`, `fastIsNI`, `fastIsSNI`, `fastIsPINI` | All four standard checks apply to singleton extensions. For register gates the standard interpretation can use `FastCheck.direct` with `regInterp boolInterp`. The four functions have no extension map. A robust probe observes a union of cones at the cost of the original probe set. This also affects output requests. | Inspection and scratch proofs of standard properties below |
+| C4, X6 | `MaskingTest.RandomProbing.coeffs`, `MaskingTest.RandomProbing.failureSets`, `isProbingSecure_iff_failureCoeff`, `IsNI.not_isThresholdFailure` | On all wires, `fastIsProbingSecure` decides whether all coefficients through order `t` vanish. NI suffices to exclude `IsThresholdFailure` up to `t` for threshold `t`. C4 can fix wires, vary the leaking subset, or use a fixed simulation allowance independent of the size of a set. None of the four decisions enumerates failures, gives their counts or computes `failureFn` or `IsRandomProbingSecure` at a probability. | Scratch proof of the zero coefficient equivalence for word circuits. Inspection of the remaining scope. |
+
+### Glitches and composition
+
+| Directions | Declarations | Scope | Check |
+| --- | --- | --- | --- |
+| C3, base | `isRobustProbingSecure_singleton_iff`, `isRobustNI_singleton_iff`, `isRobustSNI_singleton_iff`, `isRobustPINI_singleton_iff` | With singleton probes the notions coincide. Under `Gadget.IsExtension`, each robust notion implies its standard counterpart at the same order. Register circuits satisfy the condition for `RegisterCircuit.glitchExt`. | Library proofs, `IsRobustProbingSecure.isProbingSecure`, `IsRobustNI.isNI`, `IsRobustSNI.isSNI`, `IsRobustPINI.isPINI` |
+| C3, base | `IsRobustSNI.isRobustNI`, `IsRobustPINI.isRobustNI`, `IsRobustNI.isRobustProbingSecure`, `IsRobustNI.all_orders`, `IsRobustPINI.all_orders` | Robust SNI and PINI imply robust NI. Robust NI gives robust probing security for a private input encoding at that order. Robust NI and PINI at the input share count minus one imply the same respective notion at all orders. | Library proofs |
+| C3, C1 | `Simulatable.comp_ext`, `IsRobustPINI.comp`, `IsRobustPINI.par`, `IsRobustPINI.mapInputs`, `IsRobustPINI.comapOutputs`, `IsPINI.append`, `Network.isPINI_select` | Both use independent tapes and permit fan-out. C3's sequential rule needs `Gadget.IsExtension` for the first stage and `Gadget.IsInputMap` for the second. `compExt` follows only marked inputs. `RegisterCircuit.inputSrc` marks every share input. C1 retains earlier outputs through `Gadget.append` and composes standard PINI cells on an entire network. | Scratch proof of standard PINI for an arbitrary append of two robust PINI cells with valid extensions. Inspection of the graph and cone rules. |
+| C3, C1 | `IsRobustNI.comp`, `IsRobustSNI.comp_isRobustNI`, `Network.isNI_of_singlePath`, `Network.isSNI_of_singlePath`, `Network.isNI`, `Network.isSNI` | C3 needs one intermediate sharing and the same extension and input conditions. Robust NI followed by robust NI gives robust NI. Robust NI followed by robust SNI gives robust SNI. C1 uses NI cells and either `Network.SinglePath` with SNI marks or `Network.SingleUse` with at most one output per cell. For SNI each selected output must come from an SNI cell. These graph rules concern standard observations. | Inspection |
+
+For two shares at order one, each tuple below gives probing security, NI,
+SNI and PINI in that order. The encoding is `boolEncoding 2`.
+
+| Gadget | Standard | Glitch extended | Evidence |
+| --- | --- | --- | --- |
+| `domAnd` | yes, yes, yes, no | no, no, no, no | Library proofs `domAnd_isSNI`, `domAnd_isProbingSecure`, `domAnd_not_isPINI`, `domAnd_glitchExt_out`, `domAnd_not_isRobustProbingSecure`. The cone for output zero contains both shares of the second input. |
+| `domAndReg` | yes, yes, yes, no | yes, yes, no, no | Library proofs `domAndReg_isRobustNI`, `domAndReg_not_isRobustSNI`, `domAndReg_not_isRobustPINI`. Scratch proofs of standard SNI and failure of standard PINI. |
+| `domAndRegOut` | yes, yes, yes, no | yes, yes, yes, no | Library proofs `domAndRegOut_isRobustSNI`, `domAndRegOut_not_isRobustPINI`. Scratch proof of failure of standard PINI. |
+| `hpc2` | yes, yes, yes, yes | yes, yes, no, yes | Library proofs `hpc2_isPINI`, `hpc2_isRobustPINI`, `hpc2_not_isRobustSNI`. Scratch proof of standard SNI. |
+
+The remaining entries follow by the implications above and privacy of
+`boolEncoding 2` at order one. The four scratch decisions use
+`FastCheck.Support.sni_iff` or `FastCheck.Support.pini_iff` and `decide +kernel`.
+
+## Joined theorems
+
+The seven public theorems below are kernel proofs in the library (D).
+The refresh circuits use `wordSignature k`, one input and one output.
+Both use XOR decoding. The cost counts declared random words.
+
+| Module | Declaration relative to `Masking` | Result and proof |
+| --- | --- | --- |
+| `Masking.Explore.Joined2` | `Joined.randCount_ge` | For every n and positive k, correctness for the unique port and SNI at order n − 1 imply `n - 1 ≤ c.randCount`. The one-port function in B5 agrees with the identity in A1. No layout assumption is needed. |
+| `Masking.Explore.Joined2` | `Joined.isLeast_randCount_four_of_two_le` | At k ≥ 2 the least count among four-share circuits satisfying `IsStrongRefresh` is three. The 18-gate witness comes from `exists_refresh_four_three_random`. The preceding bound excludes every smaller count. |
+| `Masking.Explore.Joined2` | `Joined.sniComplexity_xorRefresh_four` | At k ≥ 2 the order-three `sniComplexity` of the four-share identity refresh with cost `MaskedCircuit.randCount` equals three. The well-formed witness is `fourRefresh`. |
+| `Masking.Explore.Joined2` | `Joined.sniComplexity_xorRefresh_four_one` | At k = 1 the same minimum equals four. Use `isLeast_randCount_four_one` and `ringRefresh_four_isSNIImpl`. In both cases `isSNIImpl_iff` gives the lower bound on the well-formed class and `sniComplexity_le` gives the upper bound. |
+| `Masking.Security.LeastSetBridge` | `FastCheck.leastShares_eq_simSupport` | For any input index type, finite randomness and decidable equality of observation values, changing one share can change the law exactly when every simulation family contains that share. Use `Simulatable.simSupport_subset` and `simulatable_of_not_dependsOnShare`. |
+| `Masking.Security.LeastSetBridge` | `neededShares_eq_simSupport` | For a finite input type with decidable equality, finite observation indices, word shares, word randomness and an XOR-affine observation, B5 gives a least family. Apply `eq_simSupport_of_isLeast`. |
+| `Masking.Security.LeastSetBridge` | `neededShares_eq_leastShares` | Under the same hypotheses the cancellation family equals the X6 family by transitivity. This covers zero width and zero random words as well. |
+
+### Decisions in MaskingTest.Tools.FastCheck.Cross
+
+The following times come from `#time` in the named build. They measure one
+command each, in milliseconds, with synchronous elaboration. Each proof uses
+the corresponding X6 equivalence and `decide +kernel`. Each evaluation uses
+`#guard`. Only the nine proofs establish the stated instances in the kernel.
+
+| Direction | Circuit or gadget | Property | Answer | Check | ms |
+| --- | --- | --- | --- | --- | ---: |
+| B5 | `ringRefresh 4 1` | 3-SNI | yes | Evaluation | 737 |
+| B5 | `fourRefresh 1` | 3-SNI | no | Evaluation | 56 |
+| B5 | `fourRefresh 2` | 2-SNI | yes | Evaluation | 9630 |
+| B4 | `goubinB2AOneRand 2` | 1-SNI | yes | Kernel proof | 1518 |
+| B4 | `goubinB2AOneRand 1` | 2-PINI | yes | Kernel proof | 1246 |
+| X5 | `oneWordB2A 2` | 1-SNI | yes | Kernel proof | 1485 |
+| X5 | `oneWordB2A 2` | One probe with `xorEncoding 2 2` | yes | Kernel proof | 945 |
+| C2c | `b2aBit 2 3` | 1-NI | yes | Kernel proof | 574 |
+| C2c | `b2aBit 2 3` | 1-SNI | no | Kernel proof | 139 |
+| C2c | `b2aBit 2 4` | 1-SNI | yes | Kernel proof | 1557 |
+| A3 | `crossXor 0 1` | One probe with `xorEncoding 2 1` | yes | Kernel proof | 92 |
+| A3 | `crossXor 0 1` | 1-NI | no | Kernel proof | 253 |
+
+The C2c examples range over every residue as an input share. A local
+`FastCheck.Model` uses `modInterp` and `FastCheck.direct`. At positive modulus
+the residue type reduces to a finite index type. A3's `crossXor` is a semantic
+gadget. The test enumerates its five wires and singleton tape directly with
+`FastCheck.prepare` and `FastCheck.probing_iff`.
+
+## Changes that the base files need
+
+No base Lean declaration or audit change is necessary. The README uses the
+wider audit count, labels the five negative results as examples, describes
+selected evaluations and gives both test commands. It lists all 20 directions
+and the layers of the merged tree. Lean accepted the declaration names in
+the README with `#check`. The base corrections to research note 02 already
+explain the pass-through example and the packed bit argument.
+
+## Not done and open points
+
+* B3 belongs to a later round. I did not run the timed benchmark grids.
+* Cross uses order two for the positive width-two `fourRefresh` evaluation.
+  B5's library theorem `fourRefresh_isSNI` proves order three for every k ≥ 2.
+* Correctness of the specialized C3, B5 and C4 test checkers is **not proved**
+  by the X6 equivalences. The table marks the comparisons by inspection.
+  The scratch proofs are local checks outside the audited library.
+
+## Sources
+
+* V. The round 1 integration report, local README, import lists, `Audit.lean`,
+  `docs/reviews/BASE.md`, `docs/research/README.md` and Important helpers in
+  `docs/proofs/REPORT.md`.
+* V. Results and Notes for the coordinator in `docs/directions/B5.md`,
+  `docs/directions/C3.md` and `docs/directions/X6.md`. The statements in the
+  tables, the relevant checker definitions, and the build and audit outputs.
+  The labels apply to the indicated local text only.
+* D. The new proofs, comparisons, measured build and command times, and import checks.
+* M. No literature claims from memory.
+
+## How to check
+
+Run the commands separately from the worktree root.
+
+```text
+lake build Masking
+lake build Masking.Security.LeastSetBridge
+lake build Masking.Explore.Joined2
+lake build Masking MaskingTest audit
+lake exe audit
+lake exe audit --sorry
+lake exe audit --list
+lake build MaskingTest.Slow2
+git diff --check
+```
+
+For each row in the test table, use the first column in place of NAME in
+`/usr/bin/time -p lake build MaskingTest.NAME`. A cached build may replay earlier
+timings. The command `lake env lean MaskingTest/Tools/FastCheck/Cross.lean`
+elaborates the timed checks again. The local scratch commands in this worktree
+are `lake env lean .scratch/Round2.lean`, `lake env lean .scratch/ReadmeNames.lean`
+and `lake env lean .scratch/ReportNames.lean`. The last two check declaration
+names in the README and in the overlap and joint result tables.
+
+## Deviations from the rules
+
+All new tests follow the timing rule. The short round 1 trust inventory moved
+to the separate group because both executable modules define `main`.
+No resource limits changed.
