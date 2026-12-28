@@ -28,7 +28,7 @@ open Masking Masking.MultRandomness Cslib.Circuits
 -- The gadgets `domMul 2` and `domMul 3` satisfy Condition 5.2. The gadget `domMul 2` is NI.
 #guard decide (HasBiaffineOutputs ((domMul 2).toGadget (modInterp 2)))
 #guard decide (HasBiaffineOutputs ((domMul 3).toGadget (modInterp 3)))
-#guard decide (IsLooseNI ((domMul 2).toGadget (modInterp 2)) 1)
+#guard decide (Masking.MultRandomness.IsLooseNI ((domMul 2).toGadget (modInterp 2)) 1)
 #guard decide (IsNI ((domMul 2).toGadget (modInterp 2)) 1)
 
 -- Controls for `IsBiaffine`. A square is not biaffine modulo 3, but it is biaffine modulo 2.
@@ -48,7 +48,7 @@ def sumWire : Gadget (Fin 1) (Fin 0) 3 0 (ZMod 2) (Fin 0 → ZMod 2) (Fin 1) whe
   out k _ := k.elim0
 
 -- One probe needs two shares. The loose notion for the order two permits this.
-#guard decide (IsLooseNI sumWire 2)
+#guard decide (Masking.MultRandomness.IsLooseNI sumWire 2)
 #guard !decide (IsNI sumWire 2)
 
 /-! ### The output shares for the zero input
