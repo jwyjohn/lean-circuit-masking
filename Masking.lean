@@ -67,6 +67,12 @@ public import Masking.Explore.RandomFreeB2A.Word
 public import Masking.Explore.RandomFreeB2A.WordTwo
 public import Masking.Explore.RandomFreeB2A.NonInterference
 public import Masking.Explore.RandomFreeB2A.Composition
+public import Masking.Security.MixedPINI.Defs
+public import Masking.Security.MixedPINI.Composition
+public import Masking.Security.MixedPINI.Decoded
+public import Masking.Security.MixedPINI.BCZCore
+public import Masking.Security.MixedPINI.Conversions
+public import Masking.Security.MixedPINI.OneRand
 
 /-!
 # Masking
