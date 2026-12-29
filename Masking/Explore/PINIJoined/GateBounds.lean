@@ -135,4 +135,40 @@ theorem gate_bounds_two
   · rintro _ ⟨c,hc,_,rfl⟩
     exact (isLeast_randCount_isPINIB2A le_rfl).2 ⟨c,hc,rfl⟩
 
+/-- Two four-gate lower bounds give intervals for the gate minima.
+The A2B upper bound uses both the linear and logarithmic costs. -/
+theorem gate_intervals_four (hk : 2 ≤ k)
+    (ha : ∀ c : A2BCircuit k, c.WellFormed →
+      Implements (c.toGadget (wordInterp k)) (addEncoding 2 (BitVec k)) (xorEncoding 2 k)
+        (fun s => s) → IsPINI (c.toGadget (wordInterp k)) 1 → 4 ≤ c.size)
+    (hb : ∀ c : A2BCircuit k, c.WellFormed →
+      Implements (c.toGadget (wordInterp k)) (xorEncoding 2 k) (addEncoding 2 (BitVec k))
+        (fun s => s) → IsPINI (c.toGadget (wordInterp k)) 1 → 4 ≤ c.size) :
+    4 ≤ piniA2BGateComplexity k ∧
+    piniA2BGateComplexity k ≤ ↑(min (5 * k + 5) (28 * ksRounds k - 1) : ℕ) ∧
+    4 ≤ piniB2AGateComplexity k ∧ piniB2AGateComplexity k ≤ 7 :=
+  gate_intervals hk ha hb
+
+/-- At two bits the two circuit lower bounds and two witnesses fix both
+gate minima. The least word count at the optimal gate budget is one. -/
+theorem gate_minima_two
+    (la : ∀ c : A2BCircuit 2, c.WellFormed →
+      Implements (c.toGadget (wordInterp 2)) (addEncoding 2 (BitVec 2)) (xorEncoding 2 2)
+        (fun s => s) → IsPINI (c.toGadget (wordInterp 2)) 1 → 4 ≤ c.size)
+    (lb : ∀ c : A2BCircuit 2, c.WellFormed →
+      Implements (c.toGadget (wordInterp 2)) (xorEncoding 2 2) (addEncoding 2 (BitVec 2))
+        (fun s => s) → IsPINI (c.toGadget (wordInterp 2)) 1 → 4 ≤ c.size)
+    (ha : ∃ c : A2BCircuit 2, c.WellFormed ∧
+      Implements (c.toGadget (wordInterp 2)) (addEncoding 2 (BitVec 2)) (xorEncoding 2 2)
+        (fun s => s) ∧ IsPINI (c.toGadget (wordInterp 2)) 1 ∧ c.size = 4 ∧ c.randCount = 1)
+    (hb : ∃ c : A2BCircuit 2, c.WellFormed ∧
+      Implements (c.toGadget (wordInterp 2)) (xorEncoding 2 2) (addEncoding 2 (BitVec 2))
+        (fun s => s) ∧ IsPINI (c.toGadget (wordInterp 2)) 1 ∧ c.size = 4 ∧ c.randCount = 1) :
+    piniA2BGateComplexity 2 = 4 ∧ piniB2AGateComplexity 2 = 4 ∧
+    IsLeast {r | ∃ c : A2BCircuit 2, IsPINIA2B c ∧ c.size ≤ 4 ∧ c.randCount = r} 1 ∧
+    IsLeast {r | ∃ c : A2BCircuit 2, IsPINIB2A c ∧ c.size ≤ 4 ∧ c.randCount = r} 1 := by
+  obtain ⟨_, ua, ub, words⟩ := gate_bounds_two ha hb
+  have h := gate_intervals_four le_rfl la lb
+  exact ⟨le_antisymm ua h.1, le_antisymm ub h.2.2.1, words⟩
+
 end Masking.PINIJoined

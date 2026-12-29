@@ -143,8 +143,9 @@ theorem onFirst_comp_isPINI {R W : Type} [Fintype R] [DecidableEq W]
     obtain ⟨p,hp,rfl⟩ := Finset.mem_image.mp hw
     exact Finset.inr_mem_disjSum.mpr (Finset.mem_union_right _ (Finset.mem_image_of_mem _ hp))
 
-/-- Applying a unary SNI circuit to the first input suffices for a circuit
-with separate index sets. Both circuits use independent random tapes. -/
+/-- Apply a well-formed unary SNI circuit to the first input. The second
+circuit has separate index sets at the same order and a port for every
+declared random word. The circuits use independent random tapes. -/
 theorem onFirst_seq_isPINI {d : MaskedCircuit (wordSignature k) (Fin 2) (Fin 1) n n}
     (h : c.WellFormed) (hr : ReadsRands d)
     (hc : IsSNI (c.toGadget (wordInterp k)) t)
@@ -191,7 +192,7 @@ theorem refreshedAdd_complete (n k : ℕ) : (refreshedAdd n k).Complete :=
 theorem refreshedAdd_wellFormed (n k : ℕ) : (refreshedAdd n k).WellFormed :=
   seqCircuit_wellFormed _ _ _ (MaskedCircuit.wellFormed_of_buildOk _ _ _ _ _ _ (secAdd_buildOk n k))
 
-/-- The refresh preserves the first secret and the second sharing. -/
+/-- The composed circuit returns a Boolean sharing of the sum. -/
 theorem refreshedAdd_implements (n k : ℕ) :
     Implements ((refreshedAdd n k).toGadget (wordInterp k)) (xorEncoding n k) (xorEncoding n k)
       (fun s _ => s 0 + s 1) :=

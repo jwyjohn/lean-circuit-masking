@@ -292,6 +292,17 @@ public import Masking.Explore.PINIConv.B2ACoupling
 public import Masking.Explore.PINIConv.B2ASecurity
 public import Masking.Explore.PINIConv.B2ACost
 public import Masking.Explore.PINIConv.B2AComparison
+public import Masking.Explore.PINIJoined.Prefix
+public import Masking.Explore.PINIJoined.PrefixSimulation
+public import Masking.Explore.PINIJoined.PrefixProof
+public import Masking.Explore.PINIJoined.PrefixBounds
+public import Masking.Explore.PINIJoined.PrefixComparison
+public import Masking.Explore.PINIJoined.Compact
+public import Masking.Explore.PINIJoined.RowRefresh
+public import Masking.Explore.PINIJoined.CompactLoop
+public import Masking.Explore.PINIJoined.CompactProof
+public import Masking.Explore.PINIJoined.CompactComparison
+public import Masking.Explore.PINIJoined.ShortRefresh
 
 /-!
 # Masking

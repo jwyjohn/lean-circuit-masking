@@ -249,7 +249,22 @@ private theorem Transfers.separate {t : Word.State k (2 * n + r)} {ds : List Wir
     have hv := matchIds _ (Finset.mem_union_right _ (mem_pick (Finset.mem_product.mp hj).2))
     exact (output_read he hl y (e ρ) i j).trans (hv.symm.trans (output_read he hl x ρ i j).symm)
 
-/-- The direct first carry gives a valid program and consumes the declared tape. -/
+/-- Lift a transfer from the empty builder to separate input indices.
+The body can begin with an arbitrary gate. -/
+theorem separateIndices_of_transfer
+    (body : BuildM (wordSignature k) (2 * n + r) (List (List WireId)))
+    {t : Word.State k (2 * n + r)} {ds : List WireId}
+    (he : body.run' = ([ds], t)) (hl : ds.length = n)
+    {g d : ℕ} (ht : Step (BuildState.empty _ _) t g r d)
+    (sim : ∀ (P : Finset WireId) (O : Finset (Fin n)),
+      (∀ j ∈ P, Region (randId 2 n 0) (BuildState.empty _ _) t j) → P.card + O.card < n →
+        ∃ X Y : Finset (Fin n), X.card ≤ P.card ∧ Y.card ≤ P.card ∧
+          Transfer (randId 2 n 0) (BuildState.empty _ _) t r
+            (pick (shareIds n 0) (O ∪ X) ∪ pick (shareIds n 1) (O ∪ Y)) (P ∪ pick ds O)) :
+    SeparateIndices ((MaskedCircuit.build 2 n n 1 r body).toGadget (wordInterp k)) (n - 1) :=
+  Transfers.separate sim body he hl ht
+
+/-- The gate and output checks pass. The allocation counter matches the declared count. -/
 theorem carryCore_buildOk (n k : ℕ) :
     MaskedCircuit.buildOk 2 n n 1 (carryRand n k) (carryBody n k) = true := by
   obtain ⟨ds,t,he,ht,hd,ld,_⟩ := core_run n k

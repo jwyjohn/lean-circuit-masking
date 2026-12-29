@@ -42,12 +42,12 @@ theorem a2b_minimum_of_one_word (hk : 2 ≤ k) {c : A2BCircuit k}
   rw [he]
   exact le_randCount_of_isPINI_a2b (n := 1) hk d hd.2.1 hd.2.2
 
-/-- The two-share B2A minimum is one word. The seven-gate circuit attains it. -/
+/-- At width at least two, the seven-gate B2A attains the minimum of one word. -/
 theorem isLeast_randCount_isPINIB2A (hk : 2 ≤ k) :
     IsLeast {r | ∃ c : A2BCircuit k, IsPINIB2A c ∧ c.randCount = r} 1 :=
   b2a_minimum_of_one_word hk (isPINIB2A_oneWordB2A k) (oneWordB2A_randCount k)
 
-/-- The two-share A2B minimum is one word. The one-word Goubin circuit attains it. -/
+/-- At width at least two, the one-word Goubin A2B attains the minimum. -/
 theorem isLeast_randCount_isPINIA2B (hk : 2 ≤ k) :
     IsLeast {r | ∃ c : A2BCircuit k, IsPINIA2B c ∧ c.randCount = r} 1 :=
   a2b_minimum_of_one_word hk (c := goubinA2BOneRand k)
@@ -55,7 +55,7 @@ theorem isLeast_randCount_isPINIA2B (hk : 2 ≤ k) :
       goubinA2BOneRand_implements k, goubinA2BOneRand_isPINI k 1⟩
     (goubinA2BOneRand_randCount k)
 
-/-- Both other one-word B2A circuits attain the same minimum. -/
+/-- At width at least two, all three B2A circuits attain the one-word minimum. -/
 theorem b2a_minimizers (hk : 2 ≤ k) :
     ∀ c ∈ [oneWordB2A k, goubinB2AOneRand k, evenB2A k], IsPINIB2A c ∧ c.randCount = 1 ∧
       IsLeast {r | ∃ d : A2BCircuit k, IsPINIB2A d ∧ d.randCount = r} c.randCount := by
@@ -69,7 +69,7 @@ theorem b2a_minimizers (hk : 2 ≤ k) :
       goubinB2AOneRand_implements k, goubinB2AOneRand_isPINI k 1⟩, goubinB2AOneRand_randCount k⟩
   · exact ⟨isPINIB2A_evenB2A k, evenB2A_randCount k⟩
 
-/-- The logarithmic circuit uses three words above the two-share minimum. -/
+/-- At width at least two, the logarithmic circuit uses three words above the minimum. -/
 theorem logA2B_gap (hk : 2 ≤ k) :
     1 ≤ (logA2B k).randCount ∧ (logA2B k).randCount - 1 = 3 :=
   ⟨le_randCount_of_isPINI_a2b (n := 1) hk _ (logA2B_implements k) (logA2B_isPINI k 1),
@@ -107,7 +107,7 @@ theorem coronB2A_gap (k : ℕ) (hn : 1 ≤ n) :
   have hc := coronRand_closed _ h
   omega
 
-/-- With at least two shares CGV uses strictly more than `n` words. -/
+/-- With at least two shares and positive width, CGV uses strictly more than `n` words. -/
 theorem cgvA2B_gap (hn : 1 ≤ n) (hk : 1 ≤ k) :
     n < (cgvA2B (n + 1) k).randCount ∧
     (cgvA2B (n + 1) k).randCount - n = n * (n + k * ((n + 1) * n / 2)) := by

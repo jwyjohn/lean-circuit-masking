@@ -11,7 +11,8 @@ public import Masking.Explore.PINIJoined.Adder
 
 The first carry word is the product of the operands shifted by one bit.
 Compute it directly on shares. The remaining steps use the carry loop of
-the secure addition. This saves one multiplication and one share-wise XOR.
+the secure addition. At width at least two this saves one multiplication
+and one share-wise XOR in the core.
 -/
 
 @[expose] public section
