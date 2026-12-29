@@ -34,7 +34,7 @@ For each number of rounds `m` and for arbitrary conversions with the hypotheses 
   `m * (2 * B.gates + A.gates + 9 * n)` gates and `m * (2 * B.rands + A.rands)` random words.
 
 Instances: `coronCgvArx_*` (each share count, order `n - 1`) and `goubinArx_*` (two shares,
-`m * (5 * k + 37)` gates and `3 * m` random words).
+`m * (5 * k + 37)` gates for `1 ≤ k` and `3 * m` random words).
 
 The design is generic. It is not a specification of a named cipher.
 -/
@@ -273,7 +273,7 @@ theorem arxRounds_eval (s : Fin 2 ⊕ Fin r → BitVec k) (m : ℕ) :
       (arxStep B A a b _ _ _ _).eval s RoundIdx.newY) = arxFn a b _ (arxState a b key s m)
     rw [arxStep_eval_newX, arxStep_eval_newY, MNet.eval_input, ih]
 
-/-- **Cost.** `m` rounds have `m * (2 * B.gates + A.gates + 9 * n)` gates. -/
+/-- The sum of the declared gate counts for `m` rounds. -/
 theorem arxRounds_gates (m : ℕ) :
     (arxRounds B A a b key m).net.gates = m * (2 * B.gates + A.gates + 9 * n) := by
   induction m with

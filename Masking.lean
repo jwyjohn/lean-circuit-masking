@@ -244,6 +244,14 @@ public import Masking.Explore.PINIMixed.Arx
 public import Masking.Explore.PINIMixed.RobustLower
 public import Masking.Explore.PINIMixed.Robust
 public import Masking.Explore.PINIMixed.Chain
+public import Masking.Explore.PINIMixed.Flat
+public import Masking.Explore.PINIMixed.Registers
+public import Masking.Explore.PINIMixed.RegisteredB2A
+public import Masking.Explore.PINIMixed.RegisteredA2B
+public import Masking.Explore.PINIMixed.RegisteredSmall
+public import Masking.Explore.PINIMixed.RobustNet
+public import Masking.Explore.PINIMixed.RegisteredAdder
+public import Masking.Explore.PINIMixed.RegisteredArx
 
 /-!
 # Masking

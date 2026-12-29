@@ -32,7 +32,9 @@ notion `Masking.IsPINIOn` (PINI with share domains) composes along a chain.
   instance that changes the share count between two conversions. The chain has the stages
   `cgvA2B n k` (arithmetic to Boolean, `n` shares), `appendZero` (`n` to `n + 1` Boolean shares),
   and `bczCore n k` (`n + 1` Boolean shares to `n` arithmetic shares). It is `(n - 1)`-PINI in the
-  usual sense, and it keeps the arithmetic secret.
+  usual sense for positive `n`, and it keeps the arithmetic secret.
+* `Masking.PINIMixed.remaskChain_isProbingSecure`: with `n + 1` shares at each end,
+  the chain protects the arithmetic secret against `n` probes.
 -/
 
 @[expose] public section
@@ -159,6 +161,17 @@ theorem remaskChain_secure (hn : 1 ≤ n) :
 theorem remaskChain_isPINI (hn : 1 ≤ n) : IsPINI (remaskChain n k).toGadget (n - 1) :=
   (isPINIOn_iff_isPINI (d := Fin.castSucc) (Fin.castSucc_injective n)).mp
     ((remaskChain n k).isPINIOn Fin.castSucc (remaskChain_secure n k hn))
+
+/-- The PINI statement holds for each order. The privacy budget is still at most `n - 1`. -/
+theorem remaskChain_isPINI_each_order (hn : 1 ≤ n) (t : ℕ) :
+    IsPINI (remaskChain n k).toGadget t :=
+  (remaskChain_isPINI n k hn).each_order t
+
+/-- With `n + 1` shares at both ends, any `n` probes in the whole chain are secure. -/
+theorem remaskChain_isProbingSecure :
+    IsProbingSecure (remaskChain (n + 1) k).toGadget (addEncoding (n + 1) (BitVec k)) n :=
+  (remaskChain_isPINI_each_order (n + 1) k (by omega) n).isNI.isProbingSecure
+    (addEncoding_isPrivate n (BitVec k))
 
 /-- The chain keeps the arithmetic secret. -/
 theorem remaskChain_implements (hn : 1 ≤ n) :

@@ -20,8 +20,7 @@ public import Masking.Gadgets.Linear
 * `Masking.PINIMixed.robustAdder`: the gadget `A2B ∘ add ∘ (B2A ∥ B2A)` for arbitrary gadgets,
   and `robustAdderExt`, its extension map. The glitches go from each stage into the next stage.
 * `Masking.PINIMixed.goubinB2AReg k`: the two-share conversion with one random word and three
-  explicit registers (basis `Masking.regSignature`). The test modules of this directory evaluate
-  it: it is glitch-robust 1-PINI for `k = 1` and `k = 2` and it is not for `k = 3`.
+  explicit registers (basis `Masking.regSignature`). The tests cover widths 1, 2, and 3.
 
 ## Main statements
 
@@ -37,11 +36,9 @@ public import Masking.Gadgets.Linear
 
 The file `Masking.Explore.PINIMixed.RobustLower` proves that a glitch-robust 1-PINI conversion
 needs a register, and that the joint value of the arguments of each combinational gate must be
-simulatable from one share index. The evaluations in the test modules show that the netlist
-`Masking.goubinB2AOneRand` has a gate that fails this condition for `k = 3`, and that the netlist
-`Masking.goubinA2BOneRand` has such gates for `k = 2` and `k = 3`. Thus no placement of explicit
-registers repairs these netlists for these widths. A glitch-robust 1-PINI conversion with
-explicit registers for each width is an open point of this directory.
+simulatable from one share index. The test modules evaluate this condition on the fixed
+netlists. The modules `RegisteredB2A` and `RegisteredA2B` give circuits with explicit
+registers and proofs for every width.
 -/
 
 @[expose] public section

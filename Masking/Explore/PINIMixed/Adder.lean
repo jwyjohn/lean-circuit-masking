@@ -24,7 +24,7 @@ For arbitrary conversions with the hypotheses "is `t`-PINI" and "implements the 
 * `convAdder_gates`, `convAdder_rands`, `convAdder_card_rand`: the cost.
 
 Instances: `coronCgvAdder_*` (each share count, order `n - 1`) and `goubinAdder_*` (two shares,
-`5 * k + 21` gates and three random words).
+`5 * k + 21` gates for `1 ≤ k` and three random words).
 -/
 
 @[expose] public section
@@ -103,8 +103,7 @@ theorem convAdder_isProbingSecure {n : ℕ} {B A : Conv (n + 1) k} {t : ℕ} (ht
     IsProbingSecure ((convAdder B A).gadget adderOut) (xorEncoding (n + 1) k) t :=
   (convAdder B A).isProbingSecure_bool ht (convAdder_cells_isPINI hB hA) adderOut
 
-/-- **Cost.** The gates: two Boolean to arithmetic conversions, `n` additions, one arithmetic to
-Boolean conversion. -/
+/-- The declared gate counts add. A conversion from a circuit contributes its circuit size. -/
 theorem convAdder_gates (B A : Conv n k) :
     (convAdder B A).gates = 2 * B.gates + n + A.gates := by
   have h := addCell_gates n k

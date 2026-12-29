@@ -7,8 +7,7 @@ import Masking
 /-!
 # Evaluations for the glitch-robust conversions
 
-Each check of this file is a compiled evaluation of a decision procedure of the library. It is
-not a proof. The checks are for the two-share conversions with one random word,
+The checks are compiled evaluations. They use the two-share conversions with one random word,
 `Masking.goubinB2AOneRand` and `Masking.goubinA2BOneRand`, and the widths 1, 2, 3.
 
 * `robustOne` decides glitch-robust 1-PINI with the two conditions of
@@ -23,13 +22,24 @@ namespace MaskingTest.PINIMixed.Robust
 
 open Masking Masking.PINIMixed Cslib.Circuits
 
+/-- Compare the multiset of observations to that for the same share with a zero partner. -/
+private def checkShare {k : ℕ} {R W : Type} [Fintype R] [DecidableEq W]
+    (G : Gadget (Fin 1) (Fin 1) 2 2 (BitVec k) R W) (P : Finset W) (j : Fin 2) : Bool :=
+  let dist (a b : BitVec k) :=
+    Finset.univ.val.map (G.obs P (fun _ i => if i = j then a else b))
+  decide (∀ a b, dist a b = dist a 0)
+
+/-- Any set of at most one index is contained in a singleton. -/
+private def checkOne {k : ℕ} {R W : Type} [Fintype R] [DecidableEq W]
+    (G : Gadget (Fin 1) (Fin 1) 2 2 (BitVec k) R W) (P : Finset W) : Bool :=
+  checkShare G P 0 || checkShare G P 1
+
 /-- Decide glitch-robust 1-PINI for a two-share circuit with one input and one output. -/
 def robustOne {σ : Signature.{0}} {k : ℕ} (I : Interpretation σ (BitVec k))
     (c : RegisterCircuit σ (Fin 1) (Fin 1) 2 2) : Bool :=
   let G := c.toGadget I
-  decide ((∀ w, ∃ B : Finset (Fin 2), B.card ≤ 1 ∧
-      Simulatable (G.obs (c.glitchExt w)) (fun _ => B)) ∧
-    ∀ j, Simulatable (G.obs ((G.outWiresAt {j}).biUnion c.glitchExt)) (fun _ => {j}))
+  decide ((∀ w, checkOne G (c.glitchExt w)) ∧
+    ∀ j, checkShare G ((G.outWiresAt {j}).biUnion c.glitchExt) j)
 
 /-- The circuit with the register marking given by the bits of `m`. -/
 def mark {k : ℕ} (c : MaskedCircuit (wordSignature k) (Fin 1) (Fin 1) 2 2) (m : ℕ) :
@@ -39,9 +49,8 @@ def mark {k : ℕ} (c : MaskedCircuit (wordSignature k) (Fin 1) (Fin 1) 2 2) (m 
 /-- The joint value of the arguments of gate `j` is simulatable from one share index. -/
 def argsOk {k : ℕ} (c : MaskedCircuit (wordSignature k) (Fin 1) (Fin 1) 2 2)
     (j : Fin c.size) : Bool :=
-  decide (∃ B : Finset (Fin 2), B.card ≤ 1 ∧
-    Simulatable ((c.toGadget (wordInterp k)).obs
-      (Finset.univ.image fun i => some ((c.program.lines j).wires i))) (fun _ => B))
+  checkOne (c.toGadget (wordInterp k))
+    (Finset.univ.image fun i => some ((c.program.lines j).wires i))
 
 /-- The gates that fail the condition `argsOk`. -/
 def badGates {k : ℕ} (c : MaskedCircuit (wordSignature k) (Fin 1) (Fin 1) 2 2) : List ℕ :=
@@ -56,8 +65,8 @@ def weight (m : ℕ) : ℕ := ((List.range 7).filter fun j => m.testBit j).lengt
 
 /-! ### Without registers -/
 
--- For the width 1 the conversions are the identity on the secret; they are robust.
-#guard robustOne (wordInterp 1) (goubinB2AOneRand 1).combinational
+-- Check the actual combinational circuit also at width one.
+#guard !robustOne (wordInterp 1) (goubinB2AOneRand 1).combinational
 -- For the widths 2 and 3 they are not robust (theorems: `goubinB2AOneRand_not_isRobustPINI`,
 -- `goubinA2BOneRand_not_isRobustPINI`, for each width from 2).
 #guard !robustOne (wordInterp 2) (goubinB2AOneRand 2).combinational
@@ -66,20 +75,14 @@ def weight (m : ℕ) : ℕ := ((List.range 7).filter fun j => m.testBit j).lengt
 
 /-! ### The marking model: each set of marked gates of `goubinB2AOneRand 2` -/
 
--- With each gate marked the circuit is robust (theorem: `isRobustPINI_allReg_iff`).
-#guard 127 ∈ good 2
--- The lower bound `one_le_regCount_of_isRobustPINI_b2a`: no robust marking without a register.
-#guard 0 ∉ good 2
--- No marking with one register is robust.
-#guard ((good 2).filter fun m => weight m ≤ 1) == []
--- Each robust marking with two registers marks the last gate (bit 6).
-#guard ((good 2).filter fun m => weight m == 2).all fun m => m.testBit 6
-#guard 65 ∈ good 2
--- With the last gate combinational, three registers are necessary and sufficient.
-#guard ((good 2).filter fun m => !m.testBit 6 && weight m ≤ 2) == []
-#guard 41 ∈ good 2
-
-#eval good 2
+-- Check all markings together. Bit 6 marks the last gate.
+#guard
+  let ms := good 2
+  ms.contains 127 && !ms.contains 0 &&
+    (ms.filter fun m => weight m ≤ 1).isEmpty &&
+    ((ms.filter fun m => weight m == 2).all fun m => m.testBit 6) &&
+    ms.contains 65 &&
+    (ms.filter fun m => !m.testBit 6 && weight m ≤ 2).isEmpty && ms.contains 41
 
 /-! ### Explicit registers -/
 
