@@ -21,7 +21,8 @@ For arbitrary conversions with the hypotheses "is `t`-PINI" and "implements the 
   is a Boolean sharing of `x + y`.
 * `convAdder_isPINI`: the network is `t`-PINI.
 * `convAdder_isProbingSecure`: with `n + 1` shares it is `t`-probing secure for `t ≤ n`.
-* `convAdder_gates`, `convAdder_rands`, `convAdder_card_rand`: the cost.
+* `convAdder_gates` and `convAdder_rands` sum the declared costs. The cardinality theorem
+  `convAdder_card_rand` assumes `B.RandOk` and `A.RandOk`.
 
 Instances: `coronCgvAdder_*` (each share count, order `n - 1`) and `goubinAdder_*` (two shares,
 `5 * k + 21` gates for `1 ≤ k` and three random words).
@@ -91,8 +92,8 @@ theorem convAdder_cells_isPINI {B A : Conv n k} {t : ℕ} (hB : IsPINI B.gadget 
   · exact addCell_isPINI n k t
   · exact hA
 
-/-- **Security.** The adder is `t`-PINI if the two conversions are `t`-PINI. The probes are all
-wires of the four cells. -/
+/-- **Security.** The adder is `t`-PINI if the two conversions are `t`-PINI.
+Probes cover the network inputs and all wires of the four cells. -/
 theorem convAdder_isPINI {B A : Conv n k} {t : ℕ} (hB : IsPINI B.gadget t)
     (hA : IsPINI A.gadget t) : IsPINI ((convAdder B A).gadget adderOut) t :=
   (convAdder B A).isPINI_gadget (convAdder_cells_isPINI hB hA) adderOut
@@ -115,7 +116,7 @@ theorem convAdder_rands (B A : Conv n k) : (convAdder B A).rands = 2 * B.rands +
   change 0 + B.rands + B.rands + 0 + A.rands = _
   omega
 
-/-- **Cost.** The size of the random space of the adder. -/
+/-- **Cost.** The adder tape cardinality when both conversions satisfy `RandOk`. -/
 theorem convAdder_card_rand {B A : Conv n k} (hB : B.RandOk) (hA : A.RandOk) :
     Fintype.card (convAdder B A).toNetwork.Rand = (2 ^ k) ^ (2 * B.rands + A.rands) := by
   rw [← convAdder_rands]
@@ -177,7 +178,7 @@ theorem goubinAdder_isProbingSecure (k : ℕ) :
     IsProbingSecure ((goubinAdder k).gadget adderOut) (xorEncoding 2 k) 1 :=
   convAdder_isProbingSecure le_rfl (Conv.goubinB2A_isPINI k 1) (Conv.goubinA2B_isPINI k 1)
 
-/-- The two-share adder has `5 * k + 21` gates: `7 + 7 + 2 + (5 * k + 5)`. -/
+/-- The two-share adder has `5 * k + 21` gates for `1 ≤ k`. At width zero it has 26 gates. -/
 theorem goubinAdder_gates (k : ℕ) (hk : 1 ≤ k) : (goubinAdder k).gates = 5 * k + 21 := by
   rw [convAdder_gates, Conv.goubinB2A_gates, Conv.goubinA2B_gates k hk]
   omega

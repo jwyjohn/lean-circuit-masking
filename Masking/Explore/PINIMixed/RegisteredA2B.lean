@@ -67,8 +67,8 @@ theorem advance (i : ℕ) (u : Run k 4) :
 def terms (i : ℕ) (u : Run k 4) : Fin 4 → BitVec k :=
   ![cross u, correction u, termX i u, termY i u]
 
-/-- The joint observation of all four registers is uniform. Its XOR determines
-the first random word. Three individual terms then determine the other words. -/
+/-- Couple the four registers at index 0. At fixed inputs and step their XOR
+determines the first random word. Three terms then determine the other words. -/
 theorem matchTerms (i : ℕ) : Matches (fun u v : Run k 4 => terms i u = terms i v) 0 := by
   apply matchTuple
   intro x y a b e
@@ -107,7 +107,7 @@ theorem safeCross : Safe (view 0 yMask : Scope k 4) :=
 theorem matchCarry (i : ℕ) (j : Fin 2) : Matches (view j (z i) : Scope k 4) j :=
   matchMask (fun x y => goubinU x y i) j
 
-/-- The loop keeps two fixed wires and one registered carry wire. -/
+/-- The loop keeps two fixed wires and the current masked carry. -/
 structure State (k g q D i d : ℕ) where
   /-- The current prefix. -/
   block : Block k 4 g q D
@@ -115,7 +115,7 @@ structure State (k g q D i d : ℕ) where
   y : Pin block yMask 1 (same yMask)
   /-- XOR of the two fixed registered terms. -/
   base : Pin block (fun u => cross u ^^^ correction u) 2 fixed
-  /-- Masked carry. -/
+  /-- The first random input at step zero and a registered value after each update. -/
   carry : Pin block (z i) d (same (z i))
 
 /-- Compute the two fixed terms once. The initial masked carry is the first random word. -/
@@ -191,7 +191,8 @@ def loop (k D : ℕ) : (m : ℕ) → 2 * m + 3 ≤ D →
     rw [e, Nat.mul_succ 11 (m+1), Nat.mul_succ 3 (m+1), ← Nat.add_assoc, ← Nat.add_assoc]
     exact step (loop k D m (by omega)) (by omega)
 
-/-- The final XOR with share 0 completes the Boolean sharing. -/
+/-- Apply `m + 1` carry updates and XOR the result with share 0.
+The outputs encode the sum for `k ≤ m + 2`. -/
 def design (k m : ℕ) :
     Design k 4 (14 + 11 * (m+1) + 1) (3 + 3 * (m+1)) (2 * m + 3)
       (fun u => u.x ^^^ z (m+1) u) yMask := by

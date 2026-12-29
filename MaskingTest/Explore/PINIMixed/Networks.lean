@@ -11,9 +11,8 @@ The compiled checks compare the closed cost formulas with the network counts on 
 parameters. The kernel examples also instantiate the circuit construction and the change
 of share count.
 
-The last part examines the adder `Masking.secAdd` of the library with the fast checker
-`Masking.FastCheck.fastIsPINI`. The checker has a proof (`Masking.FastCheck.fastIsPINI_iff`), but
-the results here are evaluations of compiled code.
+The compiled checks for `Masking.secAdd` use `Masking.fastIsPINI`.
+The specification is `Masking.fastIsPINI_iff`.
 -/
 
 namespace MaskingTest.PINIMixed

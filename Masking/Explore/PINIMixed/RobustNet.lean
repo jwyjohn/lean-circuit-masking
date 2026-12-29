@@ -11,8 +11,8 @@ public import Masking.Explore.PINIMixed.Arx
 # Glitch propagation through a network with shared intermediate results
 
 Appending a cell retains all old sharings. Each input of the cell selects a sharing
-of the preceding network. The extended probe at that input includes the extended
-probe of the selected output. Several inputs may select the same sharing.
+of the preceding network. Extended probes follow marked input wires to their
+selected outputs. Several inputs may select the same sharing.
 -/
 
 @[expose] public section
@@ -57,13 +57,13 @@ theorem robustAppend {ι κ α β : Type*} {n : ℕ} {V R₁ R₂ W₁ W₂ : Ty
 
 variable {n k : ℕ} {ι κ : Type}
 
-/-- Glitch information for one typed cell. The input map identifies edges into the cell. -/
+/-- Glitch information for one typed cell. Only marked inputs extend into earlier cells. -/
 structure RCell (C : MCell n k) where
   /-- Local extension of each probe. -/
   ext : C.cell.Wire → Finset C.cell.Wire
   /-- Input shares that can transmit glitches. -/
   src : C.cell.Wire → Option (C.cell.In × Fin n)
-  /-- Register count of the cell. -/
+  /-- Declared register count of the cell. -/
   regs : ℕ
   /-- Each extended probe determines the wire value. -/
   isExt : C.cell.gadget.IsExtension ext
@@ -72,11 +72,11 @@ structure RCell (C : MCell n k) where
   /-- Security for each order. -/
   secure : ∀ t, IsRobustPINI C.cell.gadget ext t
 
-/-- The extension and the register count accumulated along the network. -/
+/-- The network extension and a declared register count. -/
 structure RNet [DecidableEq ι] [Fintype κ] (N : MNet n k ι κ) where
-  /-- Extension through all cell boundaries. -/
+  /-- Extension of a probe in the network. -/
   ext : N.toNetwork.Wire → Finset N.toNetwork.Wire
-  /-- Sum of cell register counts. -/
+  /-- `RNet.nil` starts at zero and `RNet.snoc` adds the next cell's count. -/
   regs : ℕ
   /-- Each extended probe determines the wire value. -/
   isExt : N.toNetwork.toGadget.IsExtension ext

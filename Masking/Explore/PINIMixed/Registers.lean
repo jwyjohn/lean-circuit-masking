@@ -29,7 +29,8 @@ abbrev RegConversion (k : ℕ) :=
 /-- Give each register unit cost and every combinational operation zero cost. -/
 def regCost {k : ℕ} (op : RegOp (WordOp k)) : ℕ := if op.isReg then 1 else 0
 
-/-- The largest number of registers along a path to any gate. -/
+/-- The largest number of `RegOp.reg` operations on a path to any gate.
+`withRegs` makes the circuit's register marks agree with these operations. -/
 def latency {k : ℕ} (c : RegConversion k) : ℕ := c.depth regCost
 
 namespace Registered

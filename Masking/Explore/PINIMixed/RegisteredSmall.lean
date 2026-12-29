@@ -10,8 +10,8 @@ public import Masking.Explore.PINIMixed.RegisteredB2A
 # The registered one-word conversion at small widths
 
 Four sets cover all extended probes. The last set consists of two registers.
-At widths at most two, the first input share and one of these registers
-determine the other register. The first register is uniform.
+At fixed inputs the register at gate 8 is uniform. For widths at most two,
+this register and the first input share determine the register at gate 5.
 -/
 
 @[expose] public section

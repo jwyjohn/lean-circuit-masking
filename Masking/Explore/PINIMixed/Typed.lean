@@ -34,7 +34,8 @@ adds a typing: each sharing of a network has a domain, `Dom.bool` or `Dom.arith`
   `MNet.eval`. Each sharing decodes with the encoding of its domain.
 * `Masking.PINIMixed.MNet.isProbingSecureWith`: a network of `n`-PINI cells with `n + 1` shares
   is `n`-probing secure, for each assignment of domains to the network inputs.
-* `Masking.PINIMixed.MNet.card_rand`: the size of the random space is `(2 ^ k) ^ N.rands`.
+* `Masking.PINIMixed.MNet.card_rand`: if each cell satisfies `RandOk`, the random space has
+  `(2 ^ k) ^ N.rands` elements.
 -/
 
 @[expose] public section
@@ -177,8 +178,8 @@ def IsPINI (C : MCell n k) (t : ℕ) : Prop := C.cell.IsPINI t
 def Correct (C : MCell n k) : Prop :=
   ImplementsWith C.cell.gadget (fun a => (C.dIn a).enc n k) (fun b => (C.dOut b).enc n k) C.fn
 
-/-- The declared number of random words is correct: the random space of the cell has
-`(2 ^ k) ^ rands` elements. -/
+/-- The tape cardinality agrees with the declared count. At width zero all counts
+give the same cardinality. -/
 def RandOk (C : MCell n k) : Prop := Fintype.card C.cell.Rand = (2 ^ k) ^ C.rands
 
 instance IsPINI.decidable (C : MCell n k) (t : ℕ) : Decidable (C.IsPINI t) :=
@@ -262,8 +263,7 @@ def rands : {κ : Type} → MNet n k ι κ → ℕ
   | _, .nil => 0
   | _, .snoc N C _ => N.rands + C.rands
 
-/-- The gadget of a typed network with the output sharings `g`. All wires of all cells stay
-wires of this gadget. -/
+/-- The gadget with output sharings `g` retains the input shares and all cell wires. -/
 abbrev gadget (N : MNet n k ι κ) (g : μ → κ) :
     Gadget ι μ n n (BitVec k) N.toNetwork.Rand N.toNetwork.Wire :=
   N.toNetwork.select g
@@ -373,7 +373,7 @@ theorem implementsWith_gadget (dι : ι → Dom) (N : MNet n k ι κ) (hT : N.We
   fun x r m => N.implementsWith dι hT h x r (g m)
 
 /-- **Probing security.** A typed network of `t`-PINI cells with `n + 1` shares and `t ≤ n` is
-`t`-probing secure. The probes are all wires of all cells. Each network input can have its own
+`t`-probing secure. Probes cover network inputs and all cell wires. Each input can have its own
 domain. The statement needs no typing of the cells. -/
 theorem isProbingSecureWith [Fintype ι] [DecidableEq ι] [Fintype κ] {n : ℕ}
     (N : MNet (n + 1) k ι κ) {t : ℕ} (ht : t ≤ n) (h : ∀ C ∈ N.cells, C.IsPINI t)

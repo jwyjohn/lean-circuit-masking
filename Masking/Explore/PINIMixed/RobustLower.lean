@@ -23,11 +23,11 @@ form.
 
 * `Masking.PINIMixed.mem_glitchWire_of_no_reg`: in a program without registers, each stable
   signal of each cone is a program input.
-* `Masking.PINIMixed.output_local_of_isRobustPINI`: a glitch-robust 1-PINI circuit without
-  registers computes output share `j` from the input shares with the index `j` and the random
-  values.
+* `Masking.PINIMixed.output_local_of_isRobustPINI`: for a finite nontrivial value type,
+  a glitch-robust 1-PINI circuit without registers computes output share `j` from the
+  input shares with index `j` and the common tape.
 * `Masking.PINIMixed.not_implements_b2a_of_local`, `not_implements_a2b_of_local`: a gadget with
-  this locality is not a correct conversion for `n ≥ 2` shares and `k ≥ 2` bits.
+  this locality and a nonempty tape type cannot convert `n ≥ 2` shares of `k ≥ 2` bits.
 * `Masking.PINIMixed.one_le_regCount_of_isRobustPINI_b2a`, `one_le_regCount_of_isRobustPINI_a2b`:
   **a lower bound.** Each correct glitch-robust 1-PINI conversion with `n ≥ 2` and `k ≥ 2` has at
   least one register. The statement holds for each gate basis and each number of random values.
@@ -35,8 +35,7 @@ form.
   `goubinA2BOneRand_not_isRobustPINI`: the two-share conversions with one random word, as
   circuits without registers, are not glitch-robust 1-PINI for `k ≥ 2`.
 * `Masking.PINIMixed.IsRobustPINI.simulatable_args`: in a glitch-robust 1-PINI circuit, the
-  joint value of the arguments of each combinational gate is simulatable from one share index.
-  This is the obstruction for a placement of registers in a fixed netlist.
+  arguments of each combinational gate are jointly simulatable from at most one share index.
 -/
 
 @[expose] public section
@@ -224,8 +223,8 @@ private theorem local_exchange {G : Gadget (Fin 1) (Fin 1) n n (BitVec k) R W}
     exact ⟨hloc j _ _ r fun _ => by simp [twoWords, hj],
       hloc j _ _ r fun _ => by simp [twoWords, hj]⟩
 
-/-- A gadget that computes output share `j` from the input shares with the index `j` and the
-random values is not a Boolean to arithmetic conversion, for `n ≥ 2` shares of `k ≥ 2` bits. -/
+/-- With a nonempty tape type, locality at each index excludes Boolean to arithmetic
+conversion for `n ≥ 2` shares of `k ≥ 2` bits. -/
 theorem not_implements_b2a_of_local [Nonempty R]
     {G : Gadget (Fin 1) (Fin 1) n n (BitVec k) R W} (hn : 2 ≤ n) (hk : 2 ≤ k)
     (hloc : ∀ (j : Fin n) (x x' : Fin 1 → Fin n → BitVec k) (r : R),
@@ -253,8 +252,8 @@ theorem not_implements_b2a_of_local [Nonempty R]
   rw [e₁, e₂, e₃, e₄, add_zero] at hsum
   exact one_add_one_ne_zero hk hsum.symm
 
-/-- A gadget that computes output share `j` from the input shares with the index `j` and the
-random values is not an arithmetic to Boolean conversion, for `n ≥ 2` shares of `k ≥ 2` bits. -/
+/-- With a nonempty tape type, locality at each index excludes arithmetic to Boolean
+conversion for `n ≥ 2` shares of `k ≥ 2` bits. -/
 theorem not_implements_a2b_of_local [Nonempty R]
     {G : Gadget (Fin 1) (Fin 1) n n (BitVec k) R W} (hn : 2 ≤ n) (hk : 2 ≤ k)
     (hloc : ∀ (j : Fin n) (x x' : Fin 1 → Fin n → BitVec k) (r : R),
@@ -370,10 +369,9 @@ section Args
 
 variable {σ : Signature.{0}} {ι κ : Type*} {n : ℕ} {V : Type*}
 
-/-- In a glitch-robust 1-PINI circuit, the joint value of the arguments of each combinational
-gate is simulatable from one share index. A probe on the gate observes the cones of all its
-arguments, and the cone of a wire determines the value of the wire. Thus no placement of
-registers on other wires can repair a gate with arguments that fail this condition. -/
+/-- In the given glitch-robust 1-PINI circuit, the arguments of each combinational gate
+are jointly simulatable from at most one share index. A probe on the gate observes
+the cones of all its arguments. Each cone determines its wire value. -/
 theorem IsRobustPINI.simulatable_args [Inhabited V] [Fintype V] [DecidableEq V] [Fintype κ]
     {c : RegisterCircuit σ ι κ n n} {I : Interpretation σ V}
     (h : IsRobustPINI (c.toGadget I) c.glitchExt 1) (j : Fin c.size) (hj : c.isReg j = false) :

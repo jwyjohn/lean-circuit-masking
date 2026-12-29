@@ -284,6 +284,14 @@ public import Masking.Explore.PINIMixed.RegisteredSmall
 public import Masking.Explore.PINIMixed.RobustNet
 public import Masking.Explore.PINIMixed.RegisteredAdder
 public import Masking.Explore.PINIMixed.RegisteredArx
+public import Masking.Explore.PINIMixed.Joined
+public import Masking.Explore.PINIMixed.DirectRounds
+public import Masking.Explore.PINIMixed.TwoCosts
+public import Masking.Explore.PINIMixed.PrefixCosts
+public import Masking.Explore.PINIMixed.Sums
+public import Masking.Explore.PINIMixed.SumCosts
+public import Masking.Explore.PINIMixed.BitCoupling
+public import Masking.Explore.PINIMixed.BitRegisters
 
 /-!
 # Masking
