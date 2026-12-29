@@ -10,8 +10,9 @@ public import Masking.Explore.PINIJoined.Compact
 # Simulation of pair masks in the surrounding program
 
 Each internal probe reserves one row. A gate reserves its own row and
-a random port reserves its first endpoint. A row outside the reserved
-rows and the requested outputs permits a change of masks that matches
+a random port reserves its first endpoint. For regional probes with
+`P.card + O.card < n`, a row outside the reserved rows and requested
+outputs exists. This row permits a change of masks that matches
 all requested outputs. The change fixes every reserved row.
 -/
 

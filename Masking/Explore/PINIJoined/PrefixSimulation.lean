@@ -10,7 +10,9 @@ public import Masking.Explore.PINIJoined.Prefix
 # Separate input indices for the prefix circuit
 
 The loop has two outputs. The proof counts requests for propagate and
-generate indices separately. The last generate update requests propagate
+generate indices separately. Regional probes must satisfy both strict
+bounds `P.card + U.card < n` and `P.card + V.card < n`.
+The last generate update requests propagate
 shares only for internal probes. The final XOR also requests the initial
 propagate shares at the selected output positions.
 -/
@@ -23,9 +25,8 @@ open Cslib.Circuits Word BCZ Coron CGV PINIConv PINIConv.KS
 
 variable {k N base n : ℕ} {z o : WireId}
 
-/-- The loop accepts separate budgets for the two sets of requested outputs.
-Each budget includes every internal probe. The input requests for each
-sharing fit the corresponding budget. -/
+/-- For regional probes with `P.card + U.card < n` and `P.card + V.card < n`,
+the propagate and generate input requests fit their respective budgets. -/
 theorem ksLoop_transfer (m d : ℕ) (s : Word.State k N) (ps gs : List WireId)
     (hz : z < N + s.size) (ho : o < N + s.size)
     (vz : ∀ x, valAt s x z = 0) (vo : ∀ x, valAt s x o = BitVec.allOnes k)

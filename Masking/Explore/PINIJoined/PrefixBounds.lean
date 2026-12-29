@@ -10,8 +10,8 @@ public import Masking.Explore.PINIJoined.Comparison
 /-!
 # Gate and random word costs of PINI prefix addition
 
-Write R for the number of rounds. One operand refresh and the prefix
-products use exactly 3R random words per unordered pair of shares.
+Write R for the number of rounds. For `n,k ≥ 2`, one operand refresh
+and the prefix products use 3R random words per unordered pair of shares.
 The bounds use constants independent of both parameters.
 -/
 
@@ -21,13 +21,18 @@ namespace Masking.PINIJoined
 
 open PINIConv
 
+/-- The first round and the remaining rounds account for all rounds. -/
+theorem mul_ksRounds (a k : ℕ) : a * ksRounds k = a + (ksRounds k - 1) * a := by
+  rw [Nat.add_comm a, ← Nat.succ_mul, Nat.succ_eq_add_one,
+    Nat.sub_add_cancel (one_le_ksRounds k), Nat.mul_comm]
+
 /-- If either parameter is at most one, the operation is share-wise. -/
 theorem ksPiniAdd_cost_small (n k : ℕ) (h : k ≤ 1 ∨ n ≤ 1) :
     (ksPiniAdd n k).size = n ∧ (ksPiniAdd n k).randCount = 0 := by
   rw [ksPiniAdd, ite_eq_left h]
   exact piniAdd_cost_small n k h
 
-/-- Exact cost including the operand refresh and both constants. -/
+/-- For `n,k ≥ 2`, the cost includes the operand refresh and both constants. -/
 theorem ksPiniAdd_cost (n k : ℕ) (hn : 2 ≤ n) (hk : 2 ≤ k) :
     (ksPiniAdd n k).size = 7 * n ^ 2 + 2 + (ksRounds k - 1) * (9 * n ^ 2 - 3 * n) ∧
     (ksPiniAdd n k).randCount = 3 * ksRounds k * (n * (n - 1) / 2) := by

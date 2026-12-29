@@ -12,8 +12,8 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # Random word savings for prefix addition at three to five shares
 
-Use the two-word refresh for three shares and the ring refresh for
-four and five shares. The compact core stays the same.
+At widths of at least two bits, use the two-word refresh for three shares
+and the ring refresh for four and five shares. The compact core stays the same.
 -/
 
 @[expose] public section
@@ -53,9 +53,9 @@ private theorem short_refresh (n k : ℕ) (hn : 3 ≤ n) (hu : n ≤ 5) :
       (ringRefresh_five_buildOk k), ring_complete 5 k, ring_id (ringRefresh_five_implements k),
       ringRefresh_five_isSNI k, by rw [ringRefresh_five_size]; rfl, rfl⟩
 
-/-- At three, four and five shares, a shorter operand refresh saves one,
-two and five words respectively. Each saved word also saves two gates.
-The same circuit satisfies PINI at every order. -/
+/-- For `k ≥ 2` there is an adder saving one, two or five words at three,
+four or five shares respectively. It saves two gates per saved word and
+satisfies PINI at every order. -/
 theorem compactAdd_save_words (n k : ℕ) (hn : 3 ≤ n) (hu : n ≤ 5) (hk : 2 ≤ k) :
     let d := if n = 3 then 1 else if n = 4 then 2 else 5
     ∃ c : MaskedCircuit (wordSignature k) (Fin 2) (Fin 1) n n,

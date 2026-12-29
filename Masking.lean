@@ -341,6 +341,19 @@ public import Masking.Explore.PINIConv.RefreshLoop
 public import Masking.Explore.PINIConv.RefreshAdd
 public import Masking.Explore.PINIConv.RefreshConversions
 public import Masking.Explore.PINIConv.RecSampling
+public import Masking.Explore.PINIJoined.JoinedGates
+public import Masking.Explore.PINIJoined.PrefixCells
+public import Masking.Explore.PINIJoined.TwoWidths
+public import Masking.Explore.PINIJoined.ConversionCosts
+public import Masking.Explore.PINIJoined.SumWidths
+public import Masking.Explore.PINIJoined.BestPaths
+public import Masking.Explore.PINIJoined.PathGrowth
+public import Masking.Explore.PINIJoined.FixedLength
+public import Masking.Explore.PINIJoined.Pareto
+public import Masking.Explore.PINIJoined.TwoBitPath
+public import Masking.Explore.PINIJoined.Layout
+public import Masking.Explore.PINIJoined.Realized
+public import Masking.Explore.PINIJoined.Combined
 
 /-!
 # Masking

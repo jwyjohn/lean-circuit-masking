@@ -9,8 +9,8 @@ public import Masking.Explore.PINIJoined.PrefixSimulation
 /-!
 # PINI for prefix addition
 
-Any correct SNI refresh of the first operand suffices. The adder keeps
-the second sharing unchanged until the prefix computation starts.
+A well-formed XOR identity refresh with SNI at order `n - 1` suffices
+on the first operand. The second sharing passes through unchanged.
 -/
 
 @[expose] public section
@@ -28,7 +28,8 @@ variable {n k : ℕ} (c : MaskedCircuit (wordSignature k) (Fin 1) (Fin 1) n n)
 theorem prefixAfter_wellFormed : (prefixAfter c h).WellFormed :=
   seqCircuit_wellFormed _ _ _ (ksSecAdd_wellFormed n k)
 
-/-- The composition keeps all input shares and random ports. -/
+/-- If the well-formed first stage covers all its shares and random words,
+the composition covers every input share and declared random word. -/
 theorem prefixAfter_complete (hc : c.Complete) : (prefixAfter c h).Complete :=
   seqCircuit_complete _ _ _ (onFirst_complete hc)
 

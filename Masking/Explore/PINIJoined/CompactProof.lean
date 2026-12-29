@@ -131,7 +131,8 @@ theorem compactCore_separateIndices (n k : ℕ) :
   obtain ⟨zs, t, et, ht, _, lz, _, sim⟩ := compact_run n k
   exact separateIndices_of_transfer (compactBody n k) et lz ht sim
 
-/-- The core uses two multiplications per full round and two outside the loop. -/
+/-- The core uses one initial product, two products per full round and
+one product in the final generate update. -/
 theorem compactCore_cost (n k : ℕ) :
     (compactCore n k).size = 6 * n ^ 2 + n + (ksRounds k - 1) * (7 * n ^ 2 - 2 * n) ∧
     (compactCore n k).randCount = (3 * ksRounds k - 1) * (n * (n - 1) / 2) := by
@@ -227,7 +228,8 @@ theorem compactAdd_cost (n k : ℕ) (hn : 2 ≤ n) (hk : 2 ≤ k) :
   have : n ≤ n ^ 2 := Nat.le_self_pow (by decide) _
   omega
 
-/-- Two constants disappear. Each full round saves `2 * n ^ 2 - n` gates. -/
+/-- For `n,k ≥ 2`, the compact adder saves two constants and
+`2 * n ^ 2 - n` gates per full round. -/
 theorem compactAdd_savings (n k : ℕ) (hn : 2 ≤ n) (hk : 2 ≤ k) :
     (ksPiniAdd n k).size =
       (compactAdd n k).size + 2 + (ksRounds k - 1) * (2 * n ^ 2 - n) := by

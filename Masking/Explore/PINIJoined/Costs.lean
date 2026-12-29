@@ -47,6 +47,11 @@ theorem isLeast_randCount_isPINIB2A (hk : 2 ≤ k) :
     IsLeast {r | ∃ c : A2BCircuit k, IsPINIB2A c ∧ c.randCount = r} 1 :=
   b2a_minimum_of_one_word hk (isPINIB2A_oneWordB2A k) (oneWordB2A_randCount k)
 
+/-- The one-word Goubin A2B belongs to the gate and tape comparison class at every width. -/
+theorem isPINIA2B_goubinA2BOneRand (k : ℕ) : IsPINIA2B (goubinA2BOneRand k) :=
+  ⟨MaskedCircuit.wellFormed_of_buildOk _ _ _ _ _ _ (goubinA2BOneRand_buildOk k),
+    goubinA2BOneRand_implements k, goubinA2BOneRand_isPINI k 1⟩
+
 /-- At width at least two, the one-word Goubin A2B attains the minimum. -/
 theorem isLeast_randCount_isPINIA2B (hk : 2 ≤ k) :
     IsLeast {r | ∃ c : A2BCircuit k, IsPINIA2B c ∧ c.randCount = r} 1 :=
