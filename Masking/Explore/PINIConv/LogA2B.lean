@@ -102,7 +102,7 @@ def logA2B (k : ℕ) : A2BCircuit k :=
 theorem logA2B_wellFormed (k : ℕ) : (logA2B k).WellFormed :=
   seqCircuit_wellFormed _ _ _ (MaskedCircuit.wellFormed_of_buildOk _ _ _ _ _ _ (ksA2B_buildOk k))
 
-/-- The second part reads each of its random values. -/
+/-- Each declared random word of the second part has a program input. -/
 theorem ksA2B_readsRands (k : ℕ) : ReadsRands (ksA2B k) :=
   readsRands_build 1 2 2 1 3 (ksA2BBody k)
 

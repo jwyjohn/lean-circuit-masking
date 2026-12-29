@@ -11,9 +11,10 @@ public import Masking.Complexity.Asymptotics
 /-!
 # Exact cost and growth of the prefix conversion
 
-The conversion makes one Boolean sharing per arithmetic share. Each addition uses
-the initial zero gate of the conversion. For two or more shares the gate count and
-the random word count both grow logarithmically with the word width.
+The conversion makes one Boolean sharing per arithmetic share. It supplies a
+single zero wire to the resharings and additions. An addition uses it in the
+constant sharing when `n ≥ 2` and `k ≥ 4`. For two or more shares the gate
+count and the random word count both grow logarithmically with the word width.
 -/
 
 @[expose] public section

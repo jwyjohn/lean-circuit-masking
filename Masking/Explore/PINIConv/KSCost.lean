@@ -64,7 +64,7 @@ theorem ksSecAdd_xorNonlinearCount (n k : ℕ) :
   rw [ksAddAnds, show 3 * ksRounds k - 1 = 2 + (ksRounds k - 1) * 3 by omega]
   ring
 
-/-- The gate count is quadratic in the share count and logarithmic in the width. -/
+/-- For `1 ≤ n` the gate count is at most `9 * n ^ 2 * (Nat.clog 2 k + 1)`. -/
 theorem ksSecAdd_size_le (n k : ℕ) (hn : 1 ≤ n) :
     (ksSecAdd n k).size ≤ 9 * n ^ 2 * (Nat.clog 2 k + 1) := by
   have h₁ : n ≤ n ^ 2 := Nat.le_self_pow (by decide) n

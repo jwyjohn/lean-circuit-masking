@@ -9,7 +9,7 @@ public import Masking.Explore.PINIConv.LogA2B
 public import Masking.Gadgets.Goubin
 
 /-!
-# A two-share B2A that is 1-PINI and reads its random word only through `r <<< 1`
+# Two-share 1-PINI B2A with mask `r <<< 1`
 
 A 1-SNI conversion with two shares needs a uniform word of `k` bits
 (`Masking.MixedPINI.two_pow_dvd_card_of_isSNI_b2a`). For 1-PINI the output share `j` can depend
@@ -17,14 +17,17 @@ on the input share `j`. Thus the lowest bit of the mask is not necessary: the lo
 second Boolean share can stay in the second arithmetic share.
 
 The circuit `Masking.PINIConv.evenB2A k` has 22 gates and one random word `r`. The first gate is
-`γ = r <<< 1`. The gates depend on at most `k - 1` random bits. Input wire 2 exposes the entire
+`γ = r <<< 1`. At positive width the gates depend on exactly `k - 1` random bits.
+The first gate records all these bits. Input wire 2 exposes the entire
 word to a probe. The outputs are
 `(a ^^^ b) - (b ^^^ γ)` and `b ^^^ γ`. These are the outputs of `Masking.goubinB2AOneRand` with the
 even mask `γ`.
 
 The tape contains one full word. The list `evenB2AFns` and the theorem `evenB2A_values`
 identify the random input and the gates. At positive width the highest random bit has
-no effect on gate values.
+no effect on gate values. The indexed statement is `evenB2A_except_input` in
+`Contracts.lean`. This project derived the shifted circuit from Goubin's method.
+The project did not compare the full wire list with published implementations.
 
 The evaluations of `goubinB2AOneRand` with an even mask at widths 2 and 3 fail 1-PINI.
 At positive width the wire `(a ^^^ γ) ^^^ b` has the lowest bit of the secret.

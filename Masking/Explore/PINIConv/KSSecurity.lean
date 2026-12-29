@@ -9,9 +9,10 @@ public import Masking.Explore.PINIConv.KSRound
 /-!
 # Non-interference of the prefix adder
 
-The induction includes the final generate update. For any number of rounds, only
-internal probes request propagate shares. The final XOR also uses the original
-propagate shares. Each requested output then costs at most one share of each input.
+Parameter `R` gives `max R 1` rounds. For probes `P` in the region and output
+requests `O` with `P.card + O.card < n`, the loop and final generate update need
+at most `P.card` propagate shares. The final XOR also uses the original propagate
+shares. The complete adder needs at most `P.card + O.card` shares of each input.
 -/
 
 @[expose] public section
@@ -134,8 +135,8 @@ private theorem prepend_constant {s u t : Word.State k N} {r : ℕ} {P Q R A B :
         rw [hu.old _ _ hj', hu.old _ _ hj', hxy j e]
   exact (join tr ht cover Finset.Subset.rfl).cast (Nat.zero_add _)
 
-/-- Simulation inside an arbitrary surrounding builder. The two inputs each need
-at most one share per probe or requested output. -/
+/-- For probes in the adder region with `P.card + O.card < n`, the simulator
+requests at most `P.card + O.card` shares of each operand. -/
 theorem sim_add (R : ℕ) (s : Word.State k N) (xs ys : List WireId)
     (hz : z < N + s.size) (vz : ∀ x, valAt s x z = 0)
     (hx : Known base s xs) (hy : Known base s ys) (lx : xs.length = n) (ly : ys.length = n)
@@ -193,7 +194,8 @@ theorem sim_add (R : ℕ) (s : Word.State k N) (xs ys : List WireId)
 
 end KS
 
-/-- The adder satisfies non-interference independently of the chosen round count. -/
+/-- The adder satisfies NI at order `n - 1` for every parameter `R`,
+including zero, which runs one round. -/
 theorem ksAdd_isNI (n k R : ℕ) :
     IsNI ((ksAdd n k R).toGadget (wordInterp k)) (n - 1) := by
   by_cases hn : n = 0

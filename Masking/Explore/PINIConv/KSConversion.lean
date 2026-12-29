@@ -11,10 +11,11 @@ public import Masking.Security.MixedPINI.Conversions
 /-!
 # Arithmetic to Boolean conversion with prefix addition
 
-Each arithmetic input share gets a fresh Boolean sharing. The adder simulator requests
-at most one share of each operand per probe or selected output. A resharing simulator
-only needs the arithmetic input if its own region contains a probe. This gives the
-strong non-interference budget for the chain.
+Each arithmetic input share gets a fresh Boolean sharing. For probes `P` in
+the region and output requests `O` with `P.card + O.card < n`, the adder
+simulator requests at most `P.card + O.card` shares of each operand. Under
+the same budget a resharing needs its arithmetic input only if its region
+contains a probe. This gives SNI at order `n - 1` for the chain.
 -/
 
 @[expose] public section
@@ -112,6 +113,25 @@ private theorem add_all (s : Word.State k N) (rest acc : List WireId) (hz : z < 
     · rw [Finset.union_left_comm]
     · rw [List.length_cons, Nat.succ_mul rest.length]
       omega
+
+/-- Add `n` mask words to a Boolean accumulator. Below the share count,
+only probes in the fold can require mask words. -/
+theorem add_masks (s : Word.State k N) (rs xs : List WireId) (hz : z < N + s.size)
+    (vz : ∀ x, valAt s x z = 0) (hr : Known base s rs) (hx : Known base s xs)
+    (lr : rs.length = n) (lx : xs.length = n + 1)
+    (room : base + s.nextRand + n * (n + ksAddRand (n + 1) (ksRounds k)) ≤ N) :
+    ∃ ys t, ksAddAllM base z (n + 1) rs xs s = (ys, t) ∧
+      Step s t (n * (2 * n + ksAddGates (n + 1) (ksRounds k)))
+        (n * (n + ksAddRand (n + 1) (ksRounds k))) (n * ksAddAnds (n + 1) (ksRounds k)) ∧
+      Known base t ys ∧ ys.length = n + 1 ∧
+      (∀ x, total t ys x = total s xs x + (rs.map (valAt s x)).sum) ∧
+      ∀ (P : Finset WireId) (O : Finset (Fin (n + 1))), (∀ j ∈ P, Region base s t j) →
+        P.card + O.card < n + 1 → ∃ (C : Finset (Fin (n + 1))) (D : Finset WireId),
+          C.card ≤ P.card + O.card ∧ D.card ≤ P.card ∧ (∀ j ∈ D, j ∈ rs) ∧
+          Transfer base s t (n * (n + ksAddRand (n + 1) (ksRounds k)))
+            (pick xs C ∪ D) (P ∪ pick ys O) := by
+  subst n
+  exact add_all s rs xs hz vz hr hx lx room
 
 private theorem convert (s : Word.State k N) (a : WireId) (rest : List WireId) (hl : rest.length = n)
     (hz : z < N + s.size) (vz : ∀ x, valAt s x z = 0) (hx : Known base s (a :: rest))
@@ -226,7 +246,8 @@ theorem ksCgvA2B_wellFormed (n k : ℕ) : (ksCgvA2B n k).WellFormed :=
 theorem ksCgvA2B_complete (n k : ℕ) : (ksCgvA2B n k).Complete :=
   MaskedCircuit.complete_build _ _ _ _ _ _
 
-/-- The simulator uses at most one arithmetic input share per internal probe. -/
+/-- At order `n - 1` the simulator requests at most `P.card` arithmetic shares
+for the internal probes `P` and the allowed output requests. -/
 theorem ksCgvA2B_isSNI (n k : ℕ) :
     IsSNI ((ksCgvA2B n k).toGadget (wordInterp k)) (n - 1) := by
   cases n with

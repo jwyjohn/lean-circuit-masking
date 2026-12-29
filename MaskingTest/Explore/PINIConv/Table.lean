@@ -11,9 +11,7 @@ These checks are compiled evaluations (`#guard`). They are not proofs.
 
 * The secure additions `secAdd` and `secAddRipple` under PINI, two shares, `k = 1, 2`.
 * The circuit `logA2B 2`: gates, random words, correctness, 1-SNI, 1-PINI.
-* The costs of the PINI conversions with three shares: gates and random words of `coronB2A 3 k`,
-  `cgvA2B 3 k` and `bczB2A 3 k`, as data for the comparison with the lower bound of two random
-  words (`k ≥ 3`).
+* Gates and random words of `coronB2A 3 3`, `cgvA2B 3 3` and `bczB2A 3 3`.
 * The pair `b2aThenA2B 2 2` and the refresh before a conversion, two shares.
 -/
 
@@ -24,6 +22,7 @@ open Masking Masking.PINIConv Cslib.Circuits
 /-! ### The secure additions -/
 
 #guard !fastIsPINI (secAdd 2 1) 1
+#guard (secAdd 2 1).size == 13
 #guard !fastIsPINI (secAdd 2 2) 1
 #guard fastIsNI (secAdd 2 2) 1
 #guard fastIsPINI (secAddRipple 2 1) 1
@@ -37,12 +36,17 @@ open Masking Masking.PINIConv Cslib.Circuits
   (xorEncoding 2 2) fun s => s)
 #guard fastIsSNI (logA2B 2) 1
 #guard fastIsPINI (logA2B 2) 1
+#guard fastIsPINI (ksA2B 0) 1
+#guard fastIsPINI (ksA2B 1) 1
 #guard !fastIsPINI (ksA2B 2) 1
 
 /-! ### Three shares: the costs of the PINI conversions of the tree -/
 
 #guard ((coronB2A 3 3).size, (coronB2A 3 3).randCount) == (coronGates 3 + 1, coronRand 3)
 #guard ((cgvA2B 3 3).size, (cgvA2B 3 3).randCount) == (cgvA2BGates 3 3 + 1, cgvA2BRand 3 3)
+#guard ((coronB2A 3 3).size, (coronB2A 3 3).randCount) == (42, 11)
+#guard ((cgvA2B 3 3).size, (cgvA2B 3 3).randCount) == (175, 24)
+#guard ((bczB2A 3 3).size, (bczB2A 3 3).randCount) == (36, 7)
 #eval ((coronB2A 3 3).size, (coronB2A 3 3).randCount)
 #eval ((cgvA2B 3 3).size, (cgvA2B 3 3).randCount)
 #eval ((bczB2A 3 3).size, (bczB2A 3 3).randCount)

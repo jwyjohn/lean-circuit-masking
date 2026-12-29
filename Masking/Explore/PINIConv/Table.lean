@@ -21,7 +21,13 @@ public import Masking.Tools.FastCheck.Circuit
 
 ## The table
 
-Each line gives the conversion, the PINI result, and the cost theorem of the tree.
+The list covers the circuits and gadgets named here. The prefix circuits have
+their proofs in `KSConversion.lean`, `B2ASecurity.lean` and `B2ACost.lean`.
+
+* `ksB2A n k` has PINI at every order for each `n, k` by `ksB2A_isPINI`.
+  The costs are `ksB2AGates n k + 1` gates and `ksB2ARand n k` random words.
+* `ksCgvA2B n k` has PINI at every order for each `n, k` by `ksCgvA2B_isPINI`.
+  The costs are `ksCgvGates n k + 1` gates and `ksCgvRand n k` random words.
 
 * `coronB2A n k`: PINI for each order and each `n` (`coronB2A_isPINI`). Cost: `coronB2A_size`,
   `coronB2A_randCount`.
@@ -30,14 +36,18 @@ Each line gives the conversion, the PINI result, and the cost theorem of the tre
   steps. The standalone circuit has `3 * n ^ 2 * k + 1` gates for `k ≥ 1`
   (`secAdd_size`, `secAddGates_eq`).
 * `bczB2A n k`: PINI for each order, `1 ≤ n` (`Masking.bczB2A_isPINI`, in the tree).
-* `secB2AWord n k q` (one word input, `k ≥ 1`, `q ≠ 0`): PINI for each order
-  (`secB2AWord_isPINI`).
+* For `k ≥ 1`, `q ≠ 0` and each `n`, the circuit `secB2A n k q` has PINI at every
+  order by `secB2A_isPINI` in `Contracts.lean`. It takes `k` shared bits.
+  See `secB2A_size` for gates. It uses `k * (n * (n - 1))` random residues.
+  The gadget `secB2AWord n k q` takes one shared word and has the same
+  security parameters by `secB2AWord_isPINI`.
 * `oneWordB2A k`, `goubinB2AOneRand k`, `goubinA2BOneRand k`: PINI for each order, two shares
   (`oneWordB2A_isPINI`; the other two are in the tree).
 * `ksA2B k`, `ctA2B c n`, `wordB2A k`: not 1-PINI for words of two or more bits
   (`ksA2B_not_isPINI`, `ctA2B_not_isPINI`, `wordB2A_not_isPINI`). They are not 1-NI.
-* `secAdd 2 1`: not 1-PINI (`secAdd_two_one_not_isPINI`, a kernel computation). The cross
-  product `x₀ ∧ y₁` of the AND gadget needs two share indices.
+* The gadget `shortMaskB2A d` fails 1-PINI for each `d` by `shortMaskB2A_not_isPINI`
+  in `Contracts.lean`. The circuit has nine gates and the sample has `d + 1` bits.
+* `secAdd 2 1` fails 1-PINI by `secAdd_two_one_not_isPINI`, a kernel computation.
 
 ## The conversions with a refresh
 
@@ -107,7 +117,7 @@ theorem secAdd_two_one_not_isPINI : ¬ IsPINI ((secAdd 2 1).toGadget (wordInterp
 theorem fullRefresh_wellFormed (n k : ℕ) : (fullRefresh n k).WellFormed :=
   MaskedCircuit.wellFormed_of_buildOk _ _ _ _ _ _ (fullRefresh_buildOk n k)
 
-/-- The refresh `fullRefresh` reads each of its random values. -/
+/-- The refresh `fullRefresh` has a port for each random coordinate. -/
 theorem fullRefresh_readsRands (n k : ℕ) : ReadsRands (fullRefresh n k) :=
   readsRands_build 1 n n 1 (n * (n - 1) / 2) (fullRefreshBody n k)
 
@@ -153,27 +163,27 @@ theorem thenRefresh_implements (h : c.WellFormed) {enc : Encoding n (BitVec k)}
     Implements ((thenRefresh c h).toGadget (wordInterp k)) enc (xorEncoding n k) fun s => s :=
   seqCircuit_implements (wordInterp k) (fullRefresh_implements n k) hc
 
-/-- **For each number of shares: an `(n - 1)`-NI circuit with the refresh before it is
-`(n - 1)`-SNI.** -/
+/-- For a circuit with `ReadsRands c` and NI at order `n - 1`, the preceding
+refresh gives SNI at order `n - 1`. -/
 theorem refreshThen_isSNI (hr : ReadsRands c) (hc : IsNI (c.toGadget (wordInterp k)) (n - 1)) :
     IsSNI ((refreshThen c).toGadget (wordInterp k)) (n - 1) :=
   seqCircuit_isSNI_of_refresh_before (wordInterp k) hr hc (fullRefresh_isSNI n k)
 
-/-- **For each number of shares: an `(n - 1)`-NI circuit with the refresh before it is PINI for
-each order.** -/
+/-- For a circuit with `ReadsRands c` and NI at order `n - 1`, the preceding
+refresh gives PINI at each order. -/
 theorem refreshThen_isPINI (hr : ReadsRands c) (hc : IsNI (c.toGadget (wordInterp k)) (n - 1))
     (t : ℕ) : IsPINI ((refreshThen c).toGadget (wordInterp k)) t :=
   (refreshThen_isSNI c hr hc).isPINI_each_order t
 
-/-- For each number of shares: an `(n - 1)`-NI circuit with the refresh after it is
-`(n - 1)`-SNI. -/
+/-- For a well-formed circuit with NI at order `n - 1`, the following refresh
+gives SNI at order `n - 1`. -/
 theorem thenRefresh_isSNI (h : c.WellFormed) (hc : IsNI (c.toGadget (wordInterp k)) (n - 1)) :
     IsSNI ((thenRefresh c h).toGadget (wordInterp k)) (n - 1) :=
   seqCircuit_isSNI_of_refresh_after (wordInterp k) (fullRefresh_readsRands n k)
     (fullRefresh_isSNI n k) hc
 
-/-- For each number of shares: an `(n - 1)`-NI circuit with the refresh after it is PINI for each
-order. -/
+/-- For a well-formed circuit with NI at order `n - 1`, the following refresh
+gives PINI at each order. -/
 theorem thenRefresh_isPINI (h : c.WellFormed) (hc : IsNI (c.toGadget (wordInterp k)) (n - 1))
     (t : ℕ) : IsPINI ((thenRefresh c h).toGadget (wordInterp k)) t :=
   (thenRefresh_isSNI c h hc).isPINI_each_order t

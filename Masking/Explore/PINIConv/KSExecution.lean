@@ -10,7 +10,8 @@ public import Masking.Explore.PINIConv.KSProgram
 # Execution of the prefix adder
 
 The loop preserves two Boolean sharings. Their XOR sums are the propagate and generate
-words of the carry recursion. The final round needs only the generate word.
+words of the carry recursion. The final round reads both words and updates
+only the generate word.
 -/
 
 @[expose] public section
@@ -230,7 +231,8 @@ theorem ksSecAdd_implements (n k : ℕ) :
       (fun s _ => s 0 + s 1) :=
   ksAdd_implements n k _ (one_le_ksRounds k) (le_two_pow_ksRounds k)
 
-/-- The builder validates all gates, random allocations and output wires. -/
+/-- Gate checks pass, the allocation counter matches the declared count,
+and the output lists and wire identifiers validate. -/
 theorem ksSecAdd_buildOk (n k : ℕ) :
     MaskedCircuit.buildOk 2 n n 1 (ksAddRand n (ksRounds k)) (ksAddBody n k (ksRounds k)) =
       true := by

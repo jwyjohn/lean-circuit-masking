@@ -8,10 +8,11 @@ public import Masking.Explore.PINIConv.LogA2B
 public import Masking.Tools.FastCheck.Decide
 
 /-!
-# A two-share A2B that reads its random word only through `r <<< 1`
+# Two-share A2B with mask `r <<< 1`
 
 The circuit `Masking.PINIConv.evenA2B k` is the A2B counterpart of `Masking.PINIConv.evenB2A`.
-The inputs are the arithmetic shares `a`, `b`. The mask is `γ = r <<< 1`. The outputs are
+The inputs are the arithmetic shares `a`, `b`. Input wire 2 exposes `r`.
+The mask is `γ = r <<< 1`. The outputs are
 `a ^^^ d` and `b ^^^ γ`, where `d = c ^^^ γ` and `c` is the word of the carries of `a + b`. The
 lowest bit of `c` is zero, so the even mask `γ` hides all bits of `c`.
 
@@ -19,10 +20,11 @@ The loop is the carry recurrence of Goubin's conversion:
 `d ← W ^^^ ((d &&& a) <<< 1) ^^^ ((d &&& b) <<< 1)` with
 `W = γ ^^^ ((a &&& b) <<< 1) ^^^ ((γ &&& a) <<< 1) ^^^ ((γ &&& b) <<< 1)`.
 The program computes `W` from the shifted shares, so that no wire has a product of bits of the two
-shares without a mask. For `k ≥ 1` the circuit has `6 * k + 8` gates and one random word.
+shares without a mask. For `k ≥ 1` the circuit has `6 * k + 8` gates.
+At width zero it has 14 gates. It declares one random word at every width.
 
-This construction is a result of this project. It is a reconstruction of the method of Goubin
-with a different mask, not compared with a paper.
+This project derived the shifted circuit from Goubin's method.
+The project did not compare the full wire list with published implementations.
 
 The kernel checks size, 1-PINI and failure of 1-SNI at widths 2 and 3.
 At width 2 it also checks the builder and correctness. The test module
