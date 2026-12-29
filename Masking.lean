@@ -243,6 +243,13 @@ public import Masking.Explore.PINILimits.Tight
 public import Masking.Explore.PINILimits.OneBit
 public import Masking.Explore.PINILimits.Internal
 public import Masking.Explore.PINILimits.Relation
+public import Masking.Explore.PINIConv.Seq
+public import Masking.Explore.PINIConv.Compose
+public import Masking.Explore.PINIConv.LogA2B
+public import Masking.Explore.PINIConv.TwoShare
+public import Masking.Explore.PINIConv.EvenB2A
+public import Masking.Explore.PINIConv.EvenA2B
+public import Masking.Explore.PINIConv.Table
 
 /-!
 # Masking
