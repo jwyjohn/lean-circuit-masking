@@ -303,6 +303,24 @@ public import Masking.Explore.PINIJoined.CompactLoop
 public import Masking.Explore.PINIJoined.CompactProof
 public import Masking.Explore.PINIJoined.CompactComparison
 public import Masking.Explore.PINIJoined.ShortRefresh
+public import Masking.Explore.PINIModQ.Program
+public import Masking.Explore.PINIModQ.Arithmetic
+public import Masking.Explore.PINIModQ.Prefix
+public import Masking.Explore.PINIModQ.Selection
+public import Masking.Explore.PINIModQ.Reduction
+public import Masking.Explore.PINIModQ.Unary
+public import Masking.Explore.PINIModQ.Addition
+public import Masking.Explore.PINIModQ.Costs
+public import Masking.Explore.PINIModQ.Conversion
+public import Masking.Explore.PINIModQ.Fold
+public import Masking.Explore.PINIModQ.A2B
+public import Masking.Explore.PINIModQ.Privacy
+public import Masking.Explore.PINIModQ.WordPrivacy
+public import Masking.Explore.PINIModQ.ConversionCosts
+public import Masking.Explore.PINIModQ.Instances
+public import Masking.Explore.PINIModQ.CarryProgram
+public import Masking.Explore.PINIModQ.Carry
+public import Masking.Explore.PINIModQ.Comparison
 public import Masking.Explore.PINILimits.Gates
 public import Masking.Explore.PINILimits.TwoBits
 public import Masking.Explore.PINILimits.Four
@@ -321,6 +339,26 @@ public import Masking.Explore.PINIMixed.Sums
 public import Masking.Explore.PINIMixed.SumCosts
 public import Masking.Explore.PINIMixed.BitCoupling
 public import Masking.Explore.PINIMixed.BitRegisters
+public import Masking.Explore.PINIConv.RecProgram
+public import Masking.Explore.PINIConv.RecCall
+public import Masking.Explore.PINIConv.RecExpand
+public import Masking.Explore.PINIConv.RecMerge
+public import Masking.Explore.PINIConv.RecA2B
+public import Masking.Explore.PINIConv.RecCost
+public import Masking.Explore.PINIConv.RecBounds
+public import Masking.Explore.PINIConv.RecB2AProgram
+public import Masking.Explore.PINIConv.RecMasks
+public import Masking.Explore.PINIConv.RecRecombine
+public import Masking.Explore.PINIConv.RecB2A
+public import Masking.Explore.PINIConv.RecB2ACost
+public import Masking.Explore.PINIConv.RecChain
+public import Masking.Explore.PINIConv.RecWidth
+public import Masking.Explore.PINIConv.RecGrowth
+public import Masking.Explore.PINIConv.RefreshProgram
+public import Masking.Explore.PINIConv.RefreshLoop
+public import Masking.Explore.PINIConv.RefreshAdd
+public import Masking.Explore.PINIConv.RefreshConversions
+public import Masking.Explore.PINIConv.RecSampling
 
 /-!
 # Masking

@@ -10,9 +10,9 @@ public import Masking.Explore.PINIConv.KSBounds
 /-!
 # Exact costs of the Boolean to arithmetic prefix conversion
 
-Negating the masks and recombining the result together cost as many gates
-as the first resharing in the reverse conversion. Each additional refresh
-uses two XOR gates per fresh word.
+The `n - 1` negations and the `n - 1` XOR gates in the final fold together
+cost as many gates as the first resharing in the reverse conversion.
+Each refresh before the fold uses two XOR gates per fresh word.
 -/
 
 @[expose] public section
@@ -27,7 +27,7 @@ theorem ksB2A_size (n k : ℕ) : (ksB2A n k).size = ksB2AGates n k + 1 := by
 /-- Number of declared random words. -/
 theorem ksB2A_randCount (n k : ℕ) : (ksB2A n k).randCount = ksB2ARand n k := rfl
 
-/-- The operations outside the XOR-affine basis are the subtractions and ISW products. -/
+/-- Count the mask subtractions and each AND gate inside the ISW products. -/
 theorem ksB2A_xorNonlinearCount (n k : ℕ) :
     (ksB2A n k).xorNonlinearCount = (n - 1) + (n - 1) * ksAddAnds n (ksRounds k) := by
   obtain ⟨_, _, et, ht, _⟩ := B2A.run_body n k

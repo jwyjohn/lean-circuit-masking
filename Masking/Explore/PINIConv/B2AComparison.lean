@@ -92,7 +92,7 @@ theorem ksB2A_isPolyBounded (k : ℕ) :
     IsPolyBounded (fun n => (ksB2A n k).randCount) :=
   ⟨⟨3, (ksB2A_size_cubic k).1⟩, ⟨3, (ksB2A_randCount_cubic k).1⟩⟩
 
-/-- Both costs are little o of two to the power of the share count. -/
+/-- At every fixed width both costs are little o of two to the power of the share count. -/
 theorem ksB2A_cost_isLittleO (k : ℕ) :
     ((fun n => ((ksB2A n k).size : ℝ)) =o[atTop] fun n => (2 : ℝ) ^ n) ∧
     ((fun n => ((ksB2A n k).randCount : ℝ)) =o[atTop] fun n => (2 : ℝ) ^ n) := by

@@ -10,10 +10,11 @@ public import Masking.Explore.PINIConv.B2ARecombine
 /-!
 # Strong noninterference of the Boolean to arithmetic fold
 
-The addition simulator requests at most one mask per internal probe.
-A probe in the recombination or a request for output zero leaves one
-mask free. Its translation matches the total of the accumulator.
-The other outputs each request one mask and no input shares.
+For `d + 1` shares, take local probes `P` and output requests `O` with
+`P.card + O.card ≤ d`. The addition simulator requests at most one mask
+per internal probe. Each tail output requests one mask and no input shares.
+A probe in the recombination or a request for output zero therefore leaves
+a mask free. Its translation matches the total of the accumulator.
 -/
 
 @[expose] public section
@@ -69,8 +70,8 @@ private theorem tail_card (O : Finset (Fin (n + 1))) :
   obtain ⟨i, hi, rfl⟩ := Finset.mem_image.mp hj
   exact Finset.mem_erase.mpr ⟨Fin.succ_ne_zero i, (Finset.mem_filter.mp hi).2⟩
 
-/-- Transfer all internal probes and selected outputs through the fold.
-Only internal probes consume the input budget. -/
+/-- Transfer local probes `P` and output requests `O` through the fold of
+`n + 1` shares when `P.card + O.card ≤ n`. Only probes consume the input budget. -/
 theorem sim_run {z : WireId} {ds : List WireId}
     (hz : z < N + s.size) (vz : ∀ x, valAt s x z = 0)
     (hx : Known base s xs) (lx : xs.length = n + 1)
@@ -200,7 +201,9 @@ theorem ksB2A_isProbingSecure (n k : ℕ) :
       (xorEncoding (n + 1) k) n :=
   (ksB2A_isSNI (n + 1) k).isProbingSecure (xorEncoding_isPrivate n k)
 
-/-- For each fixed input sharing, the output is uniform on the arithmetic sharings. -/
+/-- For a positive share count and each fixed input, the output is uniform
+on the arithmetic sharings. At zero shares the fixed input and the output
+sharing of its XOR are both unique. -/
 theorem ksB2A_isUniform_output (n k : ℕ) (hn : 0 < n) (x : Fin 1 → Fin n → BitVec k) :
     IsUniform fun ρ : Fin (ksB2A n k).randCount → BitVec k =>
       (⟨((ksB2A n k).toGadget (wordInterp k)).output x ρ 0, ksB2A_implements n k x ρ 0⟩ :

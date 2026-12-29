@@ -124,8 +124,9 @@ private theorem Masks.index (tr : Masks base n s u rs ns) (j : WireId)
       simpa [hi, hi.trans_eq len] using eq
     exact ⟨⟨i, hi.trans_eq len⟩, fun x y he => (e x).trans ((congrArg Neg.neg he).trans (e y).symm)⟩
 
-/-- A free mask matches the sum while all requested mask wires keep their values.
-The initial Boolean inputs may differ outside the requested set. -/
+/-- Preserve the requested mask wires. When `want` holds, assume `J.card < n`
+and translate a free mask to match the two sums. The initial Boolean
+inputs may differ outside the requested set. -/
 theorem couple_masks (tr : Masks base n s u rs ns) (hu : Step s u n n n)
     (hx : Known base s xs) (lx : xs.length = n + 1)
     (J : Finset WireId) (hJ : ∀ j ∈ J, Region base s u j ∨ j ∈ rs ∨ j ∈ ns)

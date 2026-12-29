@@ -9,11 +9,12 @@ public import Masking.Explore.PINIConv.B2AExecution
 /-!
 # Simulation of Boolean recombination given the total
 
+For `d + 1` shares and `d ≥ 3`, use `d` layers and at most `d` local probes.
 A probe in a refresh costs at most one share if both executions use the
 same masks. In a layer with no probe, a change of masks matches all the
 refreshed shares when the two totals agree. This handles the entire suffix,
 including the XOR chain. If every layer has a probe, the budget leaves no
-probe for that chain. With up to three shares a direct fold suffices.
+probe for that chain. For `d ≤ 2` a direct fold suffices.
 -/
 
 @[expose] public section
@@ -215,8 +216,8 @@ private theorem layers_sim {a : WireId} (hx : Valid s xs) (lx : xs.length = n + 
       exact localEq x y hxy j hq
     · exact h j hq
 
-/-- Given the decoded value, at most one input share per internal probe
-suffices for the entire recombination, including the partial XORs. -/
+/-- For at most `n` regional probes on `n + 1` shares, the total and at
+most one input share per probe suffice, including for the partial XORs. -/
 theorem sim_recombine {a : WireId} (hx : Valid s xs) (lx : xs.length = n + 1)
     (hr : base + s.nextRand + ksB2ALayers (n + 1) * n ≤ N)
     (he : recombineM base (ksB2ALayers (n + 1)) xs s = (a, t))
