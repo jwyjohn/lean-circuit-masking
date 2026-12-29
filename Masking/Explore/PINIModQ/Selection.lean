@@ -100,8 +100,8 @@ private theorem sign_transfer (s : Word.State k N) (xs : List WireId)
   rw [← Finset.union_assoc]
   exact PINIConv.KS.join tb ta cover Finset.Subset.rfl
 
-/-- For the sum and difference the same indices suffice. Output requests
-consume no input indices when the total budget is below the share count. -/
+/-- For probes `P` inside the selection and output requests `O` with
+`P.card + O.card < n`, the same `P.card` index budget covers the sum and difference. -/
 theorem select_transfer (s : Word.State k N) (ss ds : List WireId)
     (hs : Known base s ss) (hd : Known base s ds) (ls : ss.length = n) (ld : ds.length = n)
     (hr : base + s.nextRand + selectRand n ≤ N) :

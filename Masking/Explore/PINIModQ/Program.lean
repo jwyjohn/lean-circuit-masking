@@ -91,11 +91,11 @@ def reduceBody (n k q : ℕ) :
     BuildM (wordSignature k) (1 * n + reduceRand n k) (List (List WireId)) :=
   reductionBody n k q (prefixRand n k) prefixM
 
-/-- Reduce a Boolean sharing of a word below twice the modulus. -/
+/-- Reduce a Boolean sharing with XOR below `2 * q` for `0 < q` and `2 * q ≤ 2 ^ k`. -/
 def reduceQ (n k q : ℕ) : MaskedCircuit (wordSignature k) (Fin 1) (Fin 1) n n :=
   MaskedCircuit.build 1 n n 1 (reduceRand n k) (reduceBody n k q)
 
-/-- Add two Boolean sharings and reduce the sum modulo `q`. -/
+/-- Add two Boolean sharings with XORs below `q` modulo `q` for `0 < q` and `2 * q ≤ 2 ^ k`. -/
 def addQ (n k q : ℕ) : MaskedCircuit (wordSignature k) (Fin 2) (Fin 1) n n :=
   seqCircuit (reduceQ n k q) (compactAdd n k) (compactAdd_wellFormed n k)
 

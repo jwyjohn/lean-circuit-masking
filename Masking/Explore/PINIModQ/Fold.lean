@@ -12,8 +12,9 @@ public import Masking.Explore.PINIModQ.Reduction
 
 Each leaf supplies a fresh Boolean sharing of a single input word.
 Each internal sum uses the compact prefix core followed by reduction.
-The two operands can supply different index sets. Only probes in a
-leaf require its original word.
+With all probes inside the fold and a total budget below the share
+count, only probes in a leaf require its original word. For `0 < q`,
+`2 * q ≤ 2 ^ k` and input words below `q`, each step gives a canonical sum.
 -/
 
 @[expose] public section
@@ -24,8 +25,8 @@ open Cslib.Circuits Word BCZ Coron CGV PINIConv.KS
 
 variable {n k N base z q : ℕ}
 
-/-- Internal modular addition has separate index budgets for the two fresh operands.
-Both budgets count only internal probes. -/
+/-- For probes `P` inside the addition and `P.card + O.card < n`, both operands
+have separate index budgets of at most `P.card`. -/
 theorem combine_transfer (q : ℕ) (s : Word.State k N) (xs ys : List WireId)
     (hz : z < N + s.size) (vz : ∀ x, valAt s x z = 0)
     (hx : Known base s xs) (hy : Known base s ys) (lx : xs.length = n) (ly : ys.length = n)
@@ -79,7 +80,8 @@ private theorem leaf (s : Word.State k N) (a : WireId) (hz : z < N + s.size)
       exact Finset.card_pos.mpr (Finset.ne_empty_iff_nonempty.mp hp)
   · split <;> simp
 
-/-- A nonempty fold needs at most one original input wire per internal probe. -/
+/-- For probes `P` inside the fold and `P.card + O.card < n + 1`, at most `P.card`
+original inputs suffice. The value guarantee uses the bounds in `Represents`. -/
 theorem fold_transfer (q : ℕ) (s : Word.State k N) (a : WireId) (rest : List WireId)
     (hz : z < N + s.size) (vz : ∀ x, valAt s x z = 0)
     (hx : Known base s (a :: rest))

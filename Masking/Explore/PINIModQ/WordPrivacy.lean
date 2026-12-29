@@ -12,8 +12,8 @@ public import Masking.Security.Folklore.LooseNI
 # Sampling from the full word decoder
 
 The unrestricted experiment samples every word tuple of the given
-sum. At a fixed tail, the possible first words form one residue class.
-Privacy at the full order forces all these classes to have equal size.
+sum. For `0 < q ≤ 2 ^ k` at fixed tail, the possible first words form
+one residue class. Full order privacy forces equal sizes for these classes.
 -/
 
 @[expose] public section
@@ -170,8 +170,8 @@ private theorem word_uniform (hk : q ≤ 2 ^ k)
   rw [sub_zero, sub_zero, mass] at h
   exact Nat.eq_of_mul_eq_mul_right pos h
 
-/-- With at least two shares, privacy of all but one unrestricted input
-word holds exactly when the modulus divides the number of words. -/
+/-- For `0 < q ≤ 2 ^ k` and at least two shares, privacy of all but one
+unrestricted input word holds exactly when `q` divides the number of words. -/
 theorem residueEncoding_private_iff (n : ℕ) (hk : q ≤ 2 ^ k) :
     (residueEncoding (n + 2) k q).IsPrivate (n + 1) ↔ q ∣ 2 ^ k := by
   refine ⟨fun hp => ?_, residueEncoding_private_of_dvd _⟩
@@ -212,8 +212,8 @@ theorem private_of_probing {κ V R W : Type*} [Fintype V] [DecidableEq V]
     Nat.mul_mul_mul_comm, Nat.mul_mul_mul_comm (count _ _) (Fintype.card R)] at hp
   exact Nat.eq_of_mul_eq_mul_right (Nat.mul_pos Fintype.card_pos Fintype.card_pos) hp
 
-/-- For at least two shares, the usual probing experiment on all word tuples
-agrees with the privacy criterion for the decoder. -/
+/-- For `0 < q ≤ 2 ^ k` and at least two shares, the full word probing
+experiment agrees with the privacy criterion for the decoder. -/
 theorem a2bQ_probing_iff (n : ℕ) (hk : q ≤ 2 ^ k) :
     IsProbingSecure ((a2bQ (n + 2) k q).toGadget (wordInterp k))
       (residueEncoding (n + 2) k q) (n + 1) ↔ q ∣ 2 ^ k := by
