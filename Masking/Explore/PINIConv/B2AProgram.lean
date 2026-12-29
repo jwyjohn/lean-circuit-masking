@@ -25,7 +25,8 @@ open Cslib.Circuits
 /-- The number of refreshes before recombination of `n` shares. -/
 def ksB2ALayers (n : ℕ) : ℕ := if n ≤ 3 then 0 else n - 1
 
-/-- The fold uses the same number of words as `ksCgvA2B`. Add the refresh layers. -/
+/-- The initial masks and the addition fold together use as many words as
+`ksCgvA2B`. Each refresh layer uses another `n - 1` words. -/
 def ksB2ARand (n k : ℕ) : ℕ := ksCgvRand n k + ksB2ALayers n * (n - 1)
 
 /-- Gate count before the initial constant is counted. -/
@@ -37,7 +38,8 @@ section
 
 variable {k N : ℕ}
 
-/-- Refresh the accumulator repeatedly, then fold XOR from its first share. -/
+/-- Refresh a nonempty list of valid shares for the given number of layers,
+then fold XOR from the first share. -/
 def recombineM (base : ℕ) : ℕ → List WireId → BuildM (wordSignature k) N WireId
   | 0, xs => do
       let a ← getWire xs 0
@@ -46,8 +48,9 @@ def recombineM (base : ℕ) : ℕ → List WireId → BuildM (wordSignature k) N
       let ys ← refreshLastM base xs
       recombineM base m ys
 
-/-- Add `d` fresh words to a Boolean sharing of length `d + 1`.
-Return the recombined sum followed by the negatives of the fresh words. -/
+/-- Given a valid zero wire `z`, a known Boolean sharing of length `d + 1`
+and space on the tape, add `d` fresh words. Return the recombined sum
+followed by `z` minus each fresh word. -/
 def ksB2AM (base : ℕ) (z : WireId) (d layers : ℕ) (xs : List WireId) :
     BuildM (wordSignature k) N (List WireId) := do
   let rs ← freshRands base d
