@@ -26,7 +26,7 @@ theorem refreshedAdd_cost (n k : ℕ) :
   rw [fullRefresh_size, secAdd_size]
   exact ⟨rfl,rfl⟩
 
-/-- A positive width needs the carry circuit and one extra refresh. -/
+/-- At positive width, `refreshedAdd` uses the carry circuit and one full refresh. -/
 theorem refreshedAdd_cost_pos (n k : ℕ) (hk : 1 ≤ k) :
     (refreshedAdd n k).size = n * (n - 1) + 3 * n ^ 2 * k + 1 ∧
     (refreshedAdd n k).randCount = (k + 1) * (n * (n - 1) / 2) := by
@@ -34,8 +34,8 @@ theorem refreshedAdd_cost_pos (n k : ℕ) (hk : 1 ≤ k) :
     secAddRand_eq n k hk, Nat.succ_mul k]
   omega
 
-/-- The cost of one refresh per multiplication exceeds the single refresh
-cost by the cost of the remaining `k - 1` refreshes. -/
+/-- At positive width the budget for one refresh per multiplication equals
+the single refresh budget plus the cost of `k - 1` refreshes. -/
 theorem refresh_budget (n k : ℕ) (hk : 1 ≤ k) :
     (secAdd n k).size + k * (fullRefresh n k).size =
       (refreshedAdd n k).size + (k - 1) * (n * (n - 1)) ∧

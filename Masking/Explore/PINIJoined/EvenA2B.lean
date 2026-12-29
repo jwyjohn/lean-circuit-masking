@@ -455,7 +455,7 @@ theorem evenA2B_minimum (hk : 2 ≤ k) :
     IsLeast {r | ∃ c : A2BCircuit k, IsPINIA2B c ∧ c.randCount = r} (evenA2B k).randCount :=
   a2b_minimum_of_one_word hk (isPINIA2B_evenA2B k) (evenA2B_randCount k)
 
-/-- The full A2B run reads input 2 only through the shift. -/
+/-- Every wire except input 2 depends on that input only through the shift. -/
 theorem evenA2B_shiftInvariant (k : ℕ) : ShiftInvariant (evenA2BBody k).run'.2 := by
   obtain ⟨z,u,e,_,_,_,hs,_⟩ := Carry.run k
   rw [e]
