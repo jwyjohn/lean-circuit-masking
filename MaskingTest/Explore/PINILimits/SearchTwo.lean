@@ -17,10 +17,9 @@ Results:
 * `k = 1`: zero gates, both directions.
 * `k = 2`, one random word: the least number of gates is 4, both directions. Each solution passes
   the decision procedures of the library (`Masking.fastIsPINI`).
-* `k = 2`, two random words: no solution through 3 gates, both directions. The report of this
-  direction gives the argument on paper that a solution with 3 gates needs at most two random
-  words. Thus 4 is the least number of gates for `k = 2` and any positive number of random words.
-  The theorems `one_le_randCount_of_isPINI_a2b` and `one_le_randCount_of_isPINI_b2a` exclude zero.
+* At width two with two random words the search finds no solution through three gates.
+  The paper argument gives a realization with at most two words for any such solution.
+  The kernel proves both width-two minima separately in `Masking.Explore.PINILimits.Four`.
 -/
 
 namespace MaskingTest.PINISearch
