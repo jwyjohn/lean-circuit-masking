@@ -408,6 +408,18 @@ public import Masking.Explore.PINIMixed.Latency
 public import Masking.Explore.PINIMixed.TwoRegisters
 public import Masking.Explore.PINIMixed.RegisterPair
 public import Masking.Explore.PINIMixed.RegisterMin
+public import Masking.Explore.PINIMixed.Adjacent
+public import Masking.Explore.PINIMixed.OffDiagonal
+public import Masking.Explore.PINIMixed.DisjointMerge
+public import Masking.Explore.PINIMixed.IntervalTree
+public import Masking.Explore.PINIMixed.IndexedMarks
+public import Masking.Explore.PINIMixed.RobustRecA2B
+public import Masking.Explore.PINIMixed.IntervalCosts
+public import Masking.Explore.PINIMixed.IntervalBounds
+public import Masking.Explore.PINIMixed.IntervalComparison
+public import Masking.Explore.PINIMixed.RobustRecB2A
+public import Masking.Explore.PINIMixed.IntervalMaskBounds
+public import Masking.Explore.PINIMixed.FourMessage
 
 /-!
 # Masking
