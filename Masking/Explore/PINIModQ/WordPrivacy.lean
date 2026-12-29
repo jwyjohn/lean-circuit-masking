@@ -13,7 +13,9 @@ public import Masking.Security.Folklore.LooseNI
 
 The unrestricted experiment samples every word tuple of the given
 sum. For `0 < q ≤ 2 ^ k` at fixed tail, the possible first words form
-one residue class. Full order privacy forces equal sizes for these classes.
+one residue class. With at least two shares in this range, privacy of all
+but one share and probing security of `a2bQ` at the same order each hold
+exactly when `q ∣ 2 ^ k`.
 -/
 
 @[expose] public section

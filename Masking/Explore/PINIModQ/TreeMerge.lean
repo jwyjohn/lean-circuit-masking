@@ -23,7 +23,8 @@ open Cslib.Circuits Word BCZ Coron CGV PINIConv
 variable {n a b k q N base z r : ℕ} {s : Word.State k N} {xs : List WireId}
   {c : Rec.Circuit a k} {d : Rec.Circuit b k}
 
-/-- A single reduction suffices when each child returns a canonical residue. -/
+/-- For `0 < q` and `2 * q ≤ 2 ^ k`, one reduction combines two canonical child
+residues on input words below `q`. -/
 theorem Represents.append {u v : BitVec k} {as bs : List (BitVec k)}
     (hu : Represents q as u) (hv : Represents q bs v) :
     Represents q (as ++ bs) (conditionalSub q (u + v)) := by

@@ -12,7 +12,8 @@ public import Masking.Explore.PINIModQ.Unary
 
 The zero gate also covers the empty input case. For `0 < q`,
 `2 * q ≤ 2 ^ k` and input words below `q`, each step of the nonempty
-fold computes the canonical representative.
+fold computes the canonical representative. The fold uses a positive
+share count. The empty input returns an empty list without calling the fold.
 Simulation applies to all word inputs and every modulus.
 -/
 
