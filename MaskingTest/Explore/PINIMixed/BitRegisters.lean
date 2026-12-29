@@ -8,8 +8,11 @@ import MaskingTest.Explore.PINIMixed.Robust
 /-!
 # One random word with separate registers for the bit positions
 
-Compare the joint input distribution of each XOR at a fixed first share.
-The two branch words are computed before masking each bit position.
+Check the formulas for isolated bit pairs at a fixed first share and
+their XOR fold at widths zero through four. At width zero the fold is
+empty. The actual circuit processes position zero even at that width.
+Circuit counts cover widths zero through eight. The implementation
+and extended probes of the circuit are checked at width three.
 -/
 
 namespace MaskingTest.PINIMixed.BitRegisters

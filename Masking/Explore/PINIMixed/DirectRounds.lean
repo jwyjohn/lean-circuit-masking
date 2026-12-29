@@ -99,9 +99,10 @@ structure Performs (N : MNet n k ι κ) (out : μ → κ) (t g w : ℕ)
   pini : Masking.IsPINI (N.gadget out) t
   /-- The input encoding gives privacy below the share count. -/
   probing : t < n → IsProbingSecure (N.gadget out) (xorEncoding n k) t
-  /-- Exact count of all cell gates. -/
+  /-- Sum of the declared gate counts. -/
   gates : N.gates = g
-  /-- Exact count of independent random words. -/
+  /-- Sum of the declared random word counts. Tape cardinality uses
+  `RandOk` for each cell. -/
   rands : N.rands = w
   /-- A single circuit computes the function with the same costs and order. -/
   circuit : CircuitFor n k t g w F
@@ -201,8 +202,8 @@ private theorem directRounds_verified (h : (directCell c).Verified t) (m : ℕ) 
 /-- The two current words of a network after any number of rounds. -/
 abbrev ArxNet.out (S : ArxNet n k r) (i : Fin 2) := if i = 0 then S.px else S.py
 
-/-- The direct rounds give PINI, probing privacy and a single circuit
-for any verified Boolean addition cell. -/
+/-- A verified Boolean addition cell gives PINI and one circuit for the rounds.
+The probing privacy guarantee assumes `t < n`. -/
 theorem directRounds_performs (m : ℕ) (h : (directCell c).Verified t) :
     let S := directRounds c a b key m
     S.net.Performs S.out t (m * (c.size + 8 * n)) (m * c.randCount)

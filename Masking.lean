@@ -372,6 +372,27 @@ public import Masking.Explore.PINIJoined.TwoBitPath
 public import Masking.Explore.PINIJoined.Layout
 public import Masking.Explore.PINIJoined.Realized
 public import Masking.Explore.PINIJoined.Combined
+public import Masking.Explore.PINIMixed.Pipeline
+public import Masking.Explore.PINIMixed.Stage
+public import Masking.Explore.PINIMixed.WordCoupling
+public import Masking.Explore.PINIMixed.WordHPC
+public import Masking.Explore.PINIMixed.StageComposition
+public import Masking.Explore.PINIMixed.StageOps
+public import Masking.Explore.PINIMixed.RobustPrefix
+public import Masking.Explore.PINIMixed.RegisteredCosts
+public import Masking.Explore.PINIMixed.ArithmeticTree
+public import Masking.Explore.PINIMixed.TreeConversion
+public import Masking.Explore.PINIMixed.RegisteredRefresh
+public import Masking.Explore.PINIMixed.MaskedSum
+public import Masking.Explore.PINIMixed.MaskedCircuit
+public import Masking.Explore.PINIMixed.BooleanTree
+public import Masking.Explore.PINIMixed.TableSelect
+public import Masking.Explore.PINIMixed.TableRandom
+public import Masking.Explore.PINIMixed.TableDepth
+public import Masking.Explore.PINIMixed.Latency
+public import Masking.Explore.PINIMixed.TwoRegisters
+public import Masking.Explore.PINIMixed.RegisterPair
+public import Masking.Explore.PINIMixed.RegisterMin
 
 /-!
 # Masking
