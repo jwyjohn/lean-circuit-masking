@@ -27,7 +27,7 @@ variable {k N base n : ℕ} {z : WireId}
 
 /-- The values and dependence of the masks and their additive inverses. -/
 structure Masks (base n : ℕ) (s u : Word.State k N) (rs ns : List WireId) : Prop where
-  /-- The fresh inputs are the first block of the tape. -/
+  /-- The fresh inputs form the block starting at `base + s.nextRand`. -/
   raw : ∀ x, rs.map (valAt u x) = List.ofFn (masks n base s x)
   /-- The tail outputs are the negatives of the fresh inputs. -/
   neg : ∀ x, ns.map (valAt u x) = List.ofFn (fun i => -masks n base s x i)

@@ -19,8 +19,8 @@ conversion, an XOR with the key, a left rotation, and an XOR. The two conversion
 values of `Masking.PINIMixed.Conv`.
 
 The network inputs are `x`, `y` (index `Sum.inl`) and `r` round keys (index `Sum.inr`). Round `i`
-uses the key with the index `key i`. Thus one key for all rounds and one key for each round are
-special cases.
+uses the key with the index `key i`. The schedule `ℕ → Fin r` requires `1 ≤ r` even for zero
+rounds. Several rounds may use the same key.
 
 ## Main statements
 
@@ -30,8 +30,9 @@ For each number of rounds `m` and for arbitrary conversions with the hypotheses 
 * `arxRounds_implements`: the masked rounds compute `arxState`, the `m`-fold round function.
 * `arxRounds_isPINI`: the masked rounds are `t`-PINI.
 * `arxRounds_isProbingSecure`: with `n + 1` shares they are `t`-probing secure for `t ≤ n`.
-* `arxRounds_gates`, `arxRounds_rands`, `arxRounds_card_rand`: `m` rounds cost
+* `arxRounds_gates` and `arxRounds_rands` give the declared cost of `m` rounds as
   `m * (2 * B.gates + A.gates + 9 * n)` gates and `m * (2 * B.rands + A.rands)` random words.
+  The tape cardinality theorem `arxRounds_card_rand` assumes `B.RandOk` and `A.RandOk`.
 
 Instances: `coronCgvArx_*` (each share count, order `n - 1`) and `goubinArx_*` (two shares,
 `m * (5 * k + 37)` gates for `1 ≤ k` and `3 * m` random words).
@@ -214,8 +215,8 @@ structure ArxNet (n k r : ℕ) where
 
 attribute [instance] ArxNet.fintypeIdx
 
-/-- The gadget of the rounds. Its two outputs are the current words `x` and `y`. All wires of
-all cells are wires of this gadget. -/
+/-- The round gadget outputs the current words `x` and `y`.
+It retains the network input shares and all cell wires. -/
 abbrev ArxNet.gadget (S : ArxNet n k r) :
     Gadget (Fin 2 ⊕ Fin r) (Fin 2) n n (BitVec k) S.net.toNetwork.Rand S.net.toNetwork.Wire :=
   S.net.gadget fun i : Fin 2 => if i = 0 then S.px else S.py
@@ -296,7 +297,7 @@ theorem arxRounds_rands (m : ℕ) :
 
 variable {B A}
 
-/-- **Cost.** The size of the random space of `m` rounds. -/
+/-- **Cost.** The tape cardinality of `m` rounds when both conversions satisfy `RandOk`. -/
 theorem arxRounds_card_rand (hB : B.RandOk) (hA : A.RandOk) (m : ℕ) :
     Fintype.card (arxRounds B A a b key m).net.toNetwork.Rand =
       (2 ^ k) ^ (m * (2 * B.rands + A.rands)) := by
@@ -329,7 +330,7 @@ theorem arxRounds_implements (hB : B.IsB2A) (hA : A.IsA2B) (m : ℕ) :
     rfl
 
 /-- **Security.** For each `m`, the masked rounds are `t`-PINI if the two conversions are
-`t`-PINI. The probes are all wires of all cells of all rounds. -/
+`t`-PINI. Probes cover the network inputs and all cell wires in every round. -/
 theorem arxRounds_isPINI {t : ℕ} (hB : IsPINI B.gadget t) (hA : IsPINI A.gadget t) (m : ℕ) :
     IsPINI (arxRounds B A a b key m).gadget t :=
   MNet.isPINI_gadget _ (fun C hC =>
@@ -397,7 +398,7 @@ theorem goubinArx_isProbingSecure (k a b : ℕ) (key : ℕ → Fin r) (m : ℕ) 
   arxRounds_isProbingSecure a b key le_rfl (Conv.goubinB2A_isPINI k 1)
     (Conv.goubinA2B_isPINI k 1) m
 
-/-- `m` two-share rounds have `m * (5 * k + 37)` gates. -/
+/-- For `1 ≤ k`, the two-share rounds have `m * (5 * k + 37)` gates. Width zero uses `42 * m`. -/
 theorem goubinArx_gates (k a b : ℕ) (hk : 1 ≤ k) (key : ℕ → Fin r) (m : ℕ) :
     (goubinArx k a b key m).net.gates = m * (5 * k + 37) := by
   rw [arxRounds_gates, Conv.goubinB2A_gates, Conv.goubinA2B_gates k hk]

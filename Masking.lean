@@ -321,6 +321,44 @@ public import Masking.Explore.PINIModQ.Instances
 public import Masking.Explore.PINIModQ.CarryProgram
 public import Masking.Explore.PINIModQ.Carry
 public import Masking.Explore.PINIModQ.Comparison
+public import Masking.Explore.PINILimits.Gates
+public import Masking.Explore.PINILimits.TwoBits
+public import Masking.Explore.PINILimits.Four
+public import Masking.Explore.PINILimits.Late
+public import Masking.Explore.PINILimits.Layers
+public import Masking.Explore.PINILimits.Cells
+public import Masking.Explore.PINILimits.Cycle
+public import Masking.Explore.PINILimits.Carry
+public import Masking.Explore.PINILimits.CarryProof
+public import Masking.Explore.PINILimits.Condition
+public import Masking.Explore.PINIMixed.Joined
+public import Masking.Explore.PINIMixed.DirectRounds
+public import Masking.Explore.PINIMixed.TwoCosts
+public import Masking.Explore.PINIMixed.PrefixCosts
+public import Masking.Explore.PINIMixed.Sums
+public import Masking.Explore.PINIMixed.SumCosts
+public import Masking.Explore.PINIMixed.BitCoupling
+public import Masking.Explore.PINIMixed.BitRegisters
+public import Masking.Explore.PINIConv.RecProgram
+public import Masking.Explore.PINIConv.RecCall
+public import Masking.Explore.PINIConv.RecExpand
+public import Masking.Explore.PINIConv.RecMerge
+public import Masking.Explore.PINIConv.RecA2B
+public import Masking.Explore.PINIConv.RecCost
+public import Masking.Explore.PINIConv.RecBounds
+public import Masking.Explore.PINIConv.RecB2AProgram
+public import Masking.Explore.PINIConv.RecMasks
+public import Masking.Explore.PINIConv.RecRecombine
+public import Masking.Explore.PINIConv.RecB2A
+public import Masking.Explore.PINIConv.RecB2ACost
+public import Masking.Explore.PINIConv.RecChain
+public import Masking.Explore.PINIConv.RecWidth
+public import Masking.Explore.PINIConv.RecGrowth
+public import Masking.Explore.PINIConv.RefreshProgram
+public import Masking.Explore.PINIConv.RefreshLoop
+public import Masking.Explore.PINIConv.RefreshAdd
+public import Masking.Explore.PINIConv.RefreshConversions
+public import Masking.Explore.PINIConv.RecSampling
 
 /-!
 # Masking

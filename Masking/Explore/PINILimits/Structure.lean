@@ -13,7 +13,7 @@ import Mathlib.Tactic.Abel
 
 Take the empty set of internal probes in the definition of `Masking.IsPINI`. Then each set `A` of at
 most `t` output share indices is simulatable from the input shares with the indices in `A`. This file
-proves the general consequences. They hold for each value type and each pair of encodings.
+proves this fact for arbitrary encodings and derives count identities under the conditions below.
 
 ## Main statements
 
@@ -22,15 +22,17 @@ proves the general consequences. They hold for each value type and each pair of 
 * `Masking.PINILimits.simulatable_output_of_isPINI`: for `1 ≤ t`, the distribution of the output
   share `j` depends only on the input share `j`. There is no condition on the number of shares.
 * `Masking.PINILimits.count_output_eq_of_isPINI`: let the gadget have `n` shares, one input sharing,
-  one output sharing, and the order `n - 1`. Let the pairs (input sharing, output sharing) `(x, v)`
+  one output sharing, and the order `n - 1`. Assume `MixedPINI.FixesShare` for the output encoding.
+  Let the pairs (input sharing, output sharing) `(x, v)`
   and `(x', v')` be consistent, and let them differ only at the index `i`. Then the two output
   sharings have the same number of random values.
-* `Masking.PINILimits.count_output_cycle`: for an additive output encoding, the distribution of the
+* `Masking.PINILimits.count_output_cycle`: at order at least `n - 1`, for distinct `i, j` and
+  an additive output encoding, the distribution of the
   output sharing for the input `a` is invariant under the translation by `δ` at the index `i` and by
   `-δ` at the index `j`. Here `δ` is a second difference of the decoder of the input encoding.
-* `Masking.PINILimits.card_nsmul_second_difference`: for the order one and each number of shares, the
-  size of the random space annihilates each mixed second difference of the decoder of the input
-  encoding.
+* `Masking.PINILimits.card_nsmul_second_difference`: at order at least one with additive output,
+  the size of the random space annihilates each mixed second difference of the input decoder
+  at distinct indices.
 -/
 
 @[expose] public section
@@ -75,8 +77,9 @@ section Single
 
 variable {n : ℕ} {V R W : Type*} [Fintype R] [DecidableEq V] [DecidableEq W]
 
-/-- Let a correct gadget with `n` shares be PINI for an order of at least `n - 1`. Let `(x, v)` and
-`(x', v')` be pairs of an input sharing and an output sharing with the same secret. Let the two pairs
+/-- Let a correct gadget with `n` shares be PINI for an order of at least `n - 1`. Assume the output
+decoder fixes each missing share given the secret and the other shares. In each pair `(x, v)` and
+`(x', v')`, the input and output decode to the same secret for that pair. Let the two pairs
 be equal at each index but `i`. Then the number of random values that give the output `v` for the
 input `x` is the number of random values that give the output `v'` for the input `x'`. -/
 theorem count_output_eq_of_isPINI {G : Gadget (Fin 1) (Fin 1) n n V R W} {encI encO : Encoding n V}
