@@ -258,6 +258,32 @@ public import Masking.Explore.PINIConv.KSSecurity
 public import Masking.Explore.PINIConv.KSConversion
 public import Masking.Explore.PINIConv.KSBounds
 public import Masking.Explore.PINIConv.KSComparison
+public import Masking.Explore.PINIJoined.Costs
+public import Masking.Explore.PINIJoined.EvenMask
+public import Masking.Explore.PINIJoined.EvenA2B
+public import Masking.Explore.PINIJoined.Adder
+public import Masking.Explore.PINIJoined.Simulation
+public import Masking.Explore.PINIJoined.Direct
+public import Masking.Explore.PINIJoined.Comparison
+public import Masking.Explore.PINIJoined.GateBounds
+public import Masking.Explore.PINIJoined.CarryAdd
+public import Masking.Explore.PINIJoined.CarryProof
+public import Masking.Explore.PINIMixed.Typed
+public import Masking.Explore.PINIMixed.Sharewise
+public import Masking.Explore.PINIMixed.Cells
+public import Masking.Explore.PINIMixed.Adder
+public import Masking.Explore.PINIMixed.Arx
+public import Masking.Explore.PINIMixed.RobustLower
+public import Masking.Explore.PINIMixed.Robust
+public import Masking.Explore.PINIMixed.Chain
+public import Masking.Explore.PINIMixed.Flat
+public import Masking.Explore.PINIMixed.Registers
+public import Masking.Explore.PINIMixed.RegisteredB2A
+public import Masking.Explore.PINIMixed.RegisteredA2B
+public import Masking.Explore.PINIMixed.RegisteredSmall
+public import Masking.Explore.PINIMixed.RobustNet
+public import Masking.Explore.PINIMixed.RegisteredAdder
+public import Masking.Explore.PINIMixed.RegisteredArx
 
 /-!
 # Masking
