@@ -24,7 +24,7 @@ is simulatable from no input share. SNI implies this condition.
 * For the order one, the condition is exact: `IsSNI G 1 ↔ IsPINI G 1 ∧ OutputsFree G 1`
   (`Masking.PINILimits.isSNI_one_iff_isPINI_and_outputsFree`).
 * For the order two, the condition is not sufficient. The refresh `Masking.refreshMasks` with three
-  shares is PINI for each order, each two of its output shares are simulatable from no input share, and
+  shares of positive width is PINI for each order, each two of its output shares are simulatable from no input share, and
   it is not 2-SNI (`Masking.PINILimits.refreshMasks_three_isPINI_outputsFree_not_isSNI`).
 
 ## A sufficient condition for each order
@@ -34,18 +34,17 @@ is simulatable from no input share. SNI implies this condition.
 (`Masking.PINILimits.isSNI_of_isPINI_of_probesAvoidOutputs`). The proof uses the intersection lemma
 `Masking.Simulatable.inter`. The condition is not necessary for SNI for an order of two or more: an SNI
 gadget can have an input share as a wire (`Masking.PINILimits.freshOutputs_isSNI`,
-`Masking.PINILimits.freshOutputs_not_probesAvoidOutputs`). Thus the search of this project found no
-condition `C`, different from SNI itself, with `IsSNI G t ↔ IsPINI G t ∧ C` for each order `t`.
+`Masking.PINILimits.freshOutputs_not_probesAvoidOutputs`).
 
 ## A fixed gadget after a PINI conversion
 
-* A `t`-SNI refresh after a `t`-PINI gadget gives a `t`-SNI gadget
+* A `t`-SNI refresh after a `t`-PINI gadget with one intermediate sharing gives a `t`-SNI gadget
   (`Masking.PINILimits.isSNI_comp_of_isPINI`). This is `Masking.IsSNI.comp_isNI`.
 * Such a refresh cannot be cheap in random values. If a gadget after the conversion
   `Masking.PINILimits.evenMaskB2A` gives an `n`-SNI conversion, then the gadget has a multiple of
   `2 ^ n` random values, for one or more bits
-  (`Masking.PINILimits.two_pow_dvd_card_of_isSNI_comp_evenMaskB2A`). In particular a gadget without
-  random values is not sufficient.
+  (`Masking.PINILimits.two_pow_dvd_card_of_isSNI_comp_evenMaskB2A`). For `n ≥ 1` this excludes a
+  deterministic gadget with a singleton tape.
 -/
 
 @[expose] public section
@@ -67,6 +66,7 @@ share. -/
 def OutputsFree (G : Gadget ι κ nI nO V R W) (t : ℕ) : Prop :=
   ∀ O : Finset (κ × Fin nO), O.card ≤ t → Simulatable (G.obs (G.outWires O)) fun _ => ∅
 
+/-- Check the simulation condition for all output sets in the budget. -/
 instance OutputsFree.decidable [Fintype ι] [DecidableEq ι] [Fintype κ] [DecidableEq κ] [Fintype V]
     (G : Gadget ι κ nI nO V R W) (t : ℕ) : Decidable (OutputsFree G t) := by
   unfold OutputsFree
@@ -107,6 +107,7 @@ def ProbesAvoidOutputs (G : Gadget (Fin 1) (Fin 1) n n V R W) (t : ℕ) : Prop :
   ∀ (P : Finset W) (A : Finset (Fin n)), P.card + A.card ≤ t →
     ∃ S : Finset (Fin n), Disjoint S A ∧ Simulatable (G.obs (P ∪ G.outWiresAt A)) fun _ => S
 
+/-- Check for a disjoint simulator set at every permitted observation. -/
 instance ProbesAvoidOutputs.decidable [Fintype V] [Fintype W]
     (G : Gadget (Fin 1) (Fin 1) n n V R W) (t : ℕ) : Decidable (ProbesAvoidOutputs G t) := by
   unfold ProbesAvoidOutputs

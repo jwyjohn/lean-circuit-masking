@@ -28,9 +28,8 @@ is well-formed, it implements the conversion, and its gadget is 1-PINI.
   a 1-PINI conversion with four gates and one random word exists, in both directions. Thus the
   bound of seven gates for Boolean to arithmetic is not the least number for `k = 2`.
 
-The lower bound of four gates for `k = 2` is not a theorem of this file. It is the result of an
-exhaustive compiled search (`MaskingTest.Explore.PINILimits.SearchTwo`) and an argument on paper
-in the report of this direction.
+The module `Masking.Explore.PINILimits.Four` proves the four-gate lower bound for both
+directions at every width of at least two.
 -/
 
 @[expose] public section

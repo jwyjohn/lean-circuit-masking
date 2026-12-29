@@ -3,7 +3,7 @@ Copyright (c) 2026 Jwy John. All rights reserved.
 Released under the MIT license as described in the file LICENSE.
 -/
 import MaskingTest.Explore.A2BCost.Search
-import Masking
+import Masking.Tools.FastCheck.Decide
 
 /-!
 # An exhaustive search for small two-share 1-PINI conversions

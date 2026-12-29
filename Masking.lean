@@ -244,6 +244,15 @@ public import Masking.Explore.PINILimits.OneBit
 public import Masking.Explore.PINILimits.Internal
 public import Masking.Explore.PINILimits.Relation
 public import Masking.Explore.PINILimits.Gates
+public import Masking.Explore.PINILimits.TwoBits
+public import Masking.Explore.PINILimits.Four
+public import Masking.Explore.PINILimits.Late
+public import Masking.Explore.PINILimits.Layers
+public import Masking.Explore.PINILimits.Cells
+public import Masking.Explore.PINILimits.Cycle
+public import Masking.Explore.PINILimits.Carry
+public import Masking.Explore.PINILimits.CarryProof
+public import Masking.Explore.PINILimits.Condition
 
 /-!
 # Masking

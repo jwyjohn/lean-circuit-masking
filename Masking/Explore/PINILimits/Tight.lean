@@ -210,6 +210,7 @@ variable {n k : ℕ}
 (`Masking.PINILimits.card_even`). -/
 abbrev EvenWord (k : ℕ) : Type := {w : BitVec k // par w = false}
 
+/-- Zero belongs to the set of even masks at every width. -/
 instance : Nonempty (EvenWord k) := ⟨⟨0, par_zero⟩⟩
 
 /-- The XOR of a tuple and the sum of the tuple have the same lowest bit. -/

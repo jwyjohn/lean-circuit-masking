@@ -44,20 +44,24 @@ variable {k m : ℕ}
 /-- The lowest bit of a word. For the width zero the value is `false`. -/
 def par (v : BitVec k) : Bool := v.getLsbD 0
 
+/-- The low bit of an XOR is the XOR of the low bits. -/
 theorem par_xor (a b : BitVec k) : par (a ^^^ b) = (par a ^^ par b) := by
   simp [par]
 
+/-- Addition has no incoming carry at bit zero. -/
 theorem par_add (a b : BitVec k) : par (a + b) = (par a ^^ par b) := by
   rcases Nat.eq_zero_or_pos k with rfl | hk
   · simp [par]
   · simp [par, BitVec.getLsbD_add hk]
 
+/-- Subtraction has no incoming borrow at bit zero. -/
 theorem par_sub (a b : BitVec k) : par (a - b) = (par a ^^ par b) := by
   have h := par_add (a - b) b
   rw [sub_add_cancel] at h
   rw [h]
   cases par (a - b) <;> cases par b <;> rfl
 
+/-- The zero word is even at every width. -/
 theorem par_zero : par (0 : BitVec k) = false := by
   simp [par]
 
@@ -150,10 +154,12 @@ section
 variable {R : Type*} [Fintype R]
 
 /-- The number of sample points with `f r = u` depends only on the lowest bits of the entries of `u`.
-Thus, for each pattern of lowest bits, `f` is uniform on the tuples with this pattern. -/
+Conditional on any pattern of lowest bits of positive probability, the tuple is uniform among
+the tuples with that pattern. -/
 def EvenInvariant (f : R → Fin m → BitVec k) : Prop :=
   ∀ u u' : Fin m → BitVec k, (∀ i, par (u i) = par (u' i)) → count f u = count f u'
 
+/-- Compare counts of all pairs with the same pattern of lowest bits. -/
 instance EvenInvariant.decidable (f : R → Fin m → BitVec k) : Decidable (EvenInvariant f) := by
   unfold EvenInvariant
   infer_instance
