@@ -27,7 +27,8 @@ notion `Masking.IsPINIOn` (PINI with share domains) composes along a chain.
 
 * `Masking.PINIMixed.Chain.isPINIOn`: a chain of `t`-PINI stages (with share domains) is
   `t`-PINI with share domains.
-* `Masking.PINIMixed.Chain.isNI`: with injective labels on the chain input, the chain is `t`-NI.
+* `Masking.PINIMixed.Chain.isNI`: a chain satisfying `Chain.Secure` at order `t` with injective
+  input labels is `t`-NI.
 * `Masking.PINIMixed.remaskChain_isPINI`, `Masking.PINIMixed.remaskChain_implements`: an
   instance that changes the share count between two conversions. The chain has the stages
   `cgvA2B n k` (arithmetic to Boolean, `n` shares), `appendZero` (`n` to `n + 1` Boolean shares),
@@ -162,7 +163,7 @@ theorem remaskChain_isPINI (hn : 1 ≤ n) : IsPINI (remaskChain n k).toGadget (n
   (isPINIOn_iff_isPINI (d := Fin.castSucc) (Fin.castSucc_injective n)).mp
     ((remaskChain n k).isPINIOn Fin.castSucc (remaskChain_secure n k hn))
 
-/-- The PINI statement holds for each order. The privacy budget is still at most `n - 1`. -/
+/-- PINI holds at each order. The chain guarantees privacy through `n - 1` probes. -/
 theorem remaskChain_isPINI_each_order (hn : 1 ≤ n) (t : ℕ) :
     IsPINI (remaskChain n k).toGadget t :=
   (remaskChain_isPINI n k hn).each_order t

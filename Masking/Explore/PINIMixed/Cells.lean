@@ -38,13 +38,13 @@ the cost.
 * `Conv n k`: an arbitrary gadget with one input sharing and one output sharing, with a declared
   cost. `Conv.b2aCell` and `Conv.a2bCell` are its typed cells. The properties `Conv.IsB2A` and
   `Conv.IsA2B` are the interface forms of the conversion theorems of the library.
-* Instances: `Conv.coron n k` and `Conv.bcz n k` (Boolean to arithmetic, each share count),
+* Instances include `Conv.coron n k` and `Conv.bcz n k` (Boolean to arithmetic),
   `Conv.cgv n k` (arithmetic to Boolean, each share count), `Conv.goubinB2A k` and
   `Conv.goubinA2B k` (two shares, one random word).
 
-The share-wise cells are PINI for each order. The cells `andCell`, `Conv.coron`, `Conv.bcz`, and
-`Conv.cgv` are PINI for each order too (`Masking.IsPINI.each_order`); the security content is the
-order `n - 1`.
+The share-wise cells and the conversions are PINI for each order. The correctness and PINI
+theorems for `Conv.bcz` require `1 ≤ n`. The theorem for `andCell` gives order `n - 1`.
+`Masking.IsPINI.each_order` extends that result to each order.
 -/
 
 @[expose] public section

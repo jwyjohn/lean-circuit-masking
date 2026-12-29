@@ -18,15 +18,16 @@ public import Masking.Gadgets.Linear
   is not a probe position. In this model glitch-robust PINI is PINI
   (`isRobustPINI_allReg_iff`).
 * `Masking.PINIMixed.robustAdder`: the gadget `A2B ∘ add ∘ (B2A ∥ B2A)` for arbitrary gadgets,
-  and `robustAdderExt`, its extension map. The glitches go from each stage into the next stage.
+  and `robustAdderExt`, its extension map. Extended probes follow marked input wires.
 * `Masking.PINIMixed.goubinB2AReg k`: the two-share conversion with one random word and three
   explicit registers (basis `Masking.regSignature`). The tests cover widths 1, 2, and 3.
 
 ## Main statements
 
-* `Masking.PINIMixed.robustAdder_isRobustPINI`: the adder through the arithmetic domain is
-  glitch-robust `t`-PINI if its three parts are glitch-robust `t`-PINI.
-* `Masking.PINIMixed.robustAdder_implements`: it computes `x + y` on Boolean sharings.
+* `Masking.PINIMixed.robustAdder_isRobustPINI` assumes glitch-robust `t`-PINI of the three
+  parts, `IsExtension` for B2A and addition, and `IsInputMap` for addition and A2B.
+* `Masking.PINIMixed.robustAdder_implements` derives Boolean addition from correctness
+  of both conversions and arithmetic addition.
 * `Masking.PINIMixed.circuitAdder_isRobustPINI`: the same for circuits with registers. The
   share-wise addition can have each set of registers.
 * `Masking.PINIMixed.allRegAdder_isRobustPINI`: an instance for each pair of PINI conversion
@@ -34,11 +35,10 @@ public import Masking.Gadgets.Linear
 
 ## The status of the conversions with one random word
 
-The file `Masking.Explore.PINIMixed.RobustLower` proves that a glitch-robust 1-PINI conversion
-needs a register, and that the joint value of the arguments of each combinational gate must be
-simulatable from one share index. The test modules evaluate this condition on the fixed
-netlists. The modules `RegisteredB2A` and `RegisteredA2B` give circuits with explicit
-registers and proofs for every width.
+The file `Masking.Explore.PINIMixed.RobustLower` proves that a correct glitch-robust
+1-PINI conversion needs a register for `2 ≤ n` and `2 ≤ k`. The arguments of each
+combinational gate must be jointly simulatable from at most one share index.
+`BitRegisters` gives an explicit one-word B2A for every width.
 -/
 
 @[expose] public section
@@ -115,7 +115,9 @@ variable [Fintype RB] [Fintype Radd] [Fintype RA] [DecidableEq V]
 
 /-- **Composition with glitches.** The adder through the arithmetic domain is glitch-robust
 `t`-PINI if the conversion `GB`, the addition `Gadd`, and the conversion `GA` are glitch-robust
-`t`-PINI. The conclusion includes the glitches that go from one stage into the next stage. -/
+`t`-PINI. The extension maps of `GB` and `Gadd` must determine their wire values. The input
+maps of `Gadd` and `GA` must identify the correct shares at marked wires. Extended probes
+cross the stage boundaries at these marks. -/
 theorem robustAdder_isRobustPINI {GB : Gadget (Fin 1) (Fin 1) n n V RB WB}
     {Gadd : Gadget (Fin 2) (Fin 1) n n V Radd Wadd} {GA : Gadget (Fin 1) (Fin 1) n n V RA WA}
     {extB : WB → Finset WB} {extAdd : Wadd → Finset Wadd} {extA : WA → Finset WA}

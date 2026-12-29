@@ -42,8 +42,8 @@ theorem safeX : Safe (localX : Scope k r) := ⟨0, matchX⟩
 /-- A local cone of share 1 admits a coupling. -/
 theorem safeY : Safe (localY : Scope k r) := ⟨1, matchY⟩
 
-/-- A tuple of observations that determines the whole tape is uniform when the
-tuple type is the tape type. Its law then needs no input share. -/
+/-- An injective map from tapes to tuples of the same type gives a coupling
+at any index. The map permutes the finite tape for each fixed input. -/
 theorem matchTuple (F : Run k r → Fin r → BitVec k)
     (hinj : ∀ x y, Function.Injective (fun ρ => F ⟨x,y,ρ⟩)) (j : Fin 2) :
     Matches (fun u v => F u = F v) j := by
@@ -108,7 +108,7 @@ theorem combine (u : Run k 2) : pair u 0 ^^^ pair u 1 = result u := by
     simp
   exact (cancel _ _ (u.ρ 1)).trans h
 
-/-- The two registers together are a permutation of the two random words. -/
+/-- Couple the two registers at index 0. At fixed inputs their values determine the tape. -/
 theorem matchPair : Matches (fun u v : Run k 2 => pair u = pair v) 0 := by
   apply matchTuple
   intro x y a b e
@@ -123,7 +123,8 @@ theorem matchPair : Matches (fun u v : Run k 2 => pair u = pair v) 0 := by
   · exact h₀
   · exact h₁
 
-/-- Nine combinational gates and three registers. The two paths meet after masking. -/
+/-- Nine combinational gates and three registers. The branch with share 0 reads the
+first XOR directly. The branch with share 1 reads its registered copy. -/
 def design (k : ℕ) : Design k 2 12 3 2 result mask := by
   let p := start k 2 2
   let a := binary .xor safeX ((X p).see fun _ _ h => h.1)

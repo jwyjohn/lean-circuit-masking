@@ -12,10 +12,11 @@ The checks are compiled evaluations. They use the two-share conversions with one
 
 * `robustOne` decides glitch-robust 1-PINI with the two conditions of
   `Masking.isRobustPINI_one_iff`.
-* `argsOk` decides the condition of `Masking.PINIMixed.IsRobustPINI.simulatable_args` for one
-  gate: the joint value of the arguments of the gate is simulatable from one share index. If a
-  gate fails, then no netlist that has this gate with the same arguments, with explicit
-  registers at other places, is glitch-robust 1-PINI.
+* `argsOk` checks whether the arguments of one combinational gate are jointly
+  simulatable from at most one share index. The condition in
+  `Masking.PINIMixed.IsRobustPINI.simulatable_args` still applies after a change
+  that leaves the gate combinational and preserves its joint argument law
+  for every input. The A2B checks find failing gates at widths two and three.
 -/
 
 namespace MaskingTest.PINIMixed.Robust
