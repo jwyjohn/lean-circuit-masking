@@ -27,10 +27,10 @@ Each line gives the conversion, the PINI result, and the cost theorem of the tre
   `coronB2A_randCount`.
 * `cgvA2B n k`: PINI for each order and each `n` (`cgvA2B_isPINI`). Cost: `cgvA2B_size`,
   `cgvA2B_randCount`. Its adder is `secAdd`: the carry recursion of Goubin on shares with `k - 1`
-  steps and `3 * n ^ 2 * k` gates (`secAddGates_eq`). This cost is linear in `k`. It is not a
-  Kogge–Stone adder.
+  steps. The standalone circuit has `3 * n ^ 2 * k + 1` gates for `k ≥ 1`
+  (`secAdd_size`, `secAddGates_eq`).
 * `bczB2A n k`: PINI for each order, `1 ≤ n` (`Masking.bczB2A_isPINI`, in the tree).
-* `secB2AWord n k q` (the conversion modulo `q` with one word input): PINI for each order
+* `secB2AWord n k q` (one word input, `k ≥ 1`, `q ≠ 0`): PINI for each order
   (`secB2AWord_isPINI`).
 * `oneWordB2A k`, `goubinB2AOneRand k`, `goubinA2BOneRand k`: PINI for each order, two shares
   (`oneWordB2A_isPINI`; the other two are in the tree).
@@ -42,8 +42,9 @@ Each line gives the conversion, the PINI result, and the cost theorem of the tre
 ## The conversions with a refresh
 
 For each number of shares `n`, `refreshThen c` puts the refresh `fullRefresh n k` before a circuit
-`c`, and `thenRefresh c` puts it after `c`. If `c` is `(n - 1)`-NI, the result is ONE circuit
-that is `(n - 1)`-SNI and PINI for each order. The cost is the cost of `c` plus `n * (n - 1)`
+`c`, and `thenRefresh c h` puts it after `c` with `h : c.WellFormed`.
+The security proof for `refreshThen` assumes `ReadsRands c`. If `c` is `(n - 1)`-NI, the resulting
+circuit is `(n - 1)`-SNI and PINI for each order. The cost is the cost of `c` plus `n * (n - 1)`
 gates and `n * (n - 1) / 2` random words.
 -/
 
@@ -66,7 +67,7 @@ shares, and each word size. -/
 theorem cgvA2B_isPINI (n k t : ℕ) : IsPINI ((cgvA2B n k).toGadget (wordInterp k)) t :=
   (cgvA2B_isSNI n k).isPINI_each_order t
 
-/-- The B2A modulo `q` with one word input is PINI for each order. -/
+/-- For positive width and modulus, the B2A with one word input is PINI for each order. -/
 theorem secB2AWord_isPINI (n k q : ℕ) [NeZero q] (hk : 1 ≤ k) (t : ℕ) :
     IsPINI (secB2AWord n k q) t :=
   (secB2AWord_isSNI n k q hk).isPINI_each_order t

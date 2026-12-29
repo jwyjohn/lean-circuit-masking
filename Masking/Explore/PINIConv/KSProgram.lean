@@ -8,7 +8,7 @@ public import Masking.Gadgets.CGV14.Conversion
 public import Masking.Gadgets.KoggeStone.Carry
 
 /-!
-# The Kogge–Stone secure addition for each number of shares: the programs
+# Prefix addition and conversion for each number of shares
 
 The secure addition `secAdd n k` of the tree uses the carry recursion of Goubin. It has `k - 1`
 steps, and its gate count is linear in `k`. This file gives a secure addition with the recursion of
@@ -36,10 +36,10 @@ Thus round `i` has three ISW multiplications, and the last round has one.
 
 ## Source
 
-The Kogge–Stone recursion for masked addition is from Coron, Großschädl, Tibouchi, Vadnala (FSE
-2015). The project could not open this paper. The circuit of this file is a high-order form of the
-first-order recursion of the tree. It is a reconstruction, not compared with the paper. In
-particular the refresh by an ISW multiplication is a choice of this file.
+This project extends the first-order recursion in `Masking.Gadgets.KoggeStone.Carry` to arbitrary
+share counts. The refresh by an ISW multiplication is a choice of this project. The project
+could not compare this construction with the FSE 2015 paper of Coron, Großschädl, Tibouchi
+and Vadnala.
 
 ## Main definitions
 

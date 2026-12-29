@@ -10,9 +10,11 @@ public import Masking.Security.MixedPINI.Conversions
 /-!
 # A general method: each NI conversion gives a PINI conversion
 
-A `t`-SNI gadget before a `t`-NI gadget gives a `t`-SNI gadget. The library has the other
-sequence (`Masking.IsSNI.comp_isNI`: an SNI gadget after an NI gadget). The two rules together say:
-one SNI refresh, before or after an NI conversion, gives an SNI conversion. For one input, one
+A `t`-SNI gadget before a `t`-NI gadget gives a `t`-SNI gadget through one intermediate sharing.
+`Masking.IsNI.comp_isSNI_tight` bounds the requests when the second probe set includes outputs.
+`MaskingTest.Review.X2.ni_after_sni` derives the rule for types in `Type`.
+Together with `Masking.IsSNI.comp_isNI`, the rule covers an SNI refresh before or after an NI
+conversion through one intermediate sharing. For one input, one
 output, and `n` shares on each side, `(n - 1)`-SNI gives PINI for each order
 (`Masking.IsSNI.isPINI_each_order`).
 
@@ -21,9 +23,9 @@ is a `MaskedCircuit`, with the sum of the gate counts and the sum of the random 
 
 ## Main statements
 
-* `Masking.PINIConv.isSNI_comp_of_isNI_of_isSNI`: a `t`-NI gadget after a `t`-SNI gadget is
-  `t`-SNI. This is the standard counting argument: the second gadget needs at most
-  `|P₂| + |O|` middle shares, and the first gadget gives them for no input share.
+* `Masking.PINIConv.isSNI_comp_of_isNI_of_isSNI` covers arbitrary universes.
+  The second gadget needs at most `|P₂| + |O|` shares of the single intermediate sharing.
+  The first gadget can simulate them with its own probes using at most `|P₁|` shares per input.
 * `Masking.PINIConv.seqCircuit_isSNI_of_refresh_before`,
   `Masking.PINIConv.seqCircuit_isSNI_of_refresh_after`: the two rules for circuits.
 * `Masking.PINIConv.seqCircuit_isPINI_of_refresh_before`,

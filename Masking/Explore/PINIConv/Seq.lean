@@ -31,15 +31,15 @@ this circuit.
 * `Masking.PINIConv.isNI_of_wireMap`, `Masking.PINIConv.isSNI_of_wireMap`,
   `Masking.PINIConv.isPINI_of_wireMap`: a surjective map of the wires that keeps the values and
   the outputs keeps the three notions.
-* `Masking.PINIConv.seqCircuit_isNI`, `Masking.PINIConv.seqCircuit_isSNI`,
-  `Masking.PINIConv.seqCircuit_isPINI`, `Masking.PINIConv.seqCircuit_implements`: the transfer
+* `Masking.PINIConv.seqCircuit_isNI_of_comp`, `Masking.PINIConv.seqCircuit_isSNI_of_comp`,
+  `Masking.PINIConv.seqCircuit_isPINI_of_comp`, `Masking.PINIConv.seqCircuit_implements_of_comp`: the transfer
   from the gadget composition to the circuit.
 
 ## Implementation notes
 
-The transfer of a security notion needs one program input of `c₂` for each random value of `c₂`
-(`Masking.PINIConv.ReadsRands`). A circuit of `MaskedCircuit.build` has this property. Without it,
-the circuit `seqCircuit c₂ c₁ h` has an input wire that is not a wire of the gadget composition.
+The proof uses `Masking.PINIConv.ReadsRands` to show that `seqMap` covers every circuit wire.
+Each declared random word of `c₂` must have a program input. The condition concerns the input
+layout. A gate may leave the word unused. Every circuit from `MaskedCircuit.build` satisfies it.
 
 A share input of `c₂` is not a new wire of the circuit. A probe on it is a probe on the output wire
 of `c₁`. The gadget composition has the two wires, with the same value.
@@ -301,7 +301,7 @@ def seqCircuit : MaskedCircuit σ ι μ nI nO where
 @[simp]
 theorem seqCircuit_size : (seqCircuit c₂ c₁ h).size = c₁.size + c₂.size := rfl
 
-/-- The number of random values is the sum of the two numbers of random values. -/
+/-- The declared random input counts add. -/
 @[simp]
 theorem seqCircuit_randCount : (seqCircuit c₂ c₁ h).randCount = c₁.randCount + c₂.randCount :=
   rfl

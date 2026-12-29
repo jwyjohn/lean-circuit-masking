@@ -24,10 +24,9 @@ shares without a mask. For `k ≥ 1` the circuit has `6 * k + 8` gates and one r
 This construction is a result of this project. It is a reconstruction of the method of Goubin
 with a different mask, not compared with a paper.
 
-**What is proved here.** The kernel proves correctness, 1-PINI and not 1-SNI for the word sizes
-`k = 2` and `k = 3` only (theorems `evenA2B_two_*`, `evenA2B_three_*`). The statement for each `k`
-is not proved. The test module `MaskingTest/Explore/PINIConv/Even.lean` evaluates the same
-properties up to `k = 5`.
+The kernel checks size, 1-PINI and failure of 1-SNI at widths 2 and 3.
+At width 2 it also checks the builder and correctness. The test module
+`MaskingTest/Explore/PINIConv/Even.lean` evaluates these properties at widths 1 through 5.
 -/
 
 @[expose] public section
