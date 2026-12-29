@@ -13,7 +13,7 @@ For the order `n` with `n + 1` shares, a PINI conversion needs `(2 ^ (k - 1)) ^ 
 the two directions (`Masking.PINILimits.isLeast_card_isPINI_b2a`,
 `Masking.PINILimits.isLeast_card_isPINI_a2b`). A natural candidate for an order `t < n` is
 `(2 ^ (k - 1)) ^ t`. This file shows that the candidate is false for the arithmetic to Boolean
-direction: with `k` or more shares of `k` bits, the order one needs only one random bit.
+direction for `k ≥ 3`. With at least `k` shares of `k ≥ 2` bits, order one needs one random bit.
 
 ## The conversion
 
@@ -22,12 +22,13 @@ The output share `j` is `xⱼ` with the bit `j` changed if and only if `ρ ⊕ E
 The output share `0` is the secret XOR the other output shares. For `k ≤ n + 1` this is `x₀` with all
 bits `1, …, k - 1` changed if and only if `ρ` is one.
 
-Each output share has two values with the same frequency, and the two values depend only on the input
-share with the same index. One bit can mask `n` different shares at once, because the XOR has no
-carry: each share needs a mask for one bit position only.
+For `k ≤ n + 1` each output share has at most two possible values for a fixed input.
+Its distribution depends only on the input share at the same index. At positive indices
+`j ≥ k` the output equals the input. Each index in `1, …, k - 1` uses the same random bit
+in its own bit position.
 
-For the Boolean to arithmetic direction this is not possible: the order one needs `2 ^ (k - 1)` random
-values for each number of shares (`Masking.PINILimits.isLeast_card_isPINI_one_b2a`).
+For Boolean to arithmetic with at least two shares, order one needs `2 ^ (k - 1)` random values
+(`Masking.PINILimits.isLeast_card_isPINI_one_b2a`). This exceeds two when `k ≥ 3`.
 
 ## Main statements
 
@@ -65,6 +66,7 @@ private theorem decide_xor_decide (p q r : Prop) [Decidable p] [Decidable q] [De
 /-- The word with the bits `1, …, n` (below the width `k`). -/
 def bitsFromOne (n k : ℕ) : BitVec k := xorSum fun l : Fin n => BitVec.twoPow k (l.val + 1)
 
+/-- Bit `i` is set exactly when `1 ≤ i ≤ n` and `i < k`. -/
 theorem getLsbD_bitsFromOne (n k i : ℕ) :
     (bitsFromOne n k).getLsbD i = decide (1 ≤ i ∧ i ≤ n ∧ i < k) := by
   unfold bitsFromOne

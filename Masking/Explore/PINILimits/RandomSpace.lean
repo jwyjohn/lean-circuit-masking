@@ -22,8 +22,8 @@ Let `G` be `n`-PINI. Fix an input sharing. Then the number of random values that
 shares `u` at the indices `1, …, n` depends only on the lowest bits of the entries of `u`
 (`Masking.PINILimits.EvenInvariant`). Thus `(2 ^ (k - 1)) ^ n` divides the number of the random
 values. An `n`-SNI conversion needs `(2 ^ k) ^ n`
-(`Masking.MixedPINI.two_pow_dvd_card_of_isSNI_b2a`). The difference is one bit for each of the `n`
-masks: the XOR and the addition are equal on the lowest bit, and a PINI conversion can leave this
+(`Masking.MixedPINI.two_pow_dvd_card_of_isSNI_b2a`). At positive width the difference is one bit
+for each of the `n` masks. XOR and addition agree on the lowest bit, and a PINI conversion can leave this
 bit of each share without a mask.
 
 The file `Masking.Explore.PINILimits.Tight` has conversions with exactly `(2 ^ (k - 1)) ^ n` random
@@ -128,8 +128,8 @@ variable {n k : ℕ} {R W : Type*} [Fintype R] [DecidableEq W]
 /-- Let a correct Boolean to arithmetic conversion with `n + 1` shares be `n`-PINI. Fix an input
 sharing `x`. The number of random values that give the output shares `u` at the indices `1, …, n`
 depends only on the lowest bits of the entries of `u`. Thus the bits `1, …, k - 1` of these `n`
-output shares are uniform and independent, for each value of the lowest bits. The lowest bits can have
-each joint distribution that the PINI condition permits; they can be functions of the input. -/
+output shares are uniform and independent conditional on any pattern of lowest bits with positive
+probability. The lowest bits can be functions of the input. -/
 theorem evenInvariant_outputs_b2a {G : Gadget (Fin 1) (Fin 1) (n + 1) (n + 1) (BitVec k) R W}
     (hG : Implements G (xorEncoding (n + 1) k) (addEncoding (n + 1) (BitVec k)) fun s => s)
     (h : IsPINI G n) (x : Fin 1 → Fin (n + 1) → BitVec k) :

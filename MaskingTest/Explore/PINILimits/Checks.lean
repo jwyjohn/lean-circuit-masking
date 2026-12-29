@@ -40,6 +40,7 @@ open Masking Masking.PINILimits Cslib.Circuits
 
 #guard decide (Implements (evenMaskB2A 2 2) (xorEncoding 3 2) (addEncoding 3 (BitVec 2)) fun s => s)
 #guard decide (IsPINI (evenMaskB2A 2 2) 2)
+#guard decide (Implements (evenMaskA2B 2 2) (addEncoding 3 (BitVec 2)) (xorEncoding 3 2) fun s => s)
 #guard decide (IsPINI (evenMaskA2B 2 2) 2)
 #guard Fintype.card (Fin 2 → EvenWord 2) = 4
 
@@ -47,9 +48,12 @@ open Masking Masking.PINILimits Cslib.Circuits
 
 #guard decide (IsPINI (evenMaskB2AAt (show 1 ≤ 2 by decide) 2) 1)
 #guard !decide (IsPINI (evenMaskB2AAt (show 1 ≤ 2 by decide) 2) 2)
+#guard decide (IsPINI (evenMaskA2BAt (show 1 ≤ 2 by decide) 2) 1)
+#guard !decide (IsPINI (evenMaskA2BAt (show 1 ≤ 2 by decide) 2) 2)
 
 -- For an order `t < n` the structure theorem of the order `n` is false: the output share 2 is the
 -- input share 2, and its distribution is not invariant under the addition of an even word.
+#guard decide (∀ x r, (evenMaskB2AAt (show 1 ≤ 2 by decide) 2).output x r 0 2 = x 0 2)
 #guard !decide (EvenInvariant fun r (l : Fin 2) =>
   (evenMaskB2AAt (show 1 ≤ 2 by decide) 2).output (fun _ _ => 0) r 0 l.succ)
 
@@ -63,7 +67,7 @@ open Masking Masking.PINILimits Cslib.Circuits
 -- The condition `k ≤ n + 1` of `oneBitA2B_isPINI` is necessary for two shares of three bits.
 #guard !decide (IsPINI (oneBitA2B 1 3) 1)
 
--- With three shares the conversion is not 2-PINI (the order two needs 16 random values).
+-- With three shares of two bits, order two needs at least four random values.
 #guard !decide (IsPINI (oneBitA2B 2 2) 2)
 
 /-! ### The structure theorem on circuits of the tree -/
