@@ -27,8 +27,8 @@ lemmas for words that split into the lowest bit and the other bits.
 ## Main statements
 
 * `isPINI_one_of_loc`: 1-PINI from `Loc` for each wire and for the two outputs.
-* `not_isSNI_one_of_out`: an output share whose values for two inputs are disjoint sets excludes
-  1-SNI.
+* `not_isSNI_one_of_out`: disjoint sets of possible values of the second output share for
+  two inputs exclude 1-SNI.
 * `low_cases`, `bit_xor_shl`, `shl_one_eq_two_mul`: the lowest bit and the other bits of a word.
 -/
 
@@ -110,13 +110,13 @@ abbrev triple (a b γ : BitVec k) : Fin 3 → BitVec k :=
 def Loc (S : Finset (Fin 2)) (f : Ternary k) : Prop :=
   ∀ a b a' b', (0 ∈ S → a = a') → (1 ∈ S → b = b') → SameDist (f a b) (f a' b')
 
-/-- A function of the first share and the random word depends on the first share only. -/
+/-- The first share determines the distribution of a function of that share and a uniform word. -/
 theorem loc_fst (g : BitVec k → BitVec k → BitVec k) : Loc {0} fun a _ γ => g a γ := by
   intro a b a' b' h _
   obtain rfl := h (by simp)
   exact sameDist_of_equiv (Equiv.refl _) fun _ => rfl
 
-/-- A function of the second share and the random word depends on the second share only. -/
+/-- The second share determines the distribution of a function of that share and a uniform word. -/
 theorem loc_snd (g : BitVec k → BitVec k → BitVec k) : Loc {1} fun _ b γ => g b γ := by
   intro a b a' b' _ h
   obtain rfl := h (by simp)
@@ -128,21 +128,19 @@ theorem sameDist_of_bijective {p q : BitVec k → BitVec k} (hp : Function.Bijec
     SameDist (fun γ => g (p γ)) (fun γ => g (q γ)) :=
   ((isUniform_of_bijective hp).sameDist (isUniform_of_bijective hq)).comp g
 
-/-- A function of a permutation of the random word depends on no share. -/
+/-- A function of a permuted uniform word has the same distribution for all input shares. -/
 theorem loc_none (g : BitVec k → BitVec k) (p : Ternary k)
     (hp : ∀ a b, Function.Bijective (p a b)) : Loc ∅ fun a b γ => g (p a b γ) :=
   fun a b a' b' _ _ => sameDist_of_bijective (hp a b) (hp a' b') g
 
-/-- A function of the first share and of a permutation of the random word depends on the first
-share only. -/
+/-- The first share determines the distribution even after a permutation of the uniform word. -/
 theorem loc_first (g : BitVec k → BitVec k → BitVec k) (p : Ternary k)
     (hp : ∀ a b, Function.Bijective (p a b)) : Loc {0} fun a b γ => g a (p a b γ) := by
   intro a b a' b' h _
   obtain rfl := h (by simp)
   exact sameDist_of_bijective (hp a b) (hp a b') (g a)
 
-/-- A function of the second share and of a permutation of the random word depends on the second
-share only. -/
+/-- The second share determines the distribution even after a permutation of the uniform word. -/
 theorem loc_second (g : BitVec k → BitVec k → BitVec k) (p : Ternary k)
     (hp : ∀ a b, Function.Bijective (p a b)) : Loc {1} fun a b γ => g b (p a b γ) := by
   intro a b a' b' _ h
@@ -254,8 +252,7 @@ def WireLoc (s : Word.State k 3) : Prop :=
   ∀ i, i < 3 + s.size → ∃ S : Finset (Fin 2), S.card ≤ 1 ∧
     Loc S fun a b γ => valAt s (triple a b γ) i
 
-/-- If a list of functions gives the values of all wires, and each function depends on at most
-one share, then each wire depends on at most one share. -/
+/-- Transfer the distribution bound from a list of functions to the wires they describe. -/
 theorem wireLoc_of_list {s : Word.State k 3} (fs : List (Ternary k))
     (h : ∀ a b γ, Values s (triple a b γ) (fs.map fun f => f a b γ))
     (hs : ∀ f ∈ fs, ∃ S : Finset (Fin 2), S.card ≤ 1 ∧ Loc S f) : WireLoc s := by
@@ -279,7 +276,7 @@ theorem valAt_eq_of_list {s : Word.State k 3} (fs : List (Ternary k))
 
 /-! ### The transfer to the gadget -/
 
-/-- A wire function that depends on the shares in `S` is simulatable from `S`. -/
+/-- A wire whose distribution depends only on the shares in `S` is simulatable from `S`. -/
 theorem Loc.simulatable {S : Finset (Fin 2)} {f : Ternary k} (h : Loc S f) :
     Simulatable (fun (x : Fin 1 → Fin 2 → BitVec k) (ρ : Fin 1 → BitVec k) =>
       f (x 0 0) (x 0 1) (ρ 0)) fun _ => S := by
@@ -349,9 +346,8 @@ theorem out_simulatable (e : body.run' = ([[i, j]], t)) {S T : Finset (Fin 2)}
   · exact hi.simulatable
   · exact hj.simulatable
 
-/-- **First-order PINI, wire by wire.** Each wire depends on at most one share, the first output
-share depends on the first input share only, and the second output share depends on the second
-input share only. -/
+/-- For first-order PINI each wire distribution can depend on at most one input share.
+The distribution of output share `i` can depend only on input share `i`. -/
 theorem isPINI_one_of_loc (e : body.run' = ([[i, j]], t)) (h : WireLoc t)
     (hi : Loc {0} fun a b γ => valAt t (triple a b γ) i)
     (hj : Loc {1} fun a b γ => valAt t (triple a b γ) j) :

@@ -12,8 +12,9 @@ public import Masking.Explore.New.OneWord
 /-!
 # A two-share A2B with `O(log k)` gates that is 1-SNI and 1-PINI
 
-The Kogge–Stone conversion `Masking.ksA2B` is first-order probing secure, but it is not 1-NI
-(`Masking.ksA2B_not_isNI`). Thus it is not 1-PINI, and it does not compose.
+The prefix conversion `Masking.ksA2B` has first-order probing security.
+For `k ≥ 2` it fails 1-NI (`Masking.ksA2B_not_isNI`) and therefore fails 1-PINI.
+The uniform refresh rule applies at every width.
 
 This file puts the arithmetic refresh `Masking.addRefreshTwo` before `Masking.ksA2B`. The result
 is ONE `MaskedCircuit` (`Masking.PINIConv.logA2B`). It is a correct A2B, it is 1-SNI, and it is PINI

@@ -17,18 +17,18 @@ on the input share `j`. Thus the lowest bit of the mask is not necessary: the lo
 second Boolean share can stay in the second arithmetic share.
 
 The circuit `Masking.PINIConv.evenB2A k` has 22 gates and one random word `r`. The first gate is
-`γ = r <<< 1`. No other gate reads `r`. So the circuit uses `k - 1` random bits. The outputs are
+`γ = r <<< 1`. The gates depend on at most `k - 1` random bits. Input wire 2 exposes the entire
+word to a probe. The outputs are
 `(a ^^^ b) - (b ^^^ γ)` and `b ^^^ γ`. These are the outputs of `Masking.goubinB2AOneRand` with the
 even mask `γ`.
 
-The form of the saving is: **a circuit over `wordSignature k` with one random word that the
-circuit reads only through the gate `r <<< 1`**
-(`Masking.PINIConv.evenB2A_valAt_of_shl`). The number of random words is 1, as for the 1-SNI
-conversions of the tree; the saving is one random bit.
+The tape contains one full word. The list `evenB2AFns` and the theorem `evenB2A_values`
+identify the random input and the gates. At positive width the highest random bit has
+no effect on gate values.
 
-The program of `goubinB2AOneRand` with an even mask is not 1-PINI: the wire `(a ^^^ γ) ^^^ b` shows
-the lowest bit of the secret. The circuit here computes the term for the lowest bit of `b`
-separately. This construction is a result of this project. It is not from a paper.
+The evaluations of `goubinB2AOneRand` with an even mask at widths 2 and 3 fail 1-PINI.
+At positive width the wire `(a ^^^ γ) ^^^ b` has the lowest bit of the secret.
+The circuit here computes the term for the lowest bit of `b` separately.
 
 ## Main statements
 
@@ -36,7 +36,8 @@ separately. This construction is a result of this project. It is not from a pape
 * `evenB2A_isPINI_one`, `evenB2A_isPINI`: 1-PINI, and PINI for each order.
 * `evenB2A_not_isSNI`: not 1-SNI for `1 ≤ k`.
 * `evenB2A_size`, `evenB2A_randCount`: 22 gates and 1 random word.
-* `evenB2A_valAt_of_shl`: each wire except the random input depends on `r` only through `r <<< 1`.
+* `evenB2A_valAt_of_shl`: for equal shifts each wire either returns both raw inputs
+  on the respective runs or has the same value in both runs.
 -/
 
 @[expose] public section
@@ -425,15 +426,15 @@ theorem evA_eq' (a b r : BitVec k) :
     simp only [shl_one_eq_two_mul, z₁, z₂, z₃, z₄]
     ring
 
-/-! ### Each wire depends on at most one share -/
+/-! ### Each wire distribution depends on at most one share -/
 
-/-- A function with the values of a function that depends on `S` depends on `S`. -/
+/-- Equal wire functions have the same distribution for each input. -/
 theorem Loc.of_eq {S : Finset (Fin 2)} {f g : Ternary k} (h : Loc S g)
     (e : ∀ a b r, f a b r = g a b r) : Loc S f := by
   rw [show f = g from funext fun a => funext fun b => funext fun r => e a b r]
   exact h
 
-/-- The first output share depends on the first input share only. -/
+/-- The first input share determines the distribution of the first output share. -/
 theorem evA_loc : Loc {0} (evA : Ternary k) :=
   (loc_first (fun a q => low a + q <<< 1)
     (fun a b r => ((a >>> 1 ^^^ b >>> 1) - (b >>> 1 ^^^ r)) - (low a &&& low b))
@@ -441,7 +442,7 @@ theorem evA_loc : Loc {0} (evA : Ternary k) :=
       ((sub_left_bijective (a >>> 1 ^^^ b >>> 1)).comp (xor_left_bijective (b >>> 1)))).of_eq
     evA_eq'
 
-/-- Each wire of the program depends on at most one share. -/
+/-- Each wire distribution depends on at most one share. -/
 theorem evenB2A_wireLoc (k : ℕ) : WireLoc (evenB2AState k) := by
   refine wireLoc_of_list (evenB2AFns k) evenB2A_values fun f hf => ?_
   simp only [evenB2AFns, List.mem_cons, List.not_mem_nil, or_false] at hf
@@ -553,9 +554,7 @@ theorem evenB2AFns_of_shl (f : Ternary k) (hf : f ∈ evenB2AFns k) :
       | rfl
       | simp only [evV, evW, evS, evF, evU, evA, h]
 
-/-- **The form of the saving.** Each wire of the program is the random input `r` itself (the
-wire 2), or its value depends on `r` only through `r <<< 1`. The highest bit of `r` has no effect
-on a gate. -/
+/-- For equal shifts the wire returns the random words themselves or gives equal values. -/
 theorem evenB2A_valAt_of_shl (a b r r' : BitVec k) (h : r <<< 1 = r' <<< 1) (i : ℕ)
     (hi : i < 25) :
     (valAt (evenB2AState k) (triple a b r) i = r ∧
