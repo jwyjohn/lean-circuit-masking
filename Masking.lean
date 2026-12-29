@@ -250,6 +250,16 @@ public import Masking.Explore.PINIConv.TwoShare
 public import Masking.Explore.PINIConv.EvenB2A
 public import Masking.Explore.PINIConv.EvenA2B
 public import Masking.Explore.PINIConv.Table
+public import Masking.Explore.PINIJoined.Costs
+public import Masking.Explore.PINIJoined.EvenMask
+public import Masking.Explore.PINIJoined.EvenA2B
+public import Masking.Explore.PINIJoined.Adder
+public import Masking.Explore.PINIJoined.Simulation
+public import Masking.Explore.PINIJoined.Direct
+public import Masking.Explore.PINIJoined.Comparison
+public import Masking.Explore.PINIJoined.GateBounds
+public import Masking.Explore.PINIJoined.CarryAdd
+public import Masking.Explore.PINIJoined.CarryProof
 
 /-!
 # Masking
