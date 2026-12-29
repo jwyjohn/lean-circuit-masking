@@ -124,7 +124,7 @@ theorem a2bQ_round_lower (n k q : ℕ) (hn : 2 ≤ n) :
     exact h.trans (Nat.mul_le_mul_left _
       ((Nat.mul_le_mul_right _ pair).trans (Nat.le_add_left _ _)))
 
-/-- At fixed share count the gate count grows logarithmically in the width. -/
+/-- At fixed `q` and `n ≥ 2`, the gate count grows logarithmically in the width. -/
 theorem a2bQ_size_isThetaAtTop (n q : ℕ) (hn : 2 ≤ n) :
     IsThetaAtTop (fun k => (a2bQ n k q).size) (fun k => Nat.log 2 k) := by
   apply isThetaAtTop_of_ksRounds _ (22 * n ^ 3 + 1)
@@ -136,7 +136,7 @@ theorem a2bQ_size_isThetaAtTop (n q : ℕ) (hn : 2 ≤ n) :
   rw [Nat.add_mul, Nat.one_mul]
   constructor <;> omega
 
-/-- At fixed share count the tape length grows logarithmically in the width. -/
+/-- At fixed `q` and `n ≥ 2`, the tape length grows logarithmically in the width. -/
 theorem a2bQ_randCount_isThetaAtTop (n q : ℕ) (hn : 2 ≤ n) :
     IsThetaAtTop (fun k => (a2bQ n k q).randCount) (fun k => Nat.log 2 k) := by
   apply isThetaAtTop_of_ksRounds _ (4 * n ^ 3)

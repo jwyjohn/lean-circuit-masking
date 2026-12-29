@@ -27,7 +27,7 @@ theorem carryAddQ_small (n k q : ℕ) (h : k ≤ 1 ∨ n ≤ 1) :
     carryAddQ n k q = addQ n k q := by
   rw [carryAddQ, ite_eq_left h]
 
-/-- Exact counts for two linear carry loops with one operand refresh. -/
+/-- For `n,k ≥ 2`, count both linear carry loops and one operand refresh. -/
 theorem carryAddQ_cost (n k q : ℕ) (hn : 2 ≤ n) (hk : 2 ≤ k) :
     (carryAddQ n k q).size = 5 * n ^ 2 + 2 * n + 2 + 6 * n ^ 2 * (k - 1) ∧
     (carryAddQ n k q).randCount = (2 * k + 1) * (n * (n - 1) / 2) := by
@@ -57,14 +57,14 @@ theorem addQ_cost_comparison (n k q : ℕ) :
   rw [a, b, c, d, e, f, g, i]
   constructor <;> ring
 
-/-- The prefix variant saves gates from width eight on. -/
+/-- The prefix variant saves gates exactly for `n ≥ 2` and `k ≥ 8`. -/
 theorem addQ_size_lt_carryAddQ_iff (n k q : ℕ) :
     (addQ n k q).size < (carryAddQ n k q).size ↔ 2 ≤ n ∧ 8 ≤ k := by
   rw [← compactAdd_size_lt_carryAdd_iff]
   have := (addQ_cost_comparison n k q).1
   omega
 
-/-- The prefix variant saves random words from width thirteen on. -/
+/-- The prefix variant saves random words exactly for `n ≥ 2` and `k ≥ 13`. -/
 theorem addQ_randCount_lt_carryAddQ_iff (n k q : ℕ) :
     (addQ n k q).randCount < (carryAddQ n k q).randCount ↔ 2 ≤ n ∧ 13 ≤ k := by
   rw [← compactAdd_randCount_lt_carryAdd_iff]

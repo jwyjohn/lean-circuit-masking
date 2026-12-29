@@ -50,7 +50,7 @@ theorem addQ_cost_small (n k q : ℕ) (h : k ≤ 1 ∨ n ≤ 1) :
     (compactAdd_cost_small n k h).2, Nat.zero_add]
   exact ⟨rfl, rfl⟩
 
-/-- Exact gate and random word counts for two prefix additions and selection. -/
+/-- For `n,k ≥ 2`, count both prefix additions and the selection. -/
 theorem addQ_cost (n k q : ℕ) (hn : 2 ≤ n) (hk : 2 ≤ k) :
     (addQ n k q).size = 17 * n ^ 2 + 2 * n + 2 +
       2 * ((ksRounds k - 1) * (7 * n ^ 2 - 2 * n)) ∧

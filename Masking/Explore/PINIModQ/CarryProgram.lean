@@ -9,8 +9,8 @@ public import Masking.Explore.PINIModQ.Program
 /-!
 # Modular addition with a linear carry loop
 
-The sum and the subtraction use the same recurrence. Only the sum
-needs a refresh of its first operand.
+For `n,k ≥ 2` the sum and the subtraction use the same recurrence.
+The sum refreshes its first operand. Smaller cases use `addQ`.
 -/
 
 @[expose] public section

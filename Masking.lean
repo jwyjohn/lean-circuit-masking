@@ -321,6 +321,21 @@ public import Masking.Explore.PINIModQ.Instances
 public import Masking.Explore.PINIModQ.CarryProgram
 public import Masking.Explore.PINIModQ.Carry
 public import Masking.Explore.PINIModQ.Comparison
+public import Masking.Explore.PINIModQ.Tree
+public import Masking.Explore.PINIModQ.Expansion
+public import Masking.Explore.PINIModQ.TreeMerge
+public import Masking.Explore.PINIModQ.RecA2B
+public import Masking.Explore.PINIModQ.TreeCost
+public import Masking.Explore.PINIModQ.TreeBounds
+public import Masking.Explore.PINIModQ.Counting
+public import Masking.Explore.PINIModQ.Necessity
+public import Masking.Explore.PINIModQ.B2AProgram
+public import Masking.Explore.PINIModQ.OutputLaw
+public import Masking.Explore.PINIModQ.B2A
+public import Masking.Explore.PINIModQ.ResidueTape
+public import Masking.Explore.PINIModQ.RoundTrips
+public import Masking.Explore.PINIModQ.Levels
+public import Masking.Explore.PINIModQ.Factors
 public import Masking.Explore.PINILimits.Gates
 public import Masking.Explore.PINILimits.TwoBits
 public import Masking.Explore.PINILimits.Four
@@ -372,6 +387,27 @@ public import Masking.Explore.PINIJoined.TwoBitPath
 public import Masking.Explore.PINIJoined.Layout
 public import Masking.Explore.PINIJoined.Realized
 public import Masking.Explore.PINIJoined.Combined
+public import Masking.Explore.PINIMixed.Pipeline
+public import Masking.Explore.PINIMixed.Stage
+public import Masking.Explore.PINIMixed.WordCoupling
+public import Masking.Explore.PINIMixed.WordHPC
+public import Masking.Explore.PINIMixed.StageComposition
+public import Masking.Explore.PINIMixed.StageOps
+public import Masking.Explore.PINIMixed.RobustPrefix
+public import Masking.Explore.PINIMixed.RegisteredCosts
+public import Masking.Explore.PINIMixed.ArithmeticTree
+public import Masking.Explore.PINIMixed.TreeConversion
+public import Masking.Explore.PINIMixed.RegisteredRefresh
+public import Masking.Explore.PINIMixed.MaskedSum
+public import Masking.Explore.PINIMixed.MaskedCircuit
+public import Masking.Explore.PINIMixed.BooleanTree
+public import Masking.Explore.PINIMixed.TableSelect
+public import Masking.Explore.PINIMixed.TableRandom
+public import Masking.Explore.PINIMixed.TableDepth
+public import Masking.Explore.PINIMixed.Latency
+public import Masking.Explore.PINIMixed.TwoRegisters
+public import Masking.Explore.PINIMixed.RegisterPair
+public import Masking.Explore.PINIMixed.RegisterMin
 
 /-!
 # Masking

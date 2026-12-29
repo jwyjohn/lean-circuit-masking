@@ -37,7 +37,8 @@ private theorem constant_transfer {s u : Word.State k N} {v : BitVec k}
   exact Transfer.deterministic hu hr hn (by simp) (fun j hj => (he j hj).symm ▸ hu.last)
     (fun x y _ j hj => by rw [he j hj, vu, vu])
 
-/-- An embedded adder computes a sum and has separate index budgets for its operands. -/
+/-- For regional probes `P` and output requests `O` with `P.card + O.card < n`,
+an embedded adder uses `O ∪ X` and `O ∪ Y`. Each extra set has size at most `P.card`. -/
 def SumTransfer (n base g r d : ℕ)
     (adder : ℕ → List WireId → List WireId → BuildM (wordSignature k) N (List WireId)) : Prop :=
   ∀ (s : Word.State k N) (xs ys : List WireId),

@@ -10,8 +10,9 @@ public import Masking.Explore.PINIModQ.Unary
 /-!
 # Conversion from arithmetic residues to Boolean shares
 
-The zero gate also covers the empty input case. For nonempty lists
-the fold computes the canonical representative at every step.
+The zero gate also covers the empty input case. For `0 < q`,
+`2 * q ≤ 2 ^ k` and input words below `q`, each step of the nonempty
+fold computes the canonical representative.
 Simulation applies to all word inputs and every modulus.
 -/
 
@@ -71,7 +72,7 @@ theorem a2bQ_wellFormed (n k q : ℕ) : (a2bQ n k q).WellFormed :=
 theorem a2bQ_complete (n k q : ℕ) : (a2bQ n k q).Complete :=
   MaskedCircuit.complete_build _ _ _ _ _ _
 
-/-- The natural value of the decoded output is the canonical residue on every tape. -/
+/-- For `0 < q` and `2 * q ≤ 2 ^ k`, return the canonical sum of shares below `q` on every tape. -/
 theorem a2bQ_toNat (n k q : ℕ) (hq : 0 < q) (hk : 2 * q ≤ 2 ^ k)
     (x : Fin 1 → Words n k) (ρ : Words (a2bQ n k q).randCount k) (i : Fin 1)
     (hx : ResidueShares q (x 0)) :
@@ -84,7 +85,7 @@ theorem a2bQ_toNat (n k q : ℕ) (hq : 0 < q) (hk : 2 * q ≤ 2 ^ k)
   rw [List.map_ofFn, List.sum_ofFn] at h
   exact h
 
-/-- For canonical shares the Boolean output and the word input decode to the same word. -/
+/-- For `0 < q`, `2 * q ≤ 2 ^ k` and input shares below `q`, both decoders agree. -/
 theorem a2bQ_correct (n k q : ℕ) (hq : 0 < q) (hk : 2 * q ≤ 2 ^ k)
     (x : Fin 1 → Words n k) (ρ : Words (a2bQ n k q).randCount k) (i : Fin 1)
     (hx : ResidueShares q (x 0)) :

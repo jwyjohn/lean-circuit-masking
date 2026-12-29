@@ -21,7 +21,8 @@ namespace Masking.PINIModQ
 
 open Cslib.Circuits Word BCZ Coron CGV PINIConv PINIConv.KS PINIJoined
 
-/-- The embedded carry adder keeps a separate index budget for each operand. -/
+/-- For regional probes `P` and `P.card + O.card < n`, the carry adder
+keeps separate index budgets for its two operands. -/
 theorem carry_transfer {k N n base : ℕ} :
     SumTransfer n base (secAddGates n (k - 1) + n) (carryRand n k)
       (secAddAnds n (k - 1)) (carryM (k := k) (N := N)) := by
@@ -118,13 +119,13 @@ theorem carryReduceQ_wellFormed (n k q : ℕ) : (carryReduceQ n k q).WellFormed 
 theorem carryReduceQ_complete (n k q : ℕ) : (carryReduceQ n k q).Complete :=
   MaskedCircuit.complete_build _ _ _ _ _ _
 
-/-- The linear reduction implements the same word function for every input. -/
+/-- For `n > 0` the linear reduction implements `conditionalSub q` on every word. -/
 theorem carryReduceQ_implements (n k q : ℕ) (hn : 0 < n) :
     Implements ((carryReduceQ n k q).toGadget (wordInterp k)) (xorEncoding n k)
       (xorEncoding n k) (fun s _ => conditionalSub q (s 0)) :=
   fun x ρ i => (carry_cert n k q).value x ρ i hn
 
-/-- The linear reduction returns a residue on inputs below twice the modulus. -/
+/-- For `0 < q` and `2 * q ≤ 2 ^ k`, reduce every decoded word below `2 * q`. -/
 theorem carryReduceQ_correct (n k q : ℕ) (hq : 0 < q) (hk : 2 * q ≤ 2 ^ k)
     (x : Fin 1 → Words n k) (ρ : Words (carryReduceQ n k q).randCount k) (i : Fin 1)
     (hx : (xorSum (x 0)).toNat < 2 * q) :
@@ -152,7 +153,7 @@ theorem carryReduceQ_isProbingSecure (n k q : ℕ) :
       (xorEncoding (n + 1) k) n :=
   (carryReduceQ_isSNI (n + 1) k q).isProbingSecure (xorEncoding_isPrivate n k)
 
-/-- Exact counts of the linear conditional subtraction, including both constants. -/
+/-- For `k ≥ 2`, count the linear subtraction, including both constants. -/
 theorem carryReduceQ_cost (n k q : ℕ) (hk : 2 ≤ k) :
     (carryReduceQ n k q).size = 3 * n ^ 2 * (k - 1) + 4 * n ^ 2 + 2 * n + 2 ∧
     (carryReduceQ n k q).randCount = (k + 1) * (n * (n - 1) / 2) := by
@@ -181,7 +182,7 @@ theorem carryAddQ_complete (n k q : ℕ) : (carryAddQ n k q).Complete := by
   · exact addQ_complete n k q
   exact seqCircuit_complete _ _ _ (carryAdd_complete n k)
 
-/-- The linear variant adds two words and conditionally subtracts the modulus. -/
+/-- For `n > 0` the linear variant applies `conditionalSub q` to the sum of any two words. -/
 theorem carryAddQ_implements (n k q : ℕ) (hn : 0 < n) :
     Implements ((carryAddQ n k q).toGadget (wordInterp k)) (xorEncoding n k)
       (xorEncoding n k) (fun s _ => conditionalSub q (s 0 + s 1)) := by
@@ -194,7 +195,7 @@ theorem carryAddQ_implements (n k q : ℕ) (hn : 0 < n) :
     (g := fun s _ => conditionalSub q (s 0)) (encM := xorEncoding n k)
     (carryReduceQ_implements n k q hn) (carryAdd_implements n k)
 
-/-- The linear variant computes the canonical sum for every tape. -/
+/-- For `0 < q` and `2 * q ≤ 2 ^ k`, compute the canonical sum of two XORs below `q`. -/
 theorem carryAddQ_correct (n k q : ℕ) (hq : 0 < q) (hk : 2 * q ≤ 2 ^ k)
     (x : Fin 2 → Words n k) (ρ : Words (carryAddQ n k q).randCount k) (i : Fin 1)
     (hx : ResidueOperands q x) :

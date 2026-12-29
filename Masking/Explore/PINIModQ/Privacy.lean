@@ -10,8 +10,8 @@ public import Masking.Explore.PINIModQ.A2B
 # Uniform residue inputs
 
 Sample canonical word tuples uniformly at a fixed value of the sum
-decoder. A bijection identifies these tuples with additive sharings over
-`ZMod q`. The circuit still samples independent full words on its tape.
+decoder. For `0 < q ≤ 2 ^ k`, a bijection identifies these tuples with
+additive sharings over `ZMod q`. The circuit samples independent full words.
 -/
 
 @[expose] public section
@@ -22,7 +22,7 @@ open Cslib.Circuits BCZ
 
 variable {n k q : ℕ}
 
-/-- Represent a residue by its least nonnegative value in a word. -/
+/-- Keep the low `k` bits of `a.val`. For `0 < q ≤ 2 ^ k` these bits represent the full residue. -/
 def residueWord (k : ℕ) {q : ℕ} (a : ZMod q) : BitVec k := BitVec.ofNat k a.val
 
 /-- The decoder agrees with the ring sum of the natural values. -/
@@ -31,7 +31,8 @@ theorem decode_eq_sum (q : ℕ) (x : Words n k) :
   rw [residueWord, ← Nat.cast_sum, ZMod.val_natCast]
   rfl
 
-/-- The word sample consists of exactly the valid tuples of a given secret. -/
+/-- Tuples below `q` whose decoded word equals the low `k` bits of the secret.
+For `0 < q ≤ 2 ^ k` this is exactly the additive sharing law over `ZMod q`. -/
 abbrev CanonicalSharing (n k : ℕ) {q : ℕ} (s : ZMod q) :=
   {x : Words n k // (∀ i, (x i).toNat < q) ∧ (residueEncoding n k q).decode x = residueWord k s}
 
@@ -102,7 +103,7 @@ def IsResidueProbingSecure (q : ℕ) [NeZero q]
       (fun p : ((i : Fin 1) → CanonicalSharing n k (s' i)) × Words c.randCount k =>
         (c.toGadget (wordInterp k)).obs P (fun i => (p.1 i).val) p.2)
 
-/-- NI on arbitrary word inputs suffices for uniform canonical residue inputs. -/
+/-- At `0 < q ≤ 2 ^ k`, order-`n` NI suffices on `n + 1` shares with uniform canonical inputs. -/
 theorem probing_of_isNI (hk : q ≤ 2 ^ k)
     {c : MaskedCircuit (wordSignature k) (Fin 1) (Fin 1) (n + 1) (n + 1)}
     (h : IsNI (c.toGadget (wordInterp k)) n) : IsResidueProbingSecure q c n := by

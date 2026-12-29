@@ -29,14 +29,14 @@ variable {n k r t : ℕ}
 /-- A word circuit with one input sharing and one output sharing. -/
 abbrev ConvCircuit (n k : ℕ) := MaskedCircuit (wordSignature k) (Fin 1) (Fin 1) n n
 
-/-- A conversion cell with a complete circuit and exact costs. Use
-`Conv.IsB2A` or `Conv.IsA2B` for the direction. -/
+/-- A complete circuit with exact costs and a specified cell predicate.
+The six conversion instances use `Conv.IsB2A` or `Conv.IsA2B`. -/
 structure Conv.Valid (c : ConvCircuit n k) (direction : Conv n k → Prop) (g w : ℕ) : Prop where
   /-- Every output selects a wire. -/
   wf : c.WellFormed
   /-- Every input share and random word has a port. -/
   complete : c.Complete
-  /-- The cell implements the indicated conversion. -/
+  /-- The cell satisfies the supplied predicate. -/
   correct : direction (Conv.ofCircuit c)
   /-- The cell has PINI at every order. -/
   pini : ∀ t, IsPINI (Conv.ofCircuit c).gadget t
@@ -105,8 +105,8 @@ theorem probing_bool {ι κ R W : Type} [Fintype ι] [DecidableEq ι] [Fintype �
   | zero => omega
   | succ n => exact h.isNI.isProbingSecure ((xorEncoding_isPrivate n k).mono (by omega))
 
-/-- Privacy of both networks and the two single-circuit realizations.
-The round count, rotations and key schedule are arbitrary. -/
+/-- Both networks have privacy when `t < n`. Each order admits one circuit
+for addition and one for each choice of rounds, rotations and key schedule. -/
 def ConversionUse (B A : Conv n k) (g w : ℕ) : Prop :=
   (∀ t, t < n → IsProbingSecure ((convAdder B A).gadget adderOut) (xorEncoding n k) t) ∧
   (∀ t, CircuitFor n k t g w (fun (s : Fin 2 → BitVec k) (_ : Fin 1) => s 0 + s 1)) ∧
@@ -117,7 +117,8 @@ def ConversionUse (B A : Conv n k) (g w : ℕ) : Prop :=
 
 variable {B A : ConvCircuit n k} {gB gA wB wA : ℕ}
 
-/-- The two complete conversion layouts suffice for both realizations. -/
+/-- Two valid conversion certificates give both circuit realizations and network
+privacy for `t < n`. Each certificate includes correctness, PINI, layout and cost. -/
 theorem conversionUse (hB : Conv.Valid B Conv.IsB2A gB wB)
     (hA : Conv.Valid A Conv.IsA2B gA wA) :
     ConversionUse (Conv.ofCircuit B) (Conv.ofCircuit A) (2 * gB + n + gA) (2 * wB + wA) := by
@@ -224,7 +225,8 @@ theorem bczKs_networks (n k t a b : ℕ) (key : ℕ → Fin r) (m : ℕ) :
     S.net.rands = m * (2 * bczRand n + ksCgvRand n k) :=
   conversion_networks (bczB2A_cell n k) (ksCgvA2B_cell n k) t a b key m
 
-/-- Independent conversion tapes require three words per addition or round. -/
+/-- Correct conversion circuits with a common PINI order `t ≥ 1` and `n,k ≥ 2`
+require at least three independent words per addition or round. -/
 theorem three_words {n k t r : ℕ} (hn : 2 ≤ n) (hk : 2 ≤ k) (ht : 1 ≤ t)
     (B A : MaskedCircuit (wordSignature k) (Fin 1) (Fin 1) n n)
     (hb : (Conv.ofCircuit B).IsB2A) (ha : (Conv.ofCircuit A).IsA2B)
