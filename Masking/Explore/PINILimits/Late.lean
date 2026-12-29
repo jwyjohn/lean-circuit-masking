@@ -11,10 +11,11 @@ import Mathlib.Tactic.FinCases
 /-!
 # Introducing the second share in the last two gates
 
-The two four-gate circuits at width two each use the second share only once.
-They compute a wire `w = o (u a r) b` and return `p (t a r) w` and `v a r`.
-The three functions of the first share and the tape can be arbitrary here.
-No pair of binary word operations works in this form at width three or more.
+The two four-gate circuits at width two compute a wire `w = o (u a r) b`
+and return `p (t a r) w` and `v a r`. At width three or more these three
+equations preclude a correct 1-PINI conversion with a finite nonempty tape.
+The operations are XOR, AND, OR, addition and subtraction in either order.
+The functions of the first share and the tape and all other wires are unrestricted.
 -/
 
 @[expose] public section
@@ -60,9 +61,9 @@ private theorem cancel_join (d : Bool) (x y z : BitVec k) (h : join d x y = join
 
 variable {R W : Type*} [Fintype R] [Nonempty R] [DecidableEq W]
 
-/-- For either conversion at width at least three, the second input cannot enter
-only through a binary gate followed by one more binary gate on the first output.
-The other arguments and the second output can depend on the first input and the tape. -/
+/-- At width at least three, correct conversion with a nonempty finite tape and
+the stated equations for one wire and the ordered outputs precludes 1-PINI.
+Both operations range over `TwoBits.Bin`. -/
 theorem not_isPINI_of_late_second (hk : 3 ≤ k)
     (G : Gadget (Fin 1) (Fin 1) 2 2 (BitVec k) R W) (d : Bool)
     (hc : ∀ x r, join d (G.output x r 0 0) (G.output x r 0 1) = join (!d) (x 0 0) (x 0 1))

@@ -28,8 +28,9 @@ depends only on `xⱼ`. For two shares and the order one, `Masking.IsPINI` says:
 * each wire is local for the share 0 or for the share 1 (one probe, no output index);
 * the output share `j` is local for the share `j` (no probe, the output index `j`).
 
-The search keeps the sets of `d` distinct functions, each local for a share, that a program with
-`d` gates computes. A shortest solution has no gate with the function of an earlier wire, and its
+At depth `d` the search keeps one representative per set of `d` new local functions.
+Equivalent gates can share one representative. For example, zero represents `x XOR x`.
+A shortest solution has no gate with the function of an earlier wire, and its
 last gate is an output. The first success is at `d + 1` when a set of the level `d` admits a new
 gate `f` such that the partner of `f` (`f ⊕ target` for A2B, `target - f` for B2A) is a wire, and
 the two wires are local for different shares in one of the two assignments.

@@ -11,8 +11,8 @@ A check by compiled evaluation. The `#eval` fails on an unexpected result. A sea
 a proof. The search space is in `MaskingTest.Explore.PINILimits.Search`.
 
 Result: with three random words, no two-share 1-PINI arithmetic to Boolean circuit for `k = 3` has
-four or fewer gates. A solution with four gates needs at most three random words (an argument on
-paper in the report of this direction). Thus the least number of gates for `k = 3` is five or more.
+four or fewer gates. The paper argument in the report gives a realization with
+at most three random words for any such solution.
 
 The run needs approximately six minutes.
 -/

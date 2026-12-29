@@ -13,8 +13,8 @@ import Mathlib.Tactic.IntervalCases
 # The number of gates of a two-share 1-PINI conversion
 
 A circuit is `c : MaskedCircuit (wordSignature k) (Fin 1) (Fin 1) 2 2` (the abbreviation
-`Masking.A2BCircuit k`). Each statement has the three hypotheses of the interface form: the circuit
-is well-formed, it implements the conversion, and its gadget is 1-PINI.
+`Masking.A2BCircuit k`). The lower bound assumes a well-formed circuit that implements
+the conversion and has a 1-PINI gadget. The existence statements supply these properties.
 
 ## Main statements
 

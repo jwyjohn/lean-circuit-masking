@@ -9,13 +9,15 @@ public import Masking.Explore.PINILimits.Tight
 /-!
 # Conditioning a PINI conversion on one output share
 
-Fix one input share at zero. Condition the tape on a value of the corresponding
-output share. A permutation identifies the resulting tape spaces at all inputs.
-The output-only gadget on this space satisfies PINI one order lower.
+Start with a correct `(t+1)`-PINI gadget with additive output. Fix one input
+share at zero. A permutation identifies the fibres of its output share across
+the remaining inputs. The proof constructs a gadget with identity output wires
+and a fixed value at this position. The theorem gives correctness for the
+modified decoder and order `t` on the chosen fibre, which can be empty.
 
-If an additive output decoder has a nonzero mixed second difference on the
-input side, at least one output varies on the zero input. Conditioning on two
-distinct values gives two disjoint tape spaces. The argument can be repeated.
+For a nonempty finite tape space and positive order, failure of `Law D i j a 1`
+at the indicated four inputs forces some output to vary at the zero input.
+Conditioning on two distinct values gives disjoint nonempty tape spaces.
 -/
 
 @[expose] public section
@@ -199,8 +201,8 @@ open Condition
 
 variable {n t k : ℕ} {R : Type*} {W : Type} [Fintype R] [Nonempty R] [DecidableEq W]
 
-/-- Each additional order up to the share count minus one doubles the first-order
-lower bound on the number of tapes of a Boolean to arithmetic conversion. -/
+/-- For a correct t-PINI B2A gadget with a nonempty finite tape space, width
+at least two and `1 ≤ t < n`, each extra order doubles this tape lower bound. -/
 theorem mul_two_pow_le_card_of_isPINI_b2a (ht : 1 ≤ t) (hn : t < n) (hk : 2 ≤ k)
     {G : Gadget (Fin 1) (Fin 1) n n (BitVec k) R W}
     (hc : Implements G (xorEncoding n k) (addEncoding n (BitVec k)) fun s => s)
@@ -217,8 +219,8 @@ theorem mul_two_pow_le_card_of_isPINI_b2a (ht : 1 ≤ t) (hn : t < n) (hk : 2 �
   rw [hd,hd,hd,hd] at hN
   exact two_pow_pred_dvd_of_nsmul N (by simpa using hN.symm)
 
-/-- At least one random bit per order is necessary for arithmetic to Boolean
-conversion at every width of at least two. -/
+/-- A correct t-PINI A2B gadget with a nonempty finite tape space, width at
+least two and `1 ≤ t < n` needs at least one random bit per order. -/
 theorem two_pow_le_card_of_isPINI_a2b (ht : 1 ≤ t) (hn : t < n) (hk : 2 ≤ k)
     {G : Gadget (Fin 1) (Fin 1) n n (BitVec k) R W}
     (hc : Implements G (addEncoding n (BitVec k)) (xorEncoding n k) fun s => s)
@@ -249,7 +251,8 @@ theorem two_pow_le_card_of_isPINI_a2b (ht : 1 ≤ t) (hn : t < n) (hk : 2 ≤ k)
 
 open Cslib.Circuits
 
-/-- A Boolean to arithmetic circuit at order `t` needs at least `k+t-2` random bits. -/
+/-- For correct t-PINI B2A with `1 ≤ t < n` and `k ≥ 2`, the declared random
+words supply at least `k+t-2` bits. -/
 theorem bits_le_randCount_of_isPINI_b2a (ht : 1 ≤ t) (hn : t < n) (hk : 2 ≤ k)
     (c : MaskedCircuit (wordSignature k) (Fin 1) (Fin 1) n n)
     (hc : Implements (c.toGadget (wordInterp k)) (xorEncoding n k) (addEncoding n (BitVec k))
@@ -260,7 +263,8 @@ theorem bits_le_randCount_of_isPINI_b2a (ht : 1 ≤ t) (hn : t < n) (hk : 2 ≤ 
   rw [show k + t - 2 = k - 1 + (t - 1) by omega]
   exact (Nat.pow_le_pow_iff_right (by decide : 1 < 2)).mp hN
 
-/-- An arithmetic to Boolean circuit at order `t` needs at least `t` random bits. -/
+/-- For correct t-PINI A2B with `1 ≤ t < n` and `k ≥ 2`, the declared random
+words supply at least `t` bits. -/
 theorem bits_le_randCount_of_isPINI_a2b (ht : 1 ≤ t) (hn : t < n) (hk : 2 ≤ k)
     (c : MaskedCircuit (wordSignature k) (Fin 1) (Fin 1) n n)
     (hc : Implements (c.toGadget (wordInterp k)) (addEncoding n (BitVec k)) (xorEncoding n k)

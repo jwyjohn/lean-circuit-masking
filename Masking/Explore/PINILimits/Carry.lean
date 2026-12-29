@@ -10,10 +10,11 @@ public import Masking.Tools.FastCheck.Decide
 /-!
 # Three shares of three bits
 
-The middle correction shares the carry of the three low bits. The high
-correction shares the carry of the middle bits of the arithmetic shares,
-including the contribution of the incoming carry. Both corrections use the
-two bits of a fresh word and their XOR as three masks.
+Each share keeps bit zero. The middle correction shares the carry of the
+three low bits. The high correction shares the low bit of the carry from
+the middle column, including its incoming carry. Its other bit lies outside
+the word. The middle masks use bits 0 and 1 of the first word and their XOR.
+The high masks use bits 0 and 2 of the second word and their XOR.
 -/
 
 @[expose] public section
@@ -29,7 +30,7 @@ def product (m x y : WireId) : BuildM (wordSignature 3) 5 WireId := do
   let c ← Word.and m (← Word.not x)
   Word.xor b c
 
-/-- A share of the carry at the high bit. The arguments are the arithmetic
+/-- A share of the low bit of the carry into the high position. The arguments are the arithmetic
 bits, Boolean bits and middle corrections at two consecutive positions. -/
 def high (m a b c a' c' : WireId) : BuildM (wordSignature 3) 5 WireId := do
   let u ← product m b a'
@@ -40,8 +41,7 @@ def high (m a b c a' c' : WireId) : BuildM (wordSignature 3) 5 WireId := do
 def middle (x : WireId) : BuildM (wordSignature 3) 5 WireId := do
   Word.shr (← Word.shl x 2) 1
 
-/-- The argument is true for A2B. The mask for each bit of the result
-uses a separate random word. -/
+/-- The argument is true for A2B. The two corrections use separate random words. -/
 def body (d : Bool) : BuildM (wordSignature 3) 5 (List (List WireId)) := do
   let r ← freshRand (randId 1 3 0)
   let s ← freshRand (randId 1 3 0)

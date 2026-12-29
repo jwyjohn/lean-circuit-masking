@@ -37,7 +37,8 @@ values. Thus the bound is exact for the order `n` with `n + 1` shares.
   is false in general: for three shares of three bits and the order one, two random values are
   sufficient.
 
-For Boolean to arithmetic and an order `1 < t < n - 1`, the best bound is open. See the report.
+For `n` shares, `1 < t < n - 1` and `k ≥ 3`, see the report for B2A bounds.
+At width two both minima are `2 ^ t` for `t < n`. At smaller widths one tape suffices.
 
 ## Circuits
 
