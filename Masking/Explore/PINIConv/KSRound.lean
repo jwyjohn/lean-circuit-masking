@@ -9,9 +9,10 @@ public import Masking.Explore.PINIConv.KSProgram
 /-!
 # Simulation of the two prefix updates
 
-The generate update can request the old generate share at each requested output
-position. Only internal probes can require propagate shares. In the propagate
-update the refresh separates the two uses of the same input sharing.
+For probes `P` in the update region and output requests `O`, assume
+`P.card + O.card < n`. The generate update requests at most `P.card + O.card`
+old generate shares. Each update requests at most `P.card` propagate shares.
+The refresh separates the two uses of the same input in the propagate update.
 -/
 
 @[expose] public section
@@ -67,7 +68,8 @@ theorem join_pick (h₁ : Transfer base s u r A (Q ∪ B))
 
 end Join
 
-/-- A request for generate outputs adds no request on the propagate input. -/
+/-- For probes in the region with `P.card + O.card < n`, request at most
+`P.card` propagate shares and `P.card + O.card` generate shares. -/
 theorem sim_gen (d : ℕ) (s : Word.State k N) (ps gs : List WireId)
     (hp : Known base s ps) (hg : Known base s gs) (lp : ps.length = n) (lg : gs.length = n)
     (hr : base + s.nextRand + n * (n - 1) / 2 ≤ N) :
@@ -124,7 +126,8 @@ private theorem constants (s : Word.State k N) (n : ℕ) (hz : z < N + s.size)
     · rw [List.eq_of_mem_replicate h]
       exact ⟨hz, _, vz⟩
 
-/-- Only probes inside the propagation step require shares of its input. -/
+/-- For probes in the region with `P.card + O.card < n`, request at most
+`P.card` shares of the propagate input. -/
 theorem sim_prop (d : ℕ) (s : Word.State k N) (ps : List WireId)
     (hz : z < N + s.size) (ho : o < N + s.size)
     (vz : ∀ x, valAt s x z = 0) (vo : ∀ x, valAt s x o = BitVec.allOnes k)

@@ -8,18 +8,19 @@ public import Masking.Explore.PINIConv.Seq
 public import Masking.Security.MixedPINI.Conversions
 
 /-!
-# A general method: each NI conversion gives a PINI conversion
+# Composition through a single intermediate sharing
 
-A `t`-SNI gadget before a `t`-NI gadget gives a `t`-SNI gadget through one intermediate sharing.
+With independent tapes, a `t`-SNI gadget before a `t`-NI gadget gives a `t`-SNI
+gadget through one intermediate sharing.
 `Masking.IsNI.comp_isSNI_tight` bounds the requests when the second probe set includes outputs.
 `MaskingTest.Review.X2.ni_after_sni` derives the rule for types in `Type`.
 Together with `Masking.IsSNI.comp_isNI`, the rule covers an SNI refresh before or after an NI
-conversion through one intermediate sharing. For one input, one
-output, and `n` shares on each side, `(n - 1)`-SNI gives PINI for each order
+conversion through one intermediate sharing. For one input sharing, at most one
+output sharing and `n` shares throughout, `(n - 1)`-SNI gives PINI for each order
 (`Masking.IsSNI.isPINI_each_order`).
 
-The module `Masking.Explore.PINIConv.Seq` makes one circuit from the two circuits. Thus the result
-is a `MaskedCircuit`, with the sum of the gate counts and the sum of the random counts.
+The circuit rules assume `c₁.WellFormed` and `ReadsRands c₂`.
+The result is a `MaskedCircuit`. Gate counts and random word counts add.
 
 ## Main statements
 
@@ -30,9 +31,10 @@ is a `MaskedCircuit`, with the sum of the gate counts and the sum of the random 
   `Masking.PINIConv.seqCircuit_isSNI_of_refresh_after`: the two rules for circuits.
 * `Masking.PINIConv.seqCircuit_isPINI_of_refresh_before`,
   `Masking.PINIConv.seqCircuit_isPINI_of_refresh_after`: PINI for each order, for a circuit with
-  one input, one output, and `n` shares on each side.
+  one input sharing, one intermediate sharing, at most one output sharing
+  and `n` shares throughout. Both premises use order `n - 1`.
 * `Masking.PINIConv.seqCircuit_isSNI_one_of_uniformRefresh`: the first-order rule for a second
-  circuit that is only probing secure.
+  circuit with probing security and a finite tuple of intermediate sharings.
 -/
 
 @[expose] public section
@@ -70,15 +72,17 @@ theorem isSNI_comp_of_isNI_of_isSNI [Unique κ] {G₂ : Gadget κ μ nM nO V R�
     exact Finset.inr_mem_disjSum.mpr
       (Finset.mem_union_right _ (Finset.mem_image_of_mem _ hp))
 
-/-- A conversion gadget that is NI, after a refresh gadget that is SNI, is PINI for each order.
-The gadgets have one input, one output, and `n` shares on each side. -/
+/-- An SNI refresh followed by an NI conversion gives PINI at each order.
+Both premises use order `n - 1` and independent tapes. There is one input sharing,
+one intermediate sharing, at most one output sharing and `n` shares throughout. -/
 theorem isPINI_comp_of_isNI_of_isSNI [Unique ι] [Unique κ] [Fintype μ] [Subsingleton μ]
     {G₂ : Gadget κ μ n n V R₂ W₂} {G₁ : Gadget ι κ n n V R₁ W₁} (h₂ : IsNI G₂ (n - 1))
     (h₁ : IsSNI G₁ (n - 1)) (t : ℕ) : IsPINI (G₂.comp G₁) t :=
   (isSNI_comp_of_isNI_of_isSNI h₂ h₁).isPINI_each_order t
 
-/-- A refresh gadget that is SNI, after a conversion gadget that is NI, is PINI for each order.
-The gadgets have one input, one output, and `n` shares on each side. -/
+/-- An NI conversion followed by an SNI refresh gives PINI at each order.
+Both premises use order `n - 1` and independent tapes. There is one input sharing,
+one intermediate sharing, at most one output sharing and `n` shares throughout. -/
 theorem isPINI_comp_of_isSNI_of_isNI [Unique ι] [Unique κ] [Fintype μ] [Subsingleton μ]
     {G₂ : Gadget κ μ n n V R₂ W₂} {G₁ : Gadget ι κ n n V R₁ W₁} (h₂ : IsSNI G₂ (n - 1))
     (h₁ : IsNI G₁ (n - 1)) (t : ℕ) : IsPINI (G₂.comp G₁) t :=
@@ -91,29 +95,33 @@ section Circuit
 variable {σ : Signature.{0}} {ι κ μ : Type*} {nI nM nO n : ℕ} {V : Type*}
 variable [Inhabited V] [Fintype V] [DecidableEq V] (I : Interpretation σ V)
 
-/-- **An SNI circuit before an NI circuit gives one SNI circuit.** -/
+/-- SNI followed by NI at the same order through one sharing gives SNI.
+The circuits have independent tapes, `c₁.WellFormed` and `ReadsRands c₂`. -/
 theorem seqCircuit_isSNI_of_refresh_before [Unique κ] {c₂ : MaskedCircuit σ κ μ nM nO}
     {c₁ : MaskedCircuit σ ι κ nI nM} {h : c₁.WellFormed} (hr : ReadsRands c₂) {t : ℕ}
     (h₂ : IsNI (c₂.toGadget I) t) (h₁ : IsSNI (c₁.toGadget I) t) :
     IsSNI ((seqCircuit c₂ c₁ h).toGadget I) t :=
   seqCircuit_isSNI_of_comp I hr (isSNI_comp_of_isNI_of_isSNI h₂ h₁)
 
-/-- **An SNI circuit after an NI circuit gives one SNI circuit.** -/
+/-- NI followed by SNI at the same order through one sharing gives SNI.
+The circuits have independent tapes, `c₁.WellFormed` and `ReadsRands c₂`. -/
 theorem seqCircuit_isSNI_of_refresh_after [Unique κ] {c₂ : MaskedCircuit σ κ μ nM nO}
     {c₁ : MaskedCircuit σ ι κ nI nM} {h : c₁.WellFormed} (hr : ReadsRands c₂) {t : ℕ}
     (h₂ : IsSNI (c₂.toGadget I) t) (h₁ : IsNI (c₁.toGadget I) t) :
     IsSNI ((seqCircuit c₂ c₁ h).toGadget I) t :=
   seqCircuit_isSNI_of_comp I hr (h₂.comp_isNI h₁)
 
-/-- Two NI circuits, one after the other, give one NI circuit. -/
+/-- NI at a common order composes through one sharing with independent tapes,
+`c₁.WellFormed` and `ReadsRands c₂`. -/
 theorem seqCircuit_isNI [Unique κ] {c₂ : MaskedCircuit σ κ μ nM nO}
     {c₁ : MaskedCircuit σ ι κ nI nM} {h : c₁.WellFormed} (hr : ReadsRands c₂) {t : ℕ}
     (h₂ : IsNI (c₂.toGadget I) t) (h₁ : IsNI (c₁.toGadget I) t) :
     IsNI ((seqCircuit c₂ c₁ h).toGadget I) t :=
   seqCircuit_isNI_of_comp I hr (h₂.comp h₁)
 
-/-- **An NI conversion circuit after an SNI refresh circuit is one circuit that is PINI for each
-order.** The circuits have one input, one output, and `n` shares on each side. -/
+/-- An SNI refresh followed by an NI conversion at order `n - 1` gives PINI at each order.
+Assume independent tapes, `c₁.WellFormed` and `ReadsRands c₂`. There is one input sharing,
+one intermediate sharing, at most one output sharing and `n` shares throughout. -/
 theorem seqCircuit_isPINI_of_refresh_before [Unique ι] [Unique κ] [Fintype μ] [Subsingleton μ]
     {c₂ : MaskedCircuit σ κ μ n n} {c₁ : MaskedCircuit σ ι κ n n} {h : c₁.WellFormed}
     (hr : ReadsRands c₂) (h₂ : IsNI (c₂.toGadget I) (n - 1))
@@ -121,8 +129,9 @@ theorem seqCircuit_isPINI_of_refresh_before [Unique ι] [Unique κ] [Fintype μ]
     IsPINI ((seqCircuit c₂ c₁ h).toGadget I) t :=
   (seqCircuit_isSNI_of_refresh_before I hr h₂ h₁).isPINI_each_order t
 
-/-- **An SNI refresh circuit after an NI conversion circuit is one circuit that is PINI for each
-order.** The circuits have one input, one output, and `n` shares on each side. -/
+/-- An NI conversion followed by an SNI refresh at order `n - 1` gives PINI at each order.
+Assume independent tapes, `c₁.WellFormed` and `ReadsRands c₂`. There is one input sharing,
+one intermediate sharing, at most one output sharing and `n` shares throughout. -/
 theorem seqCircuit_isPINI_of_refresh_after [Unique ι] [Unique κ] [Fintype μ] [Subsingleton μ]
     {c₂ : MaskedCircuit σ κ μ n n} {c₁ : MaskedCircuit σ ι κ n n} {h : c₁.WellFormed}
     (hr : ReadsRands c₂) (h₂ : IsSNI (c₂.toGadget I) (n - 1))
@@ -130,10 +139,10 @@ theorem seqCircuit_isPINI_of_refresh_after [Unique ι] [Unique κ] [Fintype μ] 
     IsPINI ((seqCircuit c₂ c₁ h).toGadget I) t :=
   (seqCircuit_isSNI_of_refresh_after I hr h₂ h₁).isPINI_each_order t
 
-/-- **The first-order rule.** The first circuit is 1-NI, and for each fixed input its output is a
-tuple of independent uniform sharings for a surjective encoding. The second circuit is first-order
-probing secure for this encoding. Then the composed circuit is 1-SNI. The second circuit need not be
-non-interfering. -/
+/-- Assume independent tapes, `c₁.WellFormed` and `ReadsRands c₂`. The first circuit is
+1-NI. For each fixed input its output has the joint law of a finite tuple of independent
+uniform sharings for a surjective encoding. The second circuit has first-order probing
+security for this encoding. Then the composed circuit is 1-SNI. -/
 theorem seqCircuit_isSNI_one_of_uniformRefresh [Fintype κ] [DecidableEq κ]
     {c₂ : MaskedCircuit σ κ μ nM nO} {c₁ : MaskedCircuit σ ι κ nI nM} {h : c₁.WellFormed}
     (hr : ReadsRands c₂) {enc : Encoding nM V} (h₂ : IsProbingSecure (c₂.toGadget I) enc 1)

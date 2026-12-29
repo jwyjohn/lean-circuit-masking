@@ -11,10 +11,11 @@ These checks are compiled evaluations (`#guard`). They are not proofs.
 
 * `evenB2A k` for `k = 0..4`: builder check, 22 gates, correctness, 1-PINI, and not 1-SNI for
   `k ≥ 1`. The library proves these statements for each `k`.
-* `evenA2B k` for `k = 1..5`: builder check, `6 * k + 8` gates, correctness, 1-PINI, not 1-SNI.
-  The library proves them for `k = 2, 3` only.
-* The program of `goubinB2AOneRand` with the mask `r <<< 1` is correct but not 1-PINI.
-* The program of `goubinA2BOneRand` with the mask `r <<< 1` is correct but not 1-PINI.
+* `evenA2B k` at widths 1 through 5 passes the builder check, the size check,
+  correctness and 1-PINI. It fails 1-SNI. The library checks size, PINI and
+  failure of SNI at widths 2 and 3, and also the builder and correctness at width 2.
+* The two direct substitutions of `r <<< 1` pass correctness at width 2.
+  They fail 1-PINI at widths 2 and 3.
 -/
 
 namespace MaskingTest.PINIConv
@@ -46,6 +47,9 @@ private def checkEvenA2B (k : ℕ) : Bool :=
 #guard checkEvenA2B 3
 #guard checkEvenA2B 4
 #guard checkEvenA2B 5
+
+#guard (evenA2B 0).size == 14
+#guard (goubinA2BOneRand 0).size == 10
 
 /-- The program of `goubinB2AOneRand` with the mask `r <<< 1`. -/
 private def naiveEvenB2ABody (k : ℕ) :

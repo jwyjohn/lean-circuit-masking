@@ -32,7 +32,11 @@ output is a new sharing of the same secret. The reason for the refresh: the two 
 multiplication can need two shares of `P`. The check by evaluation in the test module
 `MaskingTest.Explore.PINIConv.KS` shows what occurs without the refresh for small parameters.
 
-Thus round `i` has three ISW multiplications, and the last round has one.
+Each nonfinal round uses three ISW multiplications. The final round reads both
+words and updates only the generate word with one ISW multiplication. With
+constants supplied, the refresh costs `3 * n ^ 2 - 2 * n` gates. A pairwise
+XOR refresh uses `n * (n - 1)` gates for the same number of random words.
+The simulation here covers the multiplication with the constant sharing.
 
 ## Source
 
@@ -43,8 +47,8 @@ and Vadnala.
 
 ## Main definitions
 
-* `Masking.PINIConv.ksAddM`: the secure addition with `R` rounds as a program.
-* `Masking.PINIConv.ksAdd n k R`: the secure addition with `R` rounds as a circuit.
+* `Masking.PINIConv.ksAddM` runs `max R 1` rounds as a program.
+* `Masking.PINIConv.ksAdd n k R` runs `max R 1` rounds as a circuit.
 * `Masking.PINIConv.ksSecAdd n k`: the circuit with `ksRounds k` rounds.
 * `Masking.PINIConv.ksA2BM`, `Masking.PINIConv.ksCgvA2B n k`: the conversion from arithmetic masking
   to Boolean masking with this addition. Its structure is the structure of `cgvA2B`.
@@ -98,9 +102,9 @@ def ksLoopM (base : ℕ) (z o : WireId) :
       let ps' ← ksPropM base z o d ps
       ksLoopM base z o m (2 * d) ps' gs'
 
-/-- The Kogge–Stone secure addition of two lists of Boolean shares with `R` rounds, for `1 ≤ R`.
+/-- The Kogge–Stone secure addition of two lists of Boolean shares runs `max R 1` rounds.
 The wire `z` has the value zero. The program makes one constant gate for the word with all bits
-one. The result is the sum if `k ≤ 2 ^ R + 1`. -/
+one. For `1 ≤ R` the result is the sum if `k ≤ 2 ^ R + 1`. -/
 def ksAddM (base : ℕ) (z : WireId) (R : ℕ) (xs ys : List WireId) :
     BuildM (wordSignature k) inputCount (List WireId) := do
   let o ← Word.const (BitVec.allOnes k)
@@ -139,17 +143,17 @@ end Program
 
 /-! ### The costs -/
 
-/-- The number of random values of the Kogge–Stone secure addition with `R` rounds: the random
-values of `3 * R - 1` ISW multiplications, for `1 ≤ R`. -/
+/-- Random words for `max R 1` rounds. There are `3 * R - 1` ISW products
+when `1 ≤ R` and two products when `R = 0`. -/
 def ksAddRand (n R : ℕ) : ℕ :=
   n * (n - 1) / 2 + (R - 1) * (3 * (n * (n - 1) / 2)) + n * (n - 1) / 2
 
-/-- The gate count of the Kogge–Stone secure addition with `R` rounds as a program. The gate for
-the constant zero is not in this count. The gate for the constant with all bits one is in it. -/
+/-- Gate count for `max R 1` rounds. The count includes the all-ones gate
+and excludes the supplied zero wire. -/
 def ksAddGates (n R : ℕ) : ℕ :=
   1 + n + iswGates n + (R - 1) * (3 * iswGates n + 3 * n) + (iswGates n + 2 * n) + n + n
 
-/-- The number of AND gates of the Kogge–Stone secure addition with `R` rounds. -/
+/-- The number of AND gates of the Kogge–Stone secure addition with `max R 1` rounds. -/
 def ksAddAnds (n R : ℕ) : ℕ :=
   n * n + (R - 1) * (3 * (n * n)) + n * n
 
@@ -163,7 +167,7 @@ def ksCgvGates (n k : ℕ) : ℕ :=
 
 /-! ### The circuits -/
 
-/-- The program of the Kogge–Stone secure addition with `R` rounds. -/
+/-- The program of the Kogge–Stone secure addition with `max R 1` rounds. -/
 def ksAddBody (n k R : ℕ) :
     BuildM (wordSignature k) (2 * n + ksAddRand n R) (List (List WireId)) := do
   let z ← Word.const 0
@@ -171,7 +175,7 @@ def ksAddBody (n k R : ℕ) :
   pure [cs]
 
 /-- The Kogge–Stone secure addition of two Boolean sharings with `n` shares on `k`-bit words, with
-`R` rounds. It computes the sum if `k ≤ 2 ^ R + 1`. -/
+`max R 1` rounds. For `1 ≤ R` it computes the sum if `k ≤ 2 ^ R + 1`. -/
 def ksAdd (n k R : ℕ) : MaskedCircuit (wordSignature k) (Fin 2) (Fin 1) n n :=
   MaskedCircuit.build 2 n n 1 (ksAddRand n R) (ksAddBody n k R)
 

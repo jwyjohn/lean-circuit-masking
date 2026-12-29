@@ -243,6 +243,7 @@ public import Masking.Explore.PINIConv.TwoShare
 public import Masking.Explore.PINIConv.EvenB2A
 public import Masking.Explore.PINIConv.EvenA2B
 public import Masking.Explore.PINIConv.Table
+public import Masking.Explore.PINIConv.Contracts
 public import Masking.Explore.PINIConv.KSProgram
 public import Masking.Explore.PINIConv.KSExecution
 public import Masking.Explore.PINIConv.KSCost
@@ -251,6 +252,13 @@ public import Masking.Explore.PINIConv.KSSecurity
 public import Masking.Explore.PINIConv.KSConversion
 public import Masking.Explore.PINIConv.KSBounds
 public import Masking.Explore.PINIConv.KSComparison
+public import Masking.Explore.PINIConv.B2AProgram
+public import Masking.Explore.PINIConv.B2AExecution
+public import Masking.Explore.PINIConv.B2ARecombine
+public import Masking.Explore.PINIConv.B2ACoupling
+public import Masking.Explore.PINIConv.B2ASecurity
+public import Masking.Explore.PINIConv.B2ACost
+public import Masking.Explore.PINIConv.B2AComparison
 
 /-!
 # Masking

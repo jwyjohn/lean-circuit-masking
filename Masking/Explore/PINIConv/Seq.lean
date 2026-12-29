@@ -13,8 +13,9 @@ public import Masking.Circuit.Masked
 The gadget `G₂.comp G₁` is a semantic object. It has separate wires for the two gadgets. This file
 gives the related syntactic object: one `MaskedCircuit` that has the gates of the first circuit and
 then the gates of the second circuit. The share inputs of the second circuit are the output wires
-of the first circuit. The security notions and the correctness go from the gadget composition to
-this circuit.
+of the first circuit. The construction assumes `c₁.WellFormed`. Correctness transfers
+directly. The security transfer uses `ReadsRands c₂`. The proof of well-formed
+outputs assumes `c₂.WellFormed`.
 
 ## Main definitions
 
@@ -40,6 +41,7 @@ this circuit.
 The proof uses `Masking.PINIConv.ReadsRands` to show that `seqMap` covers every circuit wire.
 Each declared random word of `c₂` must have a program input. The condition concerns the input
 layout. A gate may leave the word unused. Every circuit from `MaskedCircuit.build` satisfies it.
+`seqMap_surjective_iff` in `Contracts.lean` gives the converse for this map.
 
 A share input of `c₂` is not a new wire of the circuit. A probe on it is a probe on the output wire
 of `c₁`. The gadget composition has the two wires, with the same value.
@@ -479,15 +481,14 @@ theorem seqCircuit_implements {encIn : Encoding nI V} {encM : Encoding nM V}
 
 variable [Fintype V] [DecidableEq V]
 
-/-- Non-interference of the gadget composition gives non-interference of the circuit. -/
+/-- With `c₁.WellFormed` and `ReadsRands c₂`, NI transfers from the gadget composition. -/
 theorem seqCircuit_isNI_of_comp (hr : ReadsRands c₂) {t : ℕ}
     (hG : IsNI ((c₂.toGadget I).comp (c₁.toGadget I)) t) :
     IsNI ((seqCircuit c₂ c₁ h).toGadget I) t :=
   isNI_of_wireMap (seqMap c₂ c₁ h) (seqRand c₂ c₁) (fun w x r => seqMap_wire I x r w)
     (seqMap_surjective hr) hG
 
-/-- Strong non-interference of the gadget composition gives strong non-interference of the
-circuit. -/
+/-- With `c₁.WellFormed` and `ReadsRands c₂`, SNI transfers from the gadget composition. -/
 theorem seqCircuit_isSNI_of_comp (hr : ReadsRands c₂) {t : ℕ}
     (hG : IsSNI ((c₂.toGadget I).comp (c₁.toGadget I)) t) :
     IsSNI ((seqCircuit c₂ c₁ h).toGadget I) t :=
@@ -504,14 +505,15 @@ variable {σ : Signature.{0}} {ι κ μ : Type*} {n : ℕ} {V : Type*} [Inhabite
   (I : Interpretation σ V)
 
 omit [Fintype κ] in
-/-- PINI of the gadget composition gives PINI of the circuit. -/
+/-- With `c₁.WellFormed` and `ReadsRands c₂`, PINI transfers from the gadget composition. -/
 theorem seqCircuit_isPINI_of_comp (hr : ReadsRands c₂) {t : ℕ}
     (hG : IsPINI ((c₂.toGadget I).comp (c₁.toGadget I)) t) :
     IsPINI ((seqCircuit c₂ c₁ h).toGadget I) t :=
   isPINI_of_wireMap (seqMap c₂ c₁ h) (seqRand c₂ c₁) (fun w x r => seqMap_wire I x r w)
     (seqMap_surjective hr) (fun _ _ => rfl) hG
 
-/-- **Two PINI circuits, one after the other, give one PINI circuit.** -/
+/-- Two PINI circuits at a common order compose with independent tapes,
+`c₁.WellFormed` and `ReadsRands c₂`. The intermediate family may have several sharings. -/
 theorem seqCircuit_isPINI (hr : ReadsRands c₂) {t : ℕ} (h₂ : IsPINI (c₂.toGadget I) t)
     (h₁ : IsPINI (c₁.toGadget I) t) : IsPINI ((seqCircuit c₂ c₁ h).toGadget I) t :=
   seqCircuit_isPINI_of_comp I hr (h₂.comp h₁)
