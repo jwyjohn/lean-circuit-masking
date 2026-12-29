@@ -236,6 +236,13 @@ public import Masking.Explore.Refresh4.Main
 public import Masking.Explore.Joined
 public import Masking.Explore.Joined2
 public import Masking.Explore.Joined3
+public import Masking.Explore.PINILimits.Parity
+public import Masking.Explore.PINILimits.Structure
+public import Masking.Explore.PINILimits.RandomSpace
+public import Masking.Explore.PINILimits.Tight
+public import Masking.Explore.PINILimits.OneBit
+public import Masking.Explore.PINILimits.Internal
+public import Masking.Explore.PINILimits.Relation
 
 /-!
 # Masking
