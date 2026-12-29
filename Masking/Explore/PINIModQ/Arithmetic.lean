@@ -9,8 +9,9 @@ public import Masking.Explore.PINIModQ.Program
 /-!
 # The sign test for one conditional subtraction
 
-The sum of two residues fits in a word. The difference lies between
-`-q` and `q - 1`, including the lower endpoint when the sum is zero.
+For `0 < q` and `2 * q ≤ 2 ^ k`, the sum of two canonical residues
+fits in a word. Subtracting `q` from a value below `2 * q` gives an
+integer between `-q` and `q - 1`, within the signed range.
 -/
 
 @[expose] public section
@@ -52,12 +53,13 @@ theorem select_eq (s d : BitVec k) :
     simp
   · simp
 
-/-- Subtract the modulus once and keep the original word on underflow. -/
+/-- Keep the original word when the high bit of the difference is set.
+This tests underflow for `0 < q`, `2 * q ≤ 2 ^ k` and `s.toNat < 2 * q`. -/
 def conditionalSub (q : ℕ) (s : BitVec k) : BitVec k :=
   let d := s - BitVec.ofNat k q
   if d.msb then s else d
 
-/-- Below twice the modulus, one conditional subtraction gives the canonical residue. -/
+/-- For `0 < q` and `2 * q ≤ 2 ^ k`, one subtraction reduces every input below `2 * q`. -/
 theorem conditionalSub_toNat (hq : 0 < q) (hk : 2 * q ≤ 2 ^ k)
     (s : BitVec k) (hs : s.toNat < 2 * q) :
     (conditionalSub q s).toNat = s.toNat % q := by
@@ -79,7 +81,7 @@ theorem conditionalSub_toNat (hq : 0 < q) (hk : 2 * q ≤ 2 ^ k)
     rw [sign, ite_eq_right (by decide), e, v, Nat.mod_eq_sub_mod (by omega : q ≤ s.toNat),
       Nat.mod_eq_of_lt (by omega)]
 
-/-- Adding two residues before reduction gives their sum modulo `q`. -/
+/-- At `0 < q` and `2 * q ≤ 2 ^ k`, reduce the sum of two inputs below `q`. -/
 theorem conditionalSub_add (hq : 0 < q) (hk : 2 * q ≤ 2 ^ k)
     (a b : BitVec k) (ha : a.toNat < q) (hb : b.toNat < q) :
     (conditionalSub q (a + b)).toNat = (a.toNat + b.toNat) % q := by

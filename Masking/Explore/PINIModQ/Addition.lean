@@ -59,13 +59,13 @@ theorem reduceQ_wellFormed (n k q : ℕ) : (reduceQ n k q).WellFormed :=
 theorem reduceQ_complete (n k q : ℕ) : (reduceQ n k q).Complete :=
   MaskedCircuit.complete_build _ _ _ _ _ _
 
-/-- At positive share counts the circuit implements conditional subtraction for every word. -/
+/-- For `n > 0` the circuit implements `conditionalSub q` on every word. -/
 theorem reduceQ_implements (n k q : ℕ) (hn : 0 < n) :
     Implements ((reduceQ n k q).toGadget (wordInterp k)) (xorEncoding n k) (xorEncoding n k)
       (fun s _ => conditionalSub q (s 0)) :=
   fun x ρ i => (reduce_cert n k q).value x ρ i hn
 
-/-- On words below twice the modulus the result is the canonical residue. -/
+/-- For `0 < q` and `2 * q ≤ 2 ^ k`, reduce every decoded word below `2 * q`. -/
 theorem reduceQ_correct (n k q : ℕ) (hq : 0 < q) (hk : 2 * q ≤ 2 ^ k)
     (x : Fin 1 → Words n k) (ρ : Words (reduceQ n k q).randCount k) (i : Fin 1)
     (hx : (xorSum (x 0)).toNat < 2 * q) :
@@ -109,7 +109,7 @@ theorem addQ_wellFormed (n k q : ℕ) : (addQ n k q).WellFormed :=
 theorem addQ_complete (n k q : ℕ) : (addQ n k q).Complete :=
   seqCircuit_complete _ _ _ (compactAdd_complete n k)
 
-/-- An exact word adder followed by conditional subtraction computes the residue sum. -/
+/-- For `0 < q` and `2 * q ≤ 2 ^ k`, addition then subtraction reduces two residues below `q`. -/
 theorem sum_correct {n k q : ℕ} (hq : 0 < q) (hk : 2 * q ≤ 2 ^ k)
     {c : MaskedCircuit (wordSignature k) (Fin 2) (Fin 1) n n}
     (impl : 0 < n → Implements (c.toGadget (wordInterp k)) (xorEncoding n k)
@@ -124,7 +124,7 @@ theorem sum_correct {n k q : ℕ} (hq : 0 < q) (hk : 2 * q ≤ 2 ^ k)
   exact (congrArg BitVec.toNat (impl (by omega) x ρ i)).trans
     (conditionalSub_add hq hk _ _ (hx 0) (hx 1))
 
-/-- The unrestricted word function adds the inputs and conditionally subtracts `q`. -/
+/-- For `n > 0` the circuit applies `conditionalSub q` to the sum of any two words. -/
 theorem addQ_implements (n k q : ℕ) (hn : 0 < n) :
     Implements ((addQ n k q).toGadget (wordInterp k)) (xorEncoding n k)
       (xorEncoding n k) (fun s _ => conditionalSub q (s 0 + s 1)) := by
@@ -134,7 +134,7 @@ theorem addQ_implements (n k q : ℕ) (hn : 0 < n) :
     (g := fun s _ => conditionalSub q (s 0)) (encM := xorEncoding n k)
     (reduceQ_implements n k q hn) (compactAdd_implements n k)
 
-/-- Modular addition computes the canonical sum of two residues on every tape. -/
+/-- For `0 < q` and `2 * q ≤ 2 ^ k`, compute the canonical sum of two XORs below `q`. -/
 theorem addQ_correct (n k q : ℕ) (hq : 0 < q) (hk : 2 * q ≤ 2 ^ k)
     (x : Fin 2 → Words n k) (ρ : Words (addQ n k q).randCount k) (i : Fin 1)
     (hx : ResidueOperands q x) :

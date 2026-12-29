@@ -10,8 +10,9 @@ public import Masking.Explore.PINIModQ.Program
 # Embedded prefix addition
 
 The call can follow any earlier gates and random allocations. Its two
-input lists may overlap. Each operand supplies the requested output
-indices and at most one extra index per probe inside the call.
+input lists may overlap. For probes inside the call and a total
+budget below the share count, each operand supplies the requested
+output indices and at most one extra index per probe.
 -/
 
 @[expose] public section
@@ -22,11 +23,13 @@ open Cslib.Circuits Word BCZ Coron CGV PINIConv PINIConv.KS PINIJoined
 
 variable {n k N base : ℕ}
 
-/-- Number of AND gates in one embedded prefix addition. -/
+/-- Count the gates outside the XOR-affine basis in the prefix addition.
+They are the AND gates in the ISW products. -/
 def prefixAnds (n k : ℕ) : ℕ :=
   2 * (n * n) + (ksRounds k - 1) * (2 * (n * n))
 
-/-- Compute the sum in a larger program and retain the two separate index budgets. -/
+/-- Compute the sum. Simulate regional probes `P` and output indices `O` with
+separate operand budgets when `P.card + O.card < n`. -/
 theorem prefix_transfer (s : Word.State k N) (xs ys : List WireId)
     (hx : Known base s xs) (hy : Known base s ys) (lx : xs.length = n) (ly : ys.length = n)
     (hr : base + s.nextRand + prefixRand n k ≤ N) :
