@@ -77,7 +77,8 @@ end RefreshKS
 def xorRefreshAdd (n k : ℕ) : MaskedCircuit (wordSignature k) (Fin 2) (Fin 1) n n :=
   RefreshKS.circuit (fullRefresh n k)
 
-/-- Supply the pairwise variant at every share count, sharing the zero of the parent. -/
+/-- The embedded pairwise adder ignores the parent zero. It adds no constant
+outside its refresh parameter. The `fullRefresh` instance adds none. -/
 def xorRefreshAdder (k : ℕ) : Rec.Adder k :=
   ⟨fun n => RefreshKS.gates (fullRefresh n k), fun n base _ => RefreshKS.add (fullRefresh n k) base⟩
 

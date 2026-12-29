@@ -10,8 +10,9 @@ public import Masking.Explore.PINIConv.RecProgram
 # Embedding a circuit in a larger word program
 
 An input port of the callee reads an old wire or a coordinate of the new
-tape block. Every gate and every new random port has a corresponding
-probe in the callee. Its outputs can also name old wires.
+tape block. Assume a port for every random coordinate. Every gate and
+every new random port has a corresponding probe in the callee. Its
+outputs can also name old wires.
 -/
 
 @[expose] public section
@@ -51,7 +52,8 @@ def value (base : ℕ) (c : Circuit n k) (s : Word.State k N) (xs : List WireId)
     (w : Option (Wire c.inputCount c.size)) (x : Words N k) : BitVec k :=
   (c.toGadget (wordInterp k)).wire w (fun _ => ports n s xs x) (masks c.randCount base s x)
 
-/-- A call preserves the whole trace of the callee on a separate random block. -/
+/-- A call uses a separate random block. Each new gate or random probe
+has a corresponding callee wire. -/
 structure Trace (base : ℕ) (c : Circuit n k) (s t : Word.State k N) (xs ys : List WireId) :
     Prop where
   /-- The costs add exactly. -/
@@ -65,7 +67,8 @@ structure Trace (base : ℕ) (c : Circuit n k) (s t : Word.State k N) (xs ys : L
   /-- Each new probe corresponds to a callee wire. -/
   probe : ∀ w, Region base s t w → ∃ i, ∀ x, valAt t x w = value base c s xs i x
 
-/-- Run a complete circuit on known wires. Preserve all gate and random probes. -/
+/-- Run a well-formed circuit with a port for every random coordinate.
+The input wires must be known, with the stated length and enough tape. -/
 theorem run_call (c : Circuit n k) (hc : c.WellFormed) (hr : ReadsRands c)
     (hx : Known base s xs) (lx : xs.length = n) (room : base + s.nextRand + c.randCount ≤ N) :
     ∃ ys t, call base c xs s = (ys, t) ∧ Trace base c s t xs ys := by

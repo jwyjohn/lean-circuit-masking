@@ -37,7 +37,8 @@ def source (base : ℕ) (c : Circuit m k) (xs : List WireId) (s : Word.State k N
   | .inl p => xs.getD p.2.val 0
   | .inr j => base + s.nextRand + j.val
 
-/-- Append a single circuit. Invalid inputs or outputs clear the builder flag. -/
+/-- Append a unary circuit. Check resolution of the selected sources, the
+presence of each output, the share list length and tape capacity. -/
 def call (base : ℕ) (c : Circuit m k) (xs : List WireId) :
     BuildM (wordSignature k) N (List WireId) := fun s =>
   if h : (∀ i, (resolve N s.size (source base c xs s i)).isSome) ∧
@@ -77,7 +78,7 @@ abbrev merge (base : ℕ) (z : WireId) (n : ℕ) (c : Circuit a k) (d : Circuit 
     (xs : List WireId) : BuildM (wordSignature k) N (List WireId) :=
   (prefixAdder k).merge base z n c d xs
 
-/-- One node supplies a zero gate for both expansions and the adder. -/
+/-- Each internal node supplies its zero to both padding lists and the adder interface. -/
 def Adder.node (op : Adder k) (n : ℕ) (c : Circuit a k) (d : Circuit b k) :
     BuildM (wordSignature k) N (List (List WireId)) := do
   let z ← Word.const 0

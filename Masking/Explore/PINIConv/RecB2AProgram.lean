@@ -55,7 +55,8 @@ def recB2ARand (n k : ℕ) : ℕ :=
   if 2 ≤ n then (n - 1) + (recA2BRand n k + ksAddRand n (ksRounds k)) +
     ksB2ALayers n * (n - 1) else 0
 
-/-- A single zero gate serves the inverse masks, the padding and the addition. -/
+/-- At a nonleaf the outer zero serves the inverses, the head of the mask
+list and the final adder interface. Each internal A2B node has its own zero. -/
 def Rec.Adder.b2aBody {k : ℕ} (op : Rec.Adder k) (n : ℕ) :
     BuildM (wordSignature k) (1 * n + recB2ARand n k) (List (List WireId)) :=
   if 2 ≤ n then do

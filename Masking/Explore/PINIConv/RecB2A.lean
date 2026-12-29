@@ -24,8 +24,9 @@ namespace Rec
 
 variable {n k N base : ℕ} {s : Word.State k N} {xs : List WireId} {z : WireId}
 
-/-- Run the program after its zero gate. The simulation covers every
-internal gate and random port and the selected output positions. -/
+/-- Run the program after its zero gate. The simulation covers internal
+gates, random ports and output positions for at most `n` probes and
+output requests combined. -/
 theorem Adder.run_convert {op : Adder k} (sound : op.Sound)
     (hn : 2 ≤ n + 1) (hz : z < N + s.size) (vz : ∀ x, valAt s x z = 0)
     (hx : Known base s xs) (lx : xs.length = n + 1)
@@ -111,7 +112,7 @@ private theorem b2a (n k : ℕ) :
 
 end Rec
 
-/-- The builder checks every gate, the final counter and each output. -/
+/-- The builder checks the flag, final tape counter, output dimensions and resolution. -/
 theorem recB2A_buildOk (n k : ℕ) :
     MaskedCircuit.buildOk 1 n n 1 (recB2ARand n k) (recB2ABody n k) = true := (Rec.b2a n k).1
 
