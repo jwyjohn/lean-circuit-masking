@@ -72,8 +72,9 @@ private theorem propagate (d : ℕ) (s : Word.State k N) (ps : List WireId)
   rw [pick_union ps (A ∪ B)]
   exact h.cast (by omega)
 
-/-- The loop computes the generate sharing after `m + 1` rounds starting
-at round `i`. Only internal probes require propagate shares. -/
+/-- For input totals `ksP a b i` and `ksG a b i`, the result is `ksG a b (i + m + 1)`.
+For regional probes with `P.card + O.card < n`, at most `P.card` propagate
+shares and `P.card + O.card` generate shares suffice. -/
 theorem compactLoop_transfer (m i : ℕ) (s : Word.State k N) (ps gs : List WireId)
     (hp : Known base s ps) (hg : Known base s gs) (lp : ps.length = n) (lg : gs.length = n)
     (hr : base + s.nextRand + m * (3 * (n * (n - 1) / 2)) + n * (n - 1) / 2 ≤ N) :

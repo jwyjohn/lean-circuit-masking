@@ -22,7 +22,8 @@ open PINIConv
 
 variable {k N : ℕ}
 
-/-- Position of the random word for distinct endpoints in the ISW pair order. -/
+/-- For distinct endpoints `i,j < n`, return the position of their unordered
+pair in the ISW list. In every other case return the list length. -/
 def pairOffset (n i j : ℕ) : ℕ := (iswPairs n).idxOf (min i j, max i j)
 
 /-- Accumulate the incident pair masks into one share in increasing column order. -/

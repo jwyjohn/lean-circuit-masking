@@ -84,7 +84,8 @@ theorem compactAdd_randCount_lt_carryAdd_iff (n k : ℕ) :
     (compactAdd n k).randCount < (carryAdd n k).randCount ↔ 2 ≤ n ∧ 13 ≤ k := by
   rw [compactAdd_randCount, ksPiniAdd_randCount_lt_carryAdd_iff]
 
-/-- Compare with two B2A circuits of cost `(b, r)`, the share-wise sum and prefix A2B. -/
+/-- Charge each B2A copy `b` gates and `r` words, then add the share-wise
+sum and prefix A2B. Strict word savings hold exactly for `2 ≤ n ∨ 0 < r`. -/
 theorem compactAdd_vs_conversion (n k b r : ℕ) :
     (compactAdd n k).size < 2 * b + n + (ksCgvA2B n k).size ∧
     (compactAdd n k).randCount ≤ 2 * r + (ksCgvA2B n k).randCount ∧

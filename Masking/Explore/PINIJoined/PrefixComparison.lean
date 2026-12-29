@@ -114,8 +114,8 @@ theorem ksPiniAdd_lt_ksCgvA2B (n k : ℕ) (hn : 2 ≤ n) :
     show (fullRefresh n k).randCount = n * (n - 1) / 2 from rfl]
   omega
 
-/-- The comparison holds for arbitrary B2A costs. A nonzero random
-budget in either B2A suffices for strict word savings even at one share. -/
+/-- Both copies of the B2A have costs `b,r`. Strict word savings hold
+exactly for `2 ≤ n ∨ 0 < r`. Positive `r` suffices even at one share. -/
 theorem ksPiniAdd_vs_conversion (n k b r : ℕ) :
     (ksPiniAdd n k).size < 2 * b + n + (ksCgvA2B n k).size ∧
     (ksPiniAdd n k).randCount ≤ 2 * r + (ksCgvA2B n k).randCount ∧
