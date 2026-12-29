@@ -10,9 +10,9 @@ public import Masking.Explore.PINIConv.RecBounds
 /-!
 # Cost of one balanced call and one addition
 
-The mask generation and the recombination together cost at most the
-two expansions at the root of the balanced call. From four shares on,
-the two costs agree exactly.
+For at least two shares, mask generation and recombination together cost
+at most the two calls to `fullRefresh n k` at the root. From four shares
+on, the counts agree exactly.
 -/
 
 @[expose] public section
@@ -32,7 +32,8 @@ theorem recB2A_randCount_eq (n k : ℕ) (hn : 2 ≤ n) :
   rw [recB2A_randCount, recB2ARand, ite_eq_left hn, recA2B_randCount]
   ring
 
-/-- At four or more shares the extra cost is exactly one more root node. -/
+/-- At four or more shares the final addition, zero, mask generation and
+recombination together cost exactly one more root node. -/
 theorem recB2A_extra_root (n k : ℕ) (hn : 4 ≤ n) :
     (recB2A n k).size = (recA2B n k).size + Rec.gates k n ∧
     (recB2A n k).randCount = (recA2B n k).randCount + Rec.words k n := by

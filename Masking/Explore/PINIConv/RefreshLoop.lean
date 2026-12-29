@@ -11,9 +11,9 @@ public import Masking.Gadgets.CGV14.Ripple
 /-!
 # Simulation through an arbitrary propagate refresh
 
+Assume fewer than `n` regional probes and output requests combined.
 The inlined refresh separates the original propagate shares from the
-shifted shares. A request from the following product costs no shifted
-input shares. Only probes of the refresh can request shifted shares.
+shifted shares. Only probes of the refresh can request shifted shares.
 -/
 
 @[expose] public section
@@ -81,8 +81,8 @@ private theorem gen_value (d : ℕ) (hx : Valid s xs) (hy : Valid s ys)
   rw [xor_value (h.keep hy) kv ly lv et, total_keep h hy, total_isw lx lu lv (vv x),
     total_keep hu hx, shift_value d hy ly eu]
 
-/-- The complete propagate update has the strong input bound. The accounting
-includes the refresh circuit's own gate count and random word count. -/
+/-- For regional probes `P` and output requests `O` with `P.card + O.card < n`,
+the propagate update needs at most `P.card` inputs. Both costs include the refresh. -/
 theorem run_prop (hc : Refresh c) (d : ℕ) (hp : Known base s xs) (lp : xs.length = n)
     (hr : base + s.nextRand + (c.randCount + n * (n - 1) / 2) ≤ N) :
     ∃ ys t, prop c base d xs s = (ys, t) ∧
@@ -117,8 +117,9 @@ theorem run_prop (hc : Refresh c) (d : ℕ) (hp : Known base s xs) (lp : xs.leng
   rw [pick_union xs (U ∪ L)]
   exact t₁.cast (Nat.zero_add _)
 
-/-- Simulate all remaining rounds through the last generate update. Only
-probes inside this region can cost propagate shares. -/
+/-- Simulate the remaining rounds through the final generate update.
+When `P.card + O.card < n`, at most `P.card` propagate shares and
+`P.card + O.card` generate shares suffice. -/
 theorem run_loop (hc : Refresh c) (m i : ℕ) (hp : Known base s xs) (hg : Known base s ys)
     (lp : xs.length = n) (lg : ys.length = n)
     (hr : base + s.nextRand + (m * roundRand c + n * (n - 1) / 2) ≤ N) :

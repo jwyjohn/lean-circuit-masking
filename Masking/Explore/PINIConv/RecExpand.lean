@@ -13,7 +13,8 @@ public import Masking.Explore.PINIConv.Table
 
 A child can receive more probes than its SNI order allows. In that case
 all its inputs fit in the combined budget of probes and output requests.
-The following refresh pays for those requests with its own internal probes.
+For fewer than `n` regional probes and output requests combined, the
+following refresh pays for those requests with its own internal probes.
 -/
 
 @[expose] public section
@@ -99,8 +100,9 @@ private theorem unpad (ly : ys.length = m) (A : Finset (Fin n)) :
   · right
     rw [List.getElem_append_right (by omega), List.getElem_replicate]
 
-/-- A smaller SNI conversion followed by a full refresh on the padded list.
-Only internal probes of these two calls charge the original input. -/
+/-- The expansion assumes a complete child. The call proof uses its random ports.
+For regional probes `P` and output requests `O` with `P.card + O.card < n`,
+only internal probes of the two calls charge the original input. -/
 theorem run_expand (c : Circuit m k) (hw : c.WellFormed) (hc : c.Complete)
     (hi : Implements (c.toGadget (wordInterp k)) (addEncoding m (BitVec k))
       (xorEncoding m k) (fun x => x)) (hs : IsSNI (c.toGadget (wordInterp k)) (m - 1))

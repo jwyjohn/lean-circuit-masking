@@ -10,7 +10,8 @@ public import Masking.Explore.PINIConv.KSConversion
 /-!
 # Simulation at a split
 
-The two blocks use independent random tapes. The addition can request
+The two blocks use independent random tapes. Assume fewer than `n`
+regional probes and output requests combined. The addition can request
 shares from both expanded blocks. The expansion of each block absorbs
 those requests and passes back only charges for its internal probes.
 -/
@@ -23,7 +24,8 @@ open Cslib.Circuits Word BCZ Coron CGV
 
 variable {n k N base a b r g : ℕ} {s t : Word.State k N} {xs ds : List WireId} {z : WireId}
 
-/-- A transfer with the strong input bound on the wires of a program region. -/
+/-- For regional probes `P` and output requests `O` with `P.card + O.card < n`,
+the transfer needs at most `P.card` input wires. -/
 def Strong (base n r : ℕ) (s t : Word.State k N) (xs ds : List WireId) : Prop :=
   ∀ (P : Finset WireId) (O : Finset (Fin n)), (∀ j ∈ P, Region base s t j) →
     P.card + O.card < n → ∃ A : Finset WireId, A.card ≤ P.card ∧ (∀ j ∈ A, j ∈ xs) ∧
@@ -56,7 +58,7 @@ theorem strong_top {d : ℕ} (hn : 0 < n)
 structure Child (c : Circuit n k) : Prop where
   /-- All output positions resolve. -/
   wf : c.WellFormed
-  /-- Every declared source occurs. -/
+  /-- Every declared source has a port. The call proof uses the random ports. -/
   complete : c.Complete
   /-- The output XOR is the input sum. -/
   correct : Implements (c.toGadget (wordInterp k)) (addEncoding n (BitVec k))
@@ -64,8 +66,8 @@ structure Child (c : Circuit n k) : Prop where
   /-- Only the child's own order is required. -/
   secure : IsSNI (c.toGadget (wordInterp k)) (n - 1)
 
-/-- Addition contract for the balanced conversions. Each request costs at
-most one share per operand. The tape length is common to both adders. -/
+/-- For regional probes `P` and output requests `O` with `P.card + O.card < n`,
+the adder can request at most this total on each operand separately. -/
 def Adder.Sound (op : Adder k) : Prop :=
   ∀ {n N base : ℕ} {s : Word.State k N} {xs ys : List WireId} {z : WireId},
     z < N + s.size → (∀ x, valAt s x z = 0) → Known base s xs → Known base s ys →

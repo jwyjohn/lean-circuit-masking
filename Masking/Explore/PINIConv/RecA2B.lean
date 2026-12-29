@@ -131,7 +131,7 @@ theorem recA2B_isNI (n k : ℕ) :
 theorem recA2B_isPINI (n k t : ℕ) :
     IsPINI ((recA2B n k).toGadget (wordInterp k)) t := (recA2B_isSNI n k).isPINI_each_order t
 
-/-- With one more share than probes the arithmetic encoding is private. -/
+/-- The conversion protects additive sharings with one more share than probes. -/
 theorem recA2B_isProbingSecure (n k : ℕ) :
     IsProbingSecure ((recA2B (n + 1) k).toGadget (wordInterp k))
       (addEncoding (n + 1) (BitVec k)) n :=
