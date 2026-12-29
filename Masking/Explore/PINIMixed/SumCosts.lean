@@ -60,8 +60,8 @@ abbrev twoGateSum (k m : ℕ) :=
 /-- Sum with a one-word circuit at each conversion. -/
 abbrev twoWordSum (k m : ℕ) := convSum (Conv.goubinB2A k) (Conv.goubinA2B k) m
 
-/-- Each operand and the final output require a fresh random word for these
-independent circuit copies at every positive order. -/
+/-- For `n,k ≥ 2` and correct conversions with a common PINI order `t ≥ 1`,
+each independent operand conversion and the final conversion need a fresh word. -/
 theorem convSum_rands_lower (hn : 2 ≤ n) (hk : 2 ≤ k) (ht : 1 ≤ t)
     (B A : ConvCircuit n k) (hb : (Conv.ofCircuit B).IsB2A) (ha : (Conv.ofCircuit A).IsA2B)
     (pb : IsPINI (B.toGadget (wordInterp k)) t) (pa : IsPINI (A.toGadget (wordInterp k)) t)

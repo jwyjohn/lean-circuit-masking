@@ -9,9 +9,9 @@ public import Masking.Explore.PINIMixed.Joined
 /-!
 # Exact width conditions for addition through a prefix conversion
 
-The output conversion is constant in cost on each interval with a fixed
-number of prefix rounds. On that interval the direct carry adder grows
-linearly. Both strict comparisons therefore have integer thresholds.
+The output conversion has constant cost on each interval with a fixed
+number of prefix rounds. The first interval covers widths zero through
+three. For `n,k ≥ 2` the direct carry adder grows linearly in the width.
 -/
 
 @[expose] public section

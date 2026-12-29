@@ -105,7 +105,7 @@ def weight (m : ℕ) : ℕ := ((List.range 7).filter fun j => m.testBit j).lengt
 #guard badGates (goubinB2AOneRand 1) == []
 #guard badGates (goubinB2AOneRand 2) == []
 #guard badGates (goubinB2AOneRand 3) == [6]
--- `goubinA2BOneRand`: from the width 2 some gates fail.
+-- The argument check finds gates at widths 2 and 3 for `goubinA2BOneRand`.
 #guard badGates (goubinA2BOneRand 1) == []
 #guard badGates (goubinA2BOneRand 2) == [8, 10, 12, 14]
 #guard badGates (goubinA2BOneRand 3) == [8, 10, 12, 15, 17, 19]
