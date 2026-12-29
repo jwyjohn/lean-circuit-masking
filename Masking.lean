@@ -303,6 +303,24 @@ public import Masking.Explore.PINIJoined.CompactLoop
 public import Masking.Explore.PINIJoined.CompactProof
 public import Masking.Explore.PINIJoined.CompactComparison
 public import Masking.Explore.PINIJoined.ShortRefresh
+public import Masking.Explore.PINIModQ.Program
+public import Masking.Explore.PINIModQ.Arithmetic
+public import Masking.Explore.PINIModQ.Prefix
+public import Masking.Explore.PINIModQ.Selection
+public import Masking.Explore.PINIModQ.Reduction
+public import Masking.Explore.PINIModQ.Unary
+public import Masking.Explore.PINIModQ.Addition
+public import Masking.Explore.PINIModQ.Costs
+public import Masking.Explore.PINIModQ.Conversion
+public import Masking.Explore.PINIModQ.Fold
+public import Masking.Explore.PINIModQ.A2B
+public import Masking.Explore.PINIModQ.Privacy
+public import Masking.Explore.PINIModQ.WordPrivacy
+public import Masking.Explore.PINIModQ.ConversionCosts
+public import Masking.Explore.PINIModQ.Instances
+public import Masking.Explore.PINIModQ.CarryProgram
+public import Masking.Explore.PINIModQ.Carry
+public import Masking.Explore.PINIModQ.Comparison
 
 /-!
 # Masking
