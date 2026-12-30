@@ -47,7 +47,8 @@ private theorem odd (hk : 1 ≤ k) : par (1 : BitVec k) = true := by
   rw [par_zero] at h
   simpa using h
 
-/-- A merge can select the right sharing independently of the refreshed left block.
+/-- At zero input a merge can replace the right operand by any sharing of zero
+while keeping the left operand fixed.
 The low output bits on that block are the XORs of the two operands. -/
 structure RightBlock (G : Gadget (Fin 1) (Fin 1) n n (BitVec k) R W) (f : Fin b ↪ Fin n)
     (L : (Fin 1 → Words n k) → R → Words b k) (w : Fin b → W) : Prop where
@@ -99,7 +100,8 @@ private theorem active (h : RightBlock G f L w)
     (by rw [xorSum_xor, ISW.xorSum_single, ISW.xorSum_single, BitVec.xor_self]; rfl)
   exact ⟨s,i,j,hji.symm,by rw [hs,hi],by simpa [hw,hji] using odd hk⟩
 
-/-- A right block of length b prevents SNI at order b and above. -/
+/-- With uniform output at zero, positive width and `2 ≤ b < n`, a right
+block of length b prevents SNI at order b and above. -/
 theorem RightBlock.not_isSNI (h : RightBlock G f L w)
     (hu : HasUniformOutput G 0 0 (xorEncoding n k) 0)
     (hb : 2 ≤ b) (hn : b < n) (hk : 1 ≤ k) : ¬ IsSNI G b := by
