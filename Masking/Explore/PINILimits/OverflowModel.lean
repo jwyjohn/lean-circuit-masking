@@ -63,7 +63,8 @@ def nextList (a b l : X → H) (u v : Y → H) : List (Obs X Y) :=
 def middle (d : Bool) : Acc Mid Mid :=
   next (col 2 d) (col 2 (!d)) Prod.snd (col 2 d) Prod.snd
 
-/-- The three independent preliminary sharings. -/
+/-- The three preliminary layers use independent tapes. Both middle layers
+read the state produced by the first layer. -/
 def layers (d : Bool) : Data (BitVec 4) H (BitVec 2) mask :=
   ⟨low.share,(majority d).share,(middle d).share,independent,
     low.fresh,(majority d).fresh,(middle d).fresh⟩

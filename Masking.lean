@@ -380,6 +380,17 @@ public import Masking.Explore.PINILimits.OverflowModel
 public import Masking.Explore.PINILimits.OverflowTrace
 public import Masking.Explore.PINILimits.OverflowSum
 public import Masking.Explore.PINILimits.OverflowProof
+public import Masking.Explore.PINILimits.Lanes
+public import Masking.Explore.PINILimits.MaskTable
+public import Masking.Explore.PINILimits.MaskChecks
+public import Masking.Explore.PINILimits.MaskProof
+public import Masking.Explore.PINILimits.MaskCircuit
+public import Masking.Explore.PINILimits.Seven
+public import Masking.Explore.PINILimits.SixChecks
+public import Masking.Explore.PINILimits.SixA
+public import Masking.Explore.PINILimits.Six
+public import Masking.Explore.PINILimits.Thirteen
+public import Masking.Explore.PINILimits.TwentyThree
 public import Masking.Explore.PINIMixed.Joined
 public import Masking.Explore.PINIMixed.DirectRounds
 public import Masking.Explore.PINIMixed.TwoCosts
