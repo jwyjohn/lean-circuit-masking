@@ -3,8 +3,6 @@ Copyright (c) 2026 Jwy John. All rights reserved.
 Released under the MIT license as described in the file LICENSE.
 -/
 import Masking.Explore.PINIMixed.CarryBounds
-import Masking.Explore.PINIMixed.Latency
-import Masking.Explore.PINIMixed.PairStage
 
 /-! Small instances of the proposed reduction and register bounds. -/
 
@@ -19,6 +17,11 @@ termination_by p
 decreasing_by all_goals omega
 
 #guard (List.range 100).all fun p => delayRows p ≤ 3*(p-2)
+
+#guard (List.range 100).all fun m =>
+  (List.range m).sum == m*(m-1)/2 &&
+    (m+1)*(m+1-1)/2 == m*(m-1)/2+m &&
+    (2^Nat.clog 2 (m+1) - (m+1)) ≤ m+1
 
 #guard [0,1,2,3,4,5,8,32].all fun k => (List.range 8).all fun n =>
   (List.range 20).all fun m =>

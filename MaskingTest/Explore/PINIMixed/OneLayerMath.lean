@@ -3,7 +3,7 @@ Copyright (c) 2026 Jwy John. All rights reserved.
 Released under the MIT license as described in the file LICENSE.
 -/
 import Masking.Explore.PINIMixed.Latency
-import Masking.Explore.PINIMixed.OneLayerProduct
+import Masking.Explore.PINIMixed.OneLayerPrice
 
 /-! One-stage costs for two shares and the three-share product expansion. -/
 
@@ -28,5 +28,26 @@ private def check (k : ℕ) (x : Fin 3 → BitVec k) (seed : ℕ) :=
 
 #guard ∀ x : Fin 3 → BitVec 3, check 3 x (x 2).toNat
 #guard ∀ x : Fin 3 → BitVec 1, ∀ s : Fin 8, check 1 x s.val
+
+open Pipeline.OneLayer
+
+private def costs (n k : ℕ) :=
+  (gates n k (points n k),points n k*(n+terms n),points n k*words n,csaGates n k)
+
+#eval [costs 2 3,costs 2 4,costs 3 3]
+#guard [2,3,4].all fun n => [2,3,4].all fun k =>
+  gates n k (points n k) > max (csaGates n k) (csaMaskGates n k)
+
+#guard (oneLayerA2B 1 1).size == gates 1 1 (points 1 1)
+#guard (oneLayerB2A 2 0).regCount == 11
+
+#guard ∀ b : BitVec 1,
+  let c := oneLayerA2B 1 1
+  let y := (c.toGadget (regInterp (wordInterp 1))).output (fun _ _ => b)
+    (fun j => BitVec.ofNat 1 j.val) 0
+  y 0 = b
+
+example : IsLeast (conversionDepths 2 (addEncoding 3 (BitVec 3)) (xorEncoding 3 3)) 1 :=
+  (oneLayer_minima (by decide) (by decide) (by decide)).1
 
 end MaskingTest.PINIMixed.OneLayerMath

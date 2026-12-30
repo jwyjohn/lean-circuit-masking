@@ -7,7 +7,10 @@ module
 public import Masking.Explore.PINIMixed.RegisterCover
 
 /-!
-# At least one register per share
+# At least one register per share for nontrivial conversions
+
+The conversion bounds use n,k ≥ 2, correct decoding, matching marks
+and robust PINI for the circuit's own glitch extension at positive order.
 
 If all register values ignore an index j on each fixed tape, changing
 that share can affect only output j. Couple its entire cone for a change
@@ -66,7 +69,9 @@ private theorem transfer (hp : IsRobustPINI (gadget c) c.glitchExt 1) (j : Fin n
       exact eq
   · exact (hx a (marked c hw)).symm.trans (eq.trans (hy a (marked c hw)))
 
-/-- Fewer registers than shares force the same exchange identity at every output. -/
+/-- For nontrivial words, matching marks and order-one robust PINI on the
+actual cones, fewer registers than n ≥ 2 shares force the same two tapes
+to give the rectangle identity at every output. -/
 theorem rectangle (hm : c.isReg = isRegGate c.program) (hn : 2 ≤ n) (h : c.regCount < n)
     (hp : IsRobustPINI (gadget c) c.glitchExt 1)
     (op : BitVec k → BitVec k → BitVec k) (comm : ∀ a b, op a b = op b a) :

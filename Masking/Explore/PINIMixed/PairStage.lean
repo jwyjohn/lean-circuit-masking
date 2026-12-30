@@ -10,7 +10,7 @@ public import Masking.Explore.PINIMixed.TableSelect
 public import Masking.Explore.PINIMixed.RegisterLower
 
 /-!
-# A depth one conversion for any number of shares at width two
+# A depth one conversion for at least two shares at width two
 
 The two messages for a pair use the same random word. Each endpoint
 registers its incoming message and applies its own map again. The row
@@ -167,13 +167,15 @@ theorem pairTwo_cost (m : ℕ) :
   rw [ite_eq_right (by omega : m+2 ≠ 0)] at h
   exact h
 
-/-- Depths of the explicitly marked robust PINI conversions at width two. -/
+/-- Depths for m+2 shares at width two. Require well-formed outputs, matching
+marks, correct decoding and robust PINI on the circuit's own glitch extension. -/
 def twoDepths (m t : ℕ) (a b : Encoding (m+2) (BitVec 2)) : Set ℕ :=
   {d | ∃ c : RegisteredConversion (m+2) 2, c.WellFormed ∧ c.isReg = isRegGate c.program ∧
     Implements (gadget c) a b (fun s => s) ∧ IsRobustPINI (gadget c) c.glitchExt t ∧
     c.depth regCost = d}
 
-/-- At positive order the least depth in both directions is one at width two. -/
+/-- At positive order and width two the minimum in each `twoDepths` set is
+one for every share count m+2. -/
 theorem pairTwo_minima (m t : ℕ) (ht : 1 ≤ t) :
     IsLeast (twoDepths m t (xorEncoding (m+2) 2) (addEncoding (m+2) (BitVec 2))) 1 ∧
     IsLeast (twoDepths m t (addEncoding (m+2) (BitVec 2)) (xorEncoding (m+2) 2)) 1 := by
