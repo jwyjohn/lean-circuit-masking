@@ -80,7 +80,15 @@ theorem residueB2AQ_cost (n k q : ℕ) [NeZero q] (hk : 1 ≤ k) :
       (secB2A n k q).randCount = k * (n * (n - 1)) := by
   exact ⟨secB2A_size n k q hk, secB2A_randCount n k q⟩
 
-/-- The residue-port gadget has no word random ports. -/
-theorem residueB2AQ_wordPortCount (n k q : ℕ) : 0 = 0 := rfl
+/-- The conversion has one residue port for each bit and unordered share pair. -/
+theorem residueB2AQ_residuePortCount (n k q : ℕ) :
+    (secB2A n k q).randCount = k * (n * (n - 1)) :=
+  secB2A_randCount n k q
+
+/-- The independent residue tape has one factor of `Fin q` per residue port. -/
+theorem residueB2AQ_tapeCard (n k q : ℕ) [NeZero q] :
+    Fintype.card (ResiduePortTape n k q) = q ^ (k * (n * (n - 1))) := by
+  rw [Fintype.card_fun, Fintype.card_fin, residueB2AQ_residuePortCount]
+  simp
 
 end Masking.PINIModQ
