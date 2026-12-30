@@ -190,4 +190,119 @@ theorem extra (hk : 3 ≤ k) (h : Net d S U L) (hr : ∀ z ∈ S, Raw z)
   · rw [h'] at hp
     contradiction
 
+/-- A shortest binary continuation with g gates reads at most g / 2
+random coordinates. The two input shares consume the other two slots. -/
+theorem Net.wordSlots (hk : 1 ≤ k) (h : Net d S U L) (hr : ∀ z ∈ S, Raw z)
+    (hmin : ∀ n < L.length, ¬ Can d n (Raw (k := k) (m := m)))
+    (T : Finset (Fin m)) (ht : ∀ i ∈ T, r i ∈ S) : 2 * T.card ≤ L.length := by
+  classical
+  obtain ⟨ha,hb⟩ := shares hk h hr
+  have hab : (a : V k m) ≠ b := fun e =>
+    one_ne_zero_bitVec hk (congrFun (congrFun (congrFun e 1) 0) 0)
+  have fa (l : Fin m) : (a : V k m) ≠ r l := fun e =>
+    one_ne_zero_bitVec hk (congrFun (congrFun (congrFun e 1) 0) 0)
+  have fb (l : Fin m) : (b : V k m) ≠ r l := fun e =>
+    one_ne_zero_bitVec hk (congrFun (congrFun (congrFun e 0) 1) 0)
+  have inj : Function.Injective (r (k := k) (m := m)) := by
+    intro i j e
+    by_contra hn
+    apply one_ne_zero_bitVec hk
+    simpa [r,Ne.symm hn] using congrFun (congrFun (congrFun e 0) 0) (Function.update 0 i 1)
+  let D := T.val.map (r (k := k))
+  have nd : D.Nodup := T.nodup.map inj
+  have cap : a ::ₘ b ::ₘ (D + D) ≤ S + U := by
+    apply Multiset.le_iff_count.mpr
+    intro z
+    by_cases hz : z ∈ D
+    · obtain ⟨i,hi,rfl⟩ := mem_map.mp hz
+      have two := le_iff_count.mp (twice hk h hr hmin (ht i hi)) (r i)
+      have one := nodup_iff_count_eq_one.mp nd _ hz
+      simpa [count_cons,(fa i).symm,(fb i).symm,one] using two
+    have no := count_eq_zero.mpr hz
+    by_cases h₁ : z = a
+    · subst z
+      have := count_pos.mpr ha
+      simp [no,hab]
+      omega
+    by_cases h₂ : z = b
+    · subst z
+      have := count_pos.mpr hb
+      simp [no,hab.symm]
+      omega
+    simp [no,h₁,h₂]
+  have le := card_le_card cap
+  simp only [card_cons,card_add,D,card_map,Finset.card_val,h.slots] at le
+  omega
+
+private def thin {q : ℕ} (e : (Fin q → BitVec k) → Fin m → BitVec k) (z : V k m) :
+    V k q := fun u v t => z u v (e t)
+
+private theorem projectTape {q : ℕ} (h : Net d S U L)
+    (e : (Fin q → BitVec k) → Fin m → BitVec k)
+    (p : (Fin m → BitVec k) → Fin q → BitVec k)
+    (he : ∀ z ∈ S, ∀ u v t, z u v (e (p t)) = z u v t) :
+    Can d L.length (fun f => ∃ z ∈ S, thin e z = f) := by
+  induction h with
+  | done x y h =>
+    refine ⟨_,_,_,.done (thin e x) (thin e y) (fun u v t => h u v (e t)),le_rfl,?_⟩
+    simp only [forall_mem_cons]
+    exact ⟨⟨_,by simp,rfl⟩,⟨_,by simp,rfl⟩,by simp⟩
+  | dup _ ih =>
+    exact (ih (fun z hz => he z (by simpa using hz))).mono le_rfl
+      fun _ ⟨z,hz,hf⟩ => ⟨z,by simpa using hz,hf⟩
+  | @step o x y S U L hs _ ih =>
+    have hz (u v t) : val (o,x,y) u v (e (p t)) = val (o,x,y) u v t := by
+      simp only [val,he x (by simp),he y (by simp)]
+    apply Can.gate o (x := thin e x) (y := thin e y) ⟨x,by simp,rfl⟩ ⟨y,by simp,rfl⟩
+    · change Good (thin e (val (o,x,y)))
+      rcases hs with hs | hs
+      · left
+        intro u v t w
+        obtain ⟨s,h⟩ := hs u v (e t) w
+        exact ⟨p s,(hz u w s).trans h⟩
+      · right
+        intro v u t w
+        obtain ⟨s,h⟩ := hs v u (e t) w
+        exact ⟨p s,(hz w v s).trans h⟩
+    apply (ih (forall_mem_cons.mpr ⟨hz,fun z h => he z (by simp [h])⟩)).mono le_rfl
+    rintro _ ⟨z,hz',rfl⟩
+    rcases mem_cons.mp hz' with rfl | hm
+    · exact .inr rfl
+    · exact .inl ⟨z,by simp [hm],rfl⟩
+
+/-- Arbitrary tape lengths reduce to half the gate budget in the binary
+support model. Unused coordinates can be set to zero. -/
+theorem Can.compact {g : ℕ} (hk : 1 ≤ k) (h : Can d g (Raw (k := k) (m := m))) :
+    Can d g (Raw (k := k) (m := g/2)) := by
+  classical
+  have ex : ∃ j, Can d j (Raw (k := k) (m := m)) := ⟨g,h⟩
+  have hg := Nat.find_min' ex h
+  obtain ⟨T,B,K,hn,hl,hr⟩ := Nat.find_spec ex
+  let I := Finset.univ.filter fun i : Fin m => r i ∈ T
+  have le := hn.wordSlots hk hr (fun j hj => Nat.find_min ex (hj.trans_le hl)) I
+    (fun _ hi => (Finset.mem_filter.mp hi).2)
+  obtain ⟨f⟩ := Function.Embedding.nonempty_of_card_le
+    (show Fintype.card I ≤ Fintype.card (Fin (g/2)) by
+      rw [Fintype.card_coe,Fintype.card_fin]
+      omega)
+  let e (s : Fin (g/2) → BitVec k) (i : Fin m) := if hi : i ∈ I then s (f ⟨i,hi⟩) else 0
+  let p (t : Fin m → BitVec k) := Function.extend f (fun i => t i.val) 0
+  have eq (i : Fin m) (hi : r i ∈ T) (t) : e (p t) i = t i := by
+    have hm : i ∈ I := Finset.mem_filter.mpr ⟨Finset.mem_univ _,hi⟩
+    rw [show e (p t) i = p t (f ⟨i,hm⟩) from dite_eq_left hm]
+    exact f.injective.extend_apply _ _ _
+  have back : ∀ z ∈ T, ∀ u v t, z u v (e (p t)) = z u v t := by
+    intro z hz u v t
+    rcases hr z hz with rfl | rfl | ⟨i,rfl⟩
+    · rfl
+    · rfl
+    · exact eq i hz t
+  apply (projectTape hn e p back).mono (hl.trans hg)
+  rintro _ ⟨z,hz,rfl⟩
+  rcases hr z hz with rfl | rfl | ⟨i,rfl⟩
+  · exact .inl rfl
+  · exact .inr (.inl rfl)
+  · have hm : i ∈ I := Finset.mem_filter.mpr ⟨Finset.mem_univ _,hz⟩
+    exact .inr (.inr ⟨f ⟨i,hm⟩,funext fun _ => funext fun _ => funext fun _ => dite_eq_left hm⟩)
+
 end Masking.PINILimits.Uses

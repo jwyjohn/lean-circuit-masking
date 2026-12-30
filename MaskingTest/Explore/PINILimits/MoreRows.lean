@@ -11,4 +11,3 @@ example : HasRowBudget thirteen 2 ∧ ¬ SeparateArithmetic thirteen :=
 
 #guard (List.range 17).all fun d => (List.range 33).all fun w =>
   decide (w ≤ 2 ^ d → Nat.clog 2 w ≤ d)
-

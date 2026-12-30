@@ -223,4 +223,19 @@ theorem seven_le_size_of_lowMasks_a2b (hk : 3 ≤ k) (hm : LowMasks c)
     (h : IsPINIA2B c) : 7 ≤ c.size :=
   seven (d := true) hk hm h.2.2 (A2BCircuit.out_xor_out h.2.1)
 
+/-- A gate budget g for either conversion reduces to width three and
+g / 2 tape coordinates. Gate probes in this model require support matching. -/
+theorem LowTrace.bounded {g : ℕ} (T : LowTrace c m) (hk : 3 ≤ k)
+    (hg : c.size ≤ g) (h : if d then IsPINIA2B c else IsPINIB2A c) :
+    Can d g (Raw (k := 3) (m := g/2)) := by
+  have e : ∃ j, Can d j (Raw (k := 3) (m := m)) ∧ j + (∅ : Finset (Fin c.size)).card ≤ c.size := by
+    cases d
+    · change IsPINIB2A c at h
+      exact T.run hk h.2.2 (b2a_join h) Raw (fun _ hh => hh) ∅ (by simp)
+    · change IsPINIA2B c at h
+      exact T.run (d := true) hk h.2.2 (A2BCircuit.out_xor_out h.2.1) Raw (fun _ hh => hh)
+        ∅ (by simp)
+  obtain ⟨j,hj,hle⟩ := e
+  exact Can.compact (by decide) (hj.mono (by omega) (fun _ hh => hh))
+
 end Masking.PINILimits
