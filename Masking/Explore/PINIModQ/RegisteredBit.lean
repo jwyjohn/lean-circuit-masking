@@ -44,7 +44,8 @@ def biased (c : ℕ) : Op n k 1 1 (fun x _ => x 0 + (if n = 0 then 0 else bias k
   ((biased n k c).seq (extract n k)).change (fun _ _ => rfl)
     (by ring) rfl rfl rfl
 
-/-- The two comparisons have the latency of a single prefix addition. -/
+/-- At positive share count the two comparisons have the register
+depth of a single prefix addition. -/
 @[irreducible] def window (q : ℕ) :
     Op n k 1 1 (fun x _ => if n = 0 then 0 else intervalWord q (x 0))
       (2*addGates n k + 8*n) (2*addRegs n k) (2*addWords n k) (addDepth k) := by
@@ -67,11 +68,12 @@ def biased (c : ℕ) : Op n k 1 1 (fun x _ => x 0 + (if n = 0 then 0 else bias k
 
 end RegBit
 
-/-- Registered comparison on a Boolean sharing. -/
+/-- At positive share count and width, compare the input XOR `x` with
+`c ≤ 2^(k-1)` when `x.toNat < 2^(k-1)+c`. -/
 abbrev robustGeConst (n k c : ℕ) : RegisteredConversion n k :=
   (RegBit.compare n k c).stage.indexedCircuit
 
-/-- Registered conversion and rounding on arithmetic residue shares. -/
+/-- Convert and round canonical arithmetic shares for `0 < q` and `2*q ≤ 2^k`. -/
 abbrev robustDecodeQ (n k q : ℕ) : RegisteredConversion n k :=
   (RegBit.decoder n k q).stage.indexedCircuit
 

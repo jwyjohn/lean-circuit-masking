@@ -331,4 +331,20 @@ theorem isLeast_randCount_isPINI_a2b_three_three :
   rintro _ ⟨c,_,hc,h,rfl⟩
   exact le_randCount_of_isPINI_a2b (n := 2) (by decide) c hc h
 
+open Carry in
+/-- Each three-bit cycle preserves the low bit of every input share. -/
+theorem cycleThree_par (d : Bool) (x : Fin 1 → Fin 3 → BitVec 3)
+    (r : Fin 2 → BitVec 3) (i : Fin 3) :
+    par (((cycleThree d).toGadget (wordInterp 3)).output x r 0 i) = par (x 0 i) := by
+  obtain ⟨⟨u,v⟩,rfl⟩ := tape.surjective r
+  have e := congrFun (congrFun (output d i) (x 0)) (u,v)
+  unfold Layers.value at e
+  rw [show (fun _ : Fin 1 => x 0) = x from
+    funext fun j => congrArg x (Subsingleton.elim 0 j)] at e
+  have p : ∀ (b : Bool) (a c : Info) (z : Bool),
+      par (upper b 12 a c (bit true z)) = par a.1 := by decide +kernel
+  refine (congrArg par e).trans ?_
+  simp only [result,Layers.late,answer,pad_eq true]
+  exact p _ _ _ _
+
 end Masking.PINILimits

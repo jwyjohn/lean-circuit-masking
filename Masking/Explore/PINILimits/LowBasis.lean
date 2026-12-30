@@ -187,13 +187,15 @@ theorem outsideLow_of_binary (c : A2BCircuit k) (hb : c.countOps outsideBinary =
     rw [ih (by omega),he]
     rfl
 
-/-- Six gates for well-formed correct two-share 1-PINI B2A in the direct low basis. -/
+/-- At width at least three a well-formed correct two-share 1-PINI B2A
+in the direct low basis needs at least six gates. -/
 theorem six_le_size_of_basis_b2a (hk : 3 ≤ k) (hb : c.countOps outsideLow = 0)
     (h : IsPINIB2A c) : 6 ≤ c.size := by
   obtain ⟨L,_⟩ := LowTrace.of_basis hk h.1 hb (Equiv.refl _)
   exact six_le_size_of_low_b2a hk L h
 
-/-- Six gates for well-formed correct two-share 1-PINI A2B in the direct low basis. -/
+/-- At width at least three a well-formed correct two-share 1-PINI A2B
+in the direct low basis needs at least six gates. -/
 theorem six_le_size_of_basis_a2b (hk : 3 ≤ k) (hb : c.countOps outsideLow = 0)
     (h : IsPINIA2B c) : 6 ≤ c.size := by
   obtain ⟨L,_⟩ := LowTrace.of_basis hk h.1 hb (Equiv.refl _)
@@ -222,7 +224,8 @@ theorem XorMasks.low (hk : 3 ≤ k) (hw : c.WellFormed) (hm : XorMasks c) :
     rw [← eq,hj,BitVec.setWidth_xor,ThreeBits.lift_low hk,ThreeBits.lift_low hk]
     rfl
 
-/-- The gate minimum for well-formed correct two-share 1-PINI B2A with low masks. -/
+/-- The gate minimum for well-formed correct two-share 1-PINI B2A
+with low masks at width at least three. -/
 theorem isLeast_size_isPINI_b2a_lowMasks (hk : 3 ≤ k) :
     IsLeast {m : ℕ | ∃ c : A2BCircuit k, LowMasks c ∧ IsPINIB2A c ∧ c.size = m} 7 := by
   obtain ⟨c,hm,hc,he⟩ := (isLeast_size_isPINI_b2a_xorMasks hk).1

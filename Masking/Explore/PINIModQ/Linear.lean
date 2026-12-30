@@ -71,7 +71,7 @@ theorem close_val (a : Pin c f) (b : Pin c g) (x : Input k) (r : Words 1 k) :
 /-- Close the program at the two low output words. -/
 def Pair.circuit (a : Pair k q n) : Rec.Circuit 2 k := close a.first a.last
 
-/-- Both low output words are independently simulatable without inputs. -/
+/-- Each single low output word is simulatable without inputs. -/
 theorem Pair.sni (a : Pair k q n) :
     IsSNI (a.circuit.toGadget (wordInterp k)) 1 :=
   close_sni _ _ (hidden _) (hidden _)

@@ -9,8 +9,9 @@ public import Masking.Explore.PINILimits.Words
 /-!
 # Counting ports in the output cones
 
-Assign a representative port to every wire. At a binary gate store
-one bit, the XOR of the two representative colors. If two colorings
+Assign a source label to every wire. A constant uses the base label
+even though its support is empty. A binary gate keeps the first
+argument's label and records the XOR of the two label colors. If two colorings
 have the same stored bits, agreement on a representative implies
 agreement on every port supporting the wire.
 -/

@@ -7,7 +7,10 @@ module
 public import Masking.Explore.PINIMixed.RegisterCover
 
 /-!
-# At least one register per share
+# At least one register per share for nontrivial conversions
+
+The conversion bounds use n,k ≥ 2, correct decoding, matching marks
+and robust PINI for the circuit's own glitch extension at positive order.
 
 If all register values ignore an index j on each fixed tape, changing
 that share can affect only output j. Couple its entire cone for a change
@@ -66,7 +69,9 @@ private theorem transfer (hp : IsRobustPINI (gadget c) c.glitchExt 1) (j : Fin n
       exact eq
   · exact (hx a (marked c hw)).symm.trans (eq.trans (hy a (marked c hw)))
 
-/-- Fewer registers than shares force the same exchange identity at every output. -/
+/-- For nontrivial words, matching marks and order-one robust PINI on the
+actual cones, fewer registers than n ≥ 2 shares force the same two tapes
+to give the rectangle identity at every output. -/
 theorem rectangle (hm : c.isReg = isRegGate c.program) (hn : 2 ≤ n) (h : c.regCount < n)
     (hp : IsRobustPINI (gadget c) c.glitchExt 1)
     (op : BitVec k → BitVec k → BitVec k) (comm : ∀ a b, op a b = op b a) :
@@ -109,7 +114,8 @@ theorem rectangle (hm : c.isReg = isRegGate c.program) (hn : 2 ≤ n) (h : c.reg
 end RegisterCover
 open RegisterCover
 
-/-- A correct registered B2A at any positive robust PINI order needs at least n registers. -/
+/-- For n,k ≥ 2, correct B2A with matching marks and robust PINI for
+`c.glitchExt` at t ≥ 1 needs at least n registers. -/
 theorem le_regCount_of_isRobustPINI_b2a
     (hm : c.isReg = isRegGate c.program) (hn : 2 ≤ n) (hk : 2 ≤ k) (ht : 1 ≤ t)
     (hi : Implements (gadget c) (xorEncoding n k) (addEncoding n (BitVec k)) (fun s => s))
@@ -124,7 +130,8 @@ theorem le_regCount_of_isRobustPINI_b2a
   rw [Finset.sum_add_distrib,Finset.sum_add_distrib,hd,hd,hd,hd] at he
   exact one_add_one_ne_zero hk (by simpa using he.symm)
 
-/-- A correct registered A2B at any positive robust PINI order needs at least n registers. -/
+/-- For n,k ≥ 2, correct A2B with matching marks and robust PINI for
+`c.glitchExt` at t ≥ 1 needs at least n registers. -/
 theorem le_regCount_of_isRobustPINI_a2b
     (hm : c.isReg = isRegGate c.program) (hn : 2 ≤ n) (hk : 2 ≤ k) (ht : 1 ≤ t)
     (hi : Implements (gadget c) (addEncoding n (BitVec k)) (xorEncoding n k) (fun s => s))
@@ -139,7 +146,8 @@ theorem le_regCount_of_isRobustPINI_a2b
   rw [xorSum_xor,xorSum_xor,hd,hd,hd,hd] at he
   exact one_add_one_ne_zero hk (by simpa using he)
 
-/-- At least one register stage is necessary in either direction. -/
+/-- For n,k ≥ 2, correctness in either direction, matching marks and
+robust PINI for `c.glitchExt` at t ≥ 1 imply at least one register stage. -/
 theorem one_le_depth_of_isRobustPINI
     (hm : c.isReg = isRegGate c.program) (hn : 2 ≤ n) (hk : 2 ≤ k) (ht : 1 ≤ t)
     (hi : Implements (gadget c) (xorEncoding n k) (addEncoding n (BitVec k)) (fun s => s) ∨

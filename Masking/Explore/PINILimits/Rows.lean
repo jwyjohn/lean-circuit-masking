@@ -346,8 +346,9 @@ private theorem questions_many (p : Program (wordSignature k) n g)
           exact fun j => es j a a' b fun f hf =>
             he f (Finset.mem_biUnion.mpr ⟨j,Finset.mem_univ _,hf⟩)
 
-/-- A single bit of either output needs at most one arithmetic row per
-leaf of its expression in binary bitwise gates. -/
+/-- In a correct A2B with budget B, each leaf of the binary bitwise
+expression uses at most max 1 B questions. An arithmetic bit has at most
+2^B distinct rows. The final decoding XOR adds one level. -/
 theorem width_le_bitwise_of_budget {B : ℕ} (c : A2BCircuit k) (h : HasRowBudget c B)
     (hc : Implements (c.toGadget (wordInterp k)) (addEncoding 2 (BitVec k)) (xorEncoding 2 k)
       fun s => s) : k ≤ max 1 B * 2 ^ (c.countOps bitwisePair + 1) := by
@@ -412,8 +413,8 @@ theorem two_clog_le_of_budget {B : ℕ} (c : A2BCircuit k) (h : HasRowBudget c B
     count_three c.program
   omega
 
-/-- A circuit with at most g gates needs at least k divided by
-`2 ^ ((g + 1) / 2)` questions for some arithmetic bit when this quotient exceeds one. -/
+/-- A correct two-share A2B with at most g gates and row budget B has
+width at most `max 1 B * 2 ^ ((g + 1) / 2)`. -/
 theorem width_le_of_gate_limit {B g : ℕ} (c : A2BCircuit k) (h : HasRowBudget c B)
     (hc : Implements (c.toGadget (wordInterp k)) (addEncoding 2 (BitVec k)) (xorEncoding 2 k)
       fun s => s) (hg : c.size ≤ g) : k ≤ max 1 B * 2 ^ ((g + 1) / 2) := by

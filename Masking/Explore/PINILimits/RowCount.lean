@@ -11,8 +11,9 @@ public import Masking.Explore.PINILimits.ThirteenRows
 # Distinct rows of one arithmetic bit
 
 A row gives the bit for all second shares at a fixed first share.
-For a fixed gate limit, some arithmetic bit must have exponentially many
-distinct rows. The bit can depend on the choice of tape.
+For a correct two-share A2B with at most g gates, width above
+`max 1 B * 2 ^ ((g + 1) / 2)` forces more than 2^B distinct rows
+at an arithmetic bit. The bit can depend on the choice of tape.
 -/
 
 @[expose] public section
@@ -104,8 +105,9 @@ theorem two_questions_strict :
   ⟨fun h => h.rows.mono (by decide), thirteen_isPINIA2B, (thirteen_budget_iff 2).mpr le_rfl,
     fun h => (by decide : ¬ 2 ≤ 1) ((thirteen_budget_iff 1).mp h.rows)⟩
 
-/-- Each correct circuit with a fixed gate limit needs exponentially many
-rows at some arithmetic bit for every choice of tape as a function of the second share. -/
+/-- A correct two-share A2B at width above `max 1 B * 2 ^ ((g + 1) / 2)`
+with at most g gates needs more than 2^B rows at some arithmetic bit
+for every choice of tape as a function of the second share. -/
 theorem many_rows_of_gate_limit (c : A2BCircuit k)
     (hc : Implements (c.toGadget (wordInterp k)) (addEncoding 2 (BitVec k)) (xorEncoding 2 k)
       fun s => s) (hg : c.size ≤ g) (hw : max 1 B * 2 ^ ((g + 1) / 2) < k)

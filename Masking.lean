@@ -383,6 +383,24 @@ public import Masking.Explore.PINIModQ.FullChoice
 public import Masking.Explore.PINIModQ.FullRails
 public import Masking.Explore.PINIModQ.FullProgram
 public import Masking.Explore.PINIModQ.Small
+public import Masking.Explore.PINIModQ.RegisteredReverse
+public import Masking.Explore.PINIModQ.ReverseLaw
+public import Masking.Explore.PINIModQ.ReverseCosts
+public import Masking.Explore.PINIModQ.RegisteredTrips
+public import Masking.Explore.PINIModQ.Reciprocal
+public import Masking.Explore.PINIModQ.Scale
+public import Masking.Explore.PINIModQ.Compression
+public import Masking.Explore.PINIModQ.Windows
+public import Masking.Explore.PINIModQ.CompressionPrice
+public import Masking.Explore.PINIModQ.ParallelCuts
+public import Masking.Explore.PINIModQ.CutStage
+public import Masking.Explore.PINIModQ.CsaConversion
+public import Masking.Explore.PINIModQ.CutComparison
+public import Masking.Explore.PINIModQ.RailOperands
+public import Masking.Explore.PINIModQ.TritRows
+public import Masking.Explore.PINIModQ.TritStage
+public import Masking.Explore.PINIModQ.ThreeWords
+public import Masking.Explore.PINIModQ.ReverseRange
 public import Masking.Explore.PINILimits.Gates
 public import Masking.Explore.PINILimits.TwoBits
 public import Masking.Explore.PINILimits.ThreeBits
@@ -437,6 +455,7 @@ public import Masking.Explore.PINILimits.PrefixGates
 public import Masking.Explore.PINILimits.GateIntervals
 public import Masking.Explore.PINILimits.GateRatios
 public import Masking.Explore.PINILimits.OneCount
+public import Masking.Explore.PINILimits.Active
 public import Masking.Explore.PINILimits.RowCount
 public import Masking.Explore.PINILimits.FifthCarry
 public import Masking.Explore.PINILimits.TailCounts
@@ -450,6 +469,11 @@ public import Masking.Explore.PINILimits.Columns
 public import Masking.Explore.PINILimits.PrefixTape
 public import Masking.Explore.PINILimits.DirectWords
 public import Masking.Explore.PINILimits.Triangular
+public import Masking.Explore.PINILimits.Extension
+public import Masking.Explore.PINILimits.PrefixTrees
+public import Masking.Explore.PINILimits.Patterns
+public import Masking.Explore.PINILimits.PairProduct
+public import Masking.Explore.PINILimits.StrongThirteen
 public import Masking.Explore.PINIMixed.Joined
 public import Masking.Explore.PINIMixed.DirectRounds
 public import Masking.Explore.PINIMixed.TwoCosts
@@ -658,6 +682,29 @@ public import Masking.Explore.PINIMixed.PairViews
 public import Masking.Explore.PINIMixed.PairStage
 public import Masking.Explore.PINIMixed.JointThree
 public import Masking.Explore.PINIMixed.MessageOrder
+public import Masking.Explore.PINIMixed.SumRows
+public import Masking.Explore.PINIMixed.RobustCsaSum
+public import Masking.Explore.PINIMixed.SumBounds
+public import Masking.Explore.PINIMixed.SumComparison
+public import Masking.Explore.PINIMixed.SumPaths
+public import Masking.Explore.PINIMixed.SumPathCosts
+public import Masking.Explore.PINIMixed.ArithmeticTotal
+public import Masking.Explore.PINIMixed.OneLayerProduct
+public import Masking.Explore.PINIMixed.OneLayerViews
+public import Masking.Explore.PINIMixed.OneLayerLookup
+public import Masking.Explore.PINIMixed.OneLayerSend
+public import Masking.Explore.PINIMixed.OneLayerStage
+public import Masking.Explore.PINIMixed.OneLayerTable
+public import Masking.Explore.PINIMixed.OneLayerConversion
+public import Masking.Explore.PINIMixed.OneLayerPrice
+public import Masking.Explore.PINIMixed.CyclicRows
+public import Masking.Explore.PINIMixed.CyclicThree
+public import Masking.Explore.PINIMixed.PrefixRegisters
+public import Masking.Explore.PINIMixed.PermutationAddress
+public import Masking.Explore.PINIMixed.ErasedCsa
+public import Masking.Explore.PINIMixed.ErasedWords
+public import Masking.Explore.PINIMixed.ErasedGates
+public import Masking.Explore.PINIMixed.SumBaselines
 
 /-!
 # Masking

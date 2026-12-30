@@ -215,4 +215,12 @@ theorem decode (d : Bool) (x : Fin 3 → BitVec 4) (r : Tape (BitVec 2)) :
   · exact cycle false x r
   · exact (cycle true x r).symm
 
+/-- All three corrections leave the low bit of the input word unchanged. -/
+theorem result_low (d : Bool) (x : Fin 3 → BitVec 4) (r : Tape (BitVec 2)) (i : Fin 3) :
+    (result d i x r).getLsbD 0 = (x i).getLsbD 0 := by
+  have p : ∀ (a : BitVec 4) (l h t : Bool),
+      (applyBits a l h t).getLsbD 0 = a.getLsbD 0 := by decide
+  rw [output_form]
+  exact p _ _ _ _
+
 end Masking.PINILimits.Overflow

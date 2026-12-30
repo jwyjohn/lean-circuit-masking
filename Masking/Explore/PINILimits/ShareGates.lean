@@ -80,7 +80,9 @@ theorem parity (hk : 2 ≤ k) (he : EvenInvariant fun t (i : Fin n) => y c t i.s
       exact (count_eq_zero_iff f (f 0)).mp (hc.symm.trans z) 0 rfl)
   exact ⟨h.1,(word_rounding (by omega) n _).mp h.2⟩
 
-/-- Full-order SNI forces at least n live words at every positive width. -/
+/-- A correct full-order SNI identity conversion needs n live words at positive
+width when the input decoder is onto and the output decoder fixes a missing share.
+The security and correctness hypotheses are part of the statement. -/
 theorem uniform (hk : 1 ≤ k) (hi : I.IsSurjective) (ho : FixesShare O)
     (hc : Implements (c.toGadget (wordInterp k)) I O fun s => s)
     (hs : IsSNI (c.toGadget (wordInterp k)) n) :
@@ -103,8 +105,9 @@ theorem uniform (hk : 1 ≤ k) (hi : I.IsSurjective) (ho : FixesShare O)
       simpa [f,v] using congrFun (not_not.mp ht) ⟨i.succ,i.succ_ne_zero⟩)
   exact ⟨h.1,Nat.le_of_mul_le_mul_left h.2 hk⟩
 
-/-- For any surjective input encoding with both decoders fixing a missing
-share, full-order SNI needs two binary gates per share after the first. -/
+/-- For a well-formed correct identity conversion at positive width, assume
+a surjective input encoding and both decoders fixing a missing share.
+Full-order SNI needs two binary gates per share after the first. -/
 theorem strong (hk : 1 ≤ k) (hi : I.IsSurjective) (fi : FixesShare I) (fo : FixesShare O)
     (hw : c.WellFormed) (hc : Implements (c.toGadget (wordInterp k)) I O fun s => s)
     (hs : IsSNI (c.toGadget (wordInterp k)) n) :
@@ -117,7 +120,8 @@ end PortCount
 
 open PortCount
 
-/-- Full-order PINI forces a linear number of binary gates for A2B. -/
+/-- A well-formed correct full-order PINI A2B at width at least two
+needs at least n + (n - n/k) binary gates. -/
 theorem binary_le_of_isPINI_a2b (hk : 2 ≤ k) (hw : c.WellFormed)
     (hc : Implements (c.toGadget (wordInterp k)) (addEncoding (n+1) (BitVec k))
       (xorEncoding (n+1) k) fun s => s) (hs : IsPINI (c.toGadget (wordInterp k)) n) :
@@ -127,7 +131,8 @@ theorem binary_le_of_isPINI_a2b (hk : 2 ≤ k) (hw : c.WellFormed)
     (connected c (by omega) (addEncoding_fixesShare _ (BitVec k))
       (xorEncoding_fixesShare _ _) hw hc hv)
 
-/-- Full-order PINI forces a linear number of binary gates for B2A. -/
+/-- A well-formed correct full-order PINI B2A at width at least two
+needs at least n + (n - n/k) binary gates. -/
 theorem binary_le_of_isPINI_b2a (hk : 2 ≤ k) (hw : c.WellFormed)
     (hc : Implements (c.toGadget (wordInterp k)) (xorEncoding (n+1) k)
       (addEncoding (n+1) (BitVec k)) fun s => s) (hs : IsPINI (c.toGadget (wordInterp k)) n) :
@@ -137,14 +142,14 @@ theorem binary_le_of_isPINI_b2a (hk : 2 ≤ k) (hw : c.WellFormed)
     (connected c (by omega) (xorEncoding_fixesShare _ _)
       (addEncoding_fixesShare _ (BitVec k)) hw hc hv)
 
-/-- Full-order PINI gate lower bound for A2B in the whole word signature. -/
+/-- Full-order PINI gate bound for a correct A2B at width at least two. -/
 theorem le_size_of_isPINI_a2b (hk : 2 ≤ k) (hw : c.WellFormed)
     (hc : Implements (c.toGadget (wordInterp k)) (addEncoding (n+1) (BitVec k))
       (xorEncoding (n+1) k) fun s => s) (hs : IsPINI (c.toGadget (wordInterp k)) n) :
     n + (n - n/k) ≤ c.size :=
   (binary_le_of_isPINI_a2b c hk hw hc hs).trans (c.countOps_le_size _)
 
-/-- Full-order PINI gate lower bound for B2A in the whole word signature. -/
+/-- Full-order PINI gate bound for a correct B2A at width at least two. -/
 theorem le_size_of_isPINI_b2a (hk : 2 ≤ k) (hw : c.WellFormed)
     (hc : Implements (c.toGadget (wordInterp k)) (xorEncoding (n+1) k)
       (addEncoding (n+1) (BitVec k)) fun s => s) (hs : IsPINI (c.toGadget (wordInterp k)) n) :

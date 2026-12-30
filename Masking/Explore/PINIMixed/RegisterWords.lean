@@ -48,7 +48,8 @@ private theorem interval {S : Set ℕ} {u v l : ℕ} (hu : u ∈ S) (hv : v ∈ 
   exact ⟨Nat.find hs,⟨Nat.find_spec hs,fun _ hx => Nat.find_min' hs hx⟩,
     h _ (Nat.find_spec hs),le_min (Nat.find_min' hs hu) (Nat.find_min' hs hv)⟩
 
-/-- The least registered A2B tape lies between the full-order lower bound and both tree costs. -/
+/-- The least registered A2B tape lies between the full-order lower bound and both tree costs.
+At width two with n+1 ≥ 2, `pairTwo` also gives the upper bound (n+1)*n/2. -/
 theorem a2b_word_interval (n : ℕ) (hk : 1 ≤ k) :
     ∃ w, IsLeast (registeredWords n k (addEncoding (n+1) (BitVec k)) (xorEncoding (n+1) k)) w ∧
       n - n/k ≤ w ∧ w ≤ min (intervalWords (n+1) k) (csaWords (n+1) k) := by
@@ -59,7 +60,8 @@ theorem a2b_word_interval (n : ℕ) (hk : 1 ≤ k) :
   rintro _ ⟨c,_,_,hi,hp,rfl⟩
   exact blocks_le_randCount_of_isRobustPINI (by omega) (by simp) hk c (.inr hi) hp
 
-/-- The least registered B2A tape satisfies the same lower bound and both B2A upper bounds. -/
+/-- The least registered B2A tape satisfies the same lower bound and both B2A upper bounds.
+At width two with n+1 ≥ 2, `pairTwo` also gives the upper bound (n+1)*n/2. -/
 theorem b2a_word_interval (n : ℕ) (hk : 1 ≤ k) :
     ∃ w, IsLeast (registeredWords n k (xorEncoding (n+1) k) (addEncoding (n+1) (BitVec k))) w ∧
       n - n/k ≤ w ∧ w ≤ min (intervalMaskWords (n+1) k) (csaMaskWords (n+1) k) := by
