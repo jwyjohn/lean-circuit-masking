@@ -79,7 +79,8 @@ end Pipeline.Table.Exchange
 
 open Pipeline.Table.Exchange
 
-/-- Two registers are necessary and sufficient for four-bit B2A at positive order. -/
+/-- In registeredCosts for two shares at positive order, four-bit B2A
+requires exactly two registers. -/
 theorem isLeast_regCount_isRobustPINI_b2a_four (t : ℕ) (ht : 1 ≤ t) :
     IsLeast (registeredCosts 4 t (xorEncoding 2 4) (addEncoding 2 (BitVec 4)) (·.regCount))
       2 := by

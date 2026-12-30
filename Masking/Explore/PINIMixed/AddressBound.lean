@@ -13,6 +13,8 @@ import Masking.Security.Folklore.XorSum
 Adding half the modulus minus one tests whether a low address is
 nonzero. Moving the address zero to each nonzero low address in turn
 forces all high-bit patterns on those addresses.
+With b = y XOR r, the only views are L(x,p,b) and R(y,r,S(x,r,p)).
+For fixed x and r, S permutes the pad p.
 -/
 
 @[expose] public section
@@ -124,8 +126,8 @@ theorem a2b_pad_lower {A : Type} [Fintype A] [Nonempty A] (hk : 1 ≤ k)
   rw [cancel,hq,BitVec.msb_xor,zero_add,hr] at h₃
   exact logic _ _ _ _ _ _ h₀ h₁ h₂ h₃
 
-/-- For a message stored in m word registers the capacity must reach
-half the address space minus one, in bits. -/
+/-- For these exchange views the first message in m word registers needs
+at least half the address space minus one bits. -/
 theorem a2b_registers_lower {m : ℕ} (hk : 1 ≤ k)
     (S : BitVec k → BitVec k → (Fin m → BitVec k) → Fin m → BitVec k)
     (L : BitVec k → (Fin m → BitVec k) → BitVec k → BitVec k)
@@ -137,7 +139,7 @@ theorem a2b_registers_lower {m : ℕ} (hk : 1 ≤ k)
   rw [Fintype.card_fun,Fintype.card_fin,PINILimits.card_word,← pow_mul] at hc
   exact (Nat.pow_le_pow_iff_right (by decide : 1 < 2)).mp hc
 
-/-- A word pad and an XOR address can implement A2B only through width three. -/
+/-- For these exchange views a one-word pad permits A2B only through width three. -/
 theorem not_implements_a2b (E : Exchange k) (hk : 4 ≤ k) :
     ¬ Implements (E.layout.circuit.toGadget (regInterp (wordInterp k)))
       (addEncoding 2 (BitVec k)) (xorEncoding 2 k) (fun s => s) := by

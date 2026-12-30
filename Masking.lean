@@ -489,6 +489,22 @@ public import Masking.Explore.PINIMixed.MaskDirect
 public import Masking.Explore.PINIMixed.ShareRatios
 public import Masking.Explore.PINIMixed.WidthRatios
 public import Masking.Explore.PINIMixed.StageFacts
+public import Masking.Explore.PINIMixed.CarrySave
+public import Masking.Explore.PINIMixed.CarryMerge
+public import Masking.Explore.PINIMixed.CarryTree
+public import Masking.Explore.PINIMixed.RobustCsaA2B
+public import Masking.Explore.PINIMixed.CarryBounds
+public import Masking.Explore.PINIMixed.CarryComparison
+public import Masking.Explore.PINIMixed.RobustCsaB2A
+public import Masking.Explore.PINIMixed.CarryMaskBounds
+public import Masking.Explore.PINIMixed.CarryMaskComparison
+public import Masking.Explore.PINIMixed.RegisterCover
+public import Masking.Explore.PINIMixed.RegisterLower
+public import Masking.Explore.PINIMixed.RegisterWords
+public import Masking.Explore.PINIMixed.PairViews
+public import Masking.Explore.PINIMixed.PairStage
+public import Masking.Explore.PINIMixed.JointThree
+public import Masking.Explore.PINIMixed.MessageOrder
 
 /-!
 # Masking
