@@ -27,10 +27,22 @@ noncomputable def residueSubEquiv (q : ℕ) [NeZero q] (s : ZMod q) : Fin q ≃ 
 
 theorem residueSubEquiv_spec (q : ℕ) [NeZero q] (s : ZMod q) (r : Fin q) :
     ((residueSubEquiv q s r).val : ZMod q) = s - (r.val : ZMod q) := by
-  change (↑((residueSubEquiv q s r).val) : ZMod q) = s - (r.val : ZMod q)
-  rw [ZMod.natCast_zmod_val]
-  change (residueFinEquiv q) (residueSubEquiv q s r) = s - (r.val : ZMod q)
+  have hfin (a : Fin q) : (residueFinEquiv q) a = (a.val : ZMod q) := by
+    cases q with
+    | zero => exact (NeZero.ne 0 rfl).elim
+    | succ q =>
+      change ((RingEquiv.refl (Fin (q + 1))).toEquiv a : ZMod (q + 1)) =
+        (a.val : ZMod (q + 1))
+      change (a : ZMod (q + 1)) = (a.val : ZMod (q + 1))
+      apply Fin.ext
+      change a.val = a.val % (q + 1)
+      exact (Nat.mod_eq_of_lt a.isLt).symm
+  have hleft : ((residueSubEquiv q s r).val : ZMod q) =
+      (residueFinEquiv q) (residueSubEquiv q s r) := by
+    exact (hfin _).symm
+  rw [hleft]
   simp [residueSubEquiv, Equiv.trans_apply, sub_eq_add_neg]
+  exact hfin r
 
 noncomputable def oneResidueB2AQ (k q : ℕ) [NeZero q] :
     Gadget (Fin 1) (Fin 1) 2 2 (BitVec k) (Fin 1 → Fin q) (Fin 2) where
@@ -56,22 +68,21 @@ theorem oneResidueB2AQ_converts (k q : ℕ) [NeZero q] (hk : q ≤ 2 ^ k) :
     by_cases h : j = 0
     · subst j
       simp only [if_pos, BitVec.toNat_ofNat]
-      have hv : (residueSubEquiv q _ (r 0)).val < 2 ^ k :=
-        (residueSubEquiv q _ (r 0)).isLt.trans_le hk
+      have hv : (residueSubEquiv q ((xorSum (x 0)).toNat : ZMod q) (r 0)).val < 2 ^ k :=
+        (residueSubEquiv q ((xorSum (x 0)).toNat : ZMod q) (r 0)).isLt.trans_le hk
       rw [Nat.mod_eq_of_lt hv]
-      exact (residueSubEquiv q _ (r 0)).isLt
+      exact (residueSubEquiv q ((xorSum (x 0)).toNat : ZMod q) (r 0)).isLt
     · simp only [if_neg h, BitVec.toNat_ofNat]
       have hv : (r 0).val < 2 ^ k := (r 0).isLt.trans_le hk
       rw [Nat.mod_eq_of_lt hv]
       exact (r 0).isLt
-  · change (↑(BitVec.ofNat k
-      (residueSubEquiv q ((xorSum (x 0)).toNat : ZMod q) (r 0)).val).toNat : ZMod q) +
-      ↑(BitVec.ofNat k (r 0).val).toNat = ↑(xorSum (x 0)).toNat
+  · rw [Fin.sum_univ_two]
+    simp [Gadget.output, oneResidueB2AQ]
     have hv : (residueSubEquiv q ((xorSum (x 0)).toNat : ZMod q) (r 0)).val < 2 ^ k :=
-      (residueSubEquiv q _ (r 0)).isLt.trans_le hk
+      (residueSubEquiv q ((xorSum (x 0)).toNat : ZMod q) (r 0)).isLt.trans_le hk
     have hr : (r 0).val < 2 ^ k := (r 0).isLt.trans_le hk
-    simp only [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hv, Nat.mod_eq_of_lt hr]
-    rw [← Nat.cast_add, ZMod.natCast_mod, residueSubEquiv_spec]
+    simp only [Nat.mod_eq_of_lt hv, Nat.mod_eq_of_lt hr]
+    rw [residueSubEquiv_spec q ((xorSum (x 0)).toNat : ZMod q) (r 0)]
     abel
 
 private theorem oneResidueB2AQ_wire_sim (k q : ℕ) [NeZero q]
@@ -86,22 +97,21 @@ private theorem oneResidueB2AQ_wire_sim (k q : ℕ) [NeZero q]
       (fun r : Fin 1 → Fin q =>
         BitVec.ofNat k
           (residueSubEquiv q ((xorSum (y 0)).toNat : ZMod q) (r 0)).val)
-    let s := (xorSum (x 0)).toNat : ZMod q
-    let s' := (xorSum (y 0)).toNat : ZMod q
-    let e := (residueSubEquiv q s').symm.trans (residueSubEquiv q s)
+    let s : ZMod q := (xorSum (x 0)).toNat
+    let s' : ZMod q := (xorSum (y 0)).toNat
+    let e : Fin q ≃ Fin q := (residueSubEquiv q s).trans (residueSubEquiv q s').symm
     apply sameDist_of_equiv (Equiv.piCongrRight (fun _ => e))
     intro r
     change BitVec.ofNat k (residueSubEquiv q s' (e (r 0))).val =
       BitVec.ofNat k (residueSubEquiv q s (r 0)).val
-    simp [e]
-  · have hx : (oneResidueB2AQ k q).wire j x = fun _ => BitVec.ofNat k 0 := by
+    simp [e, Equiv.trans_apply]
+  · have hx : (oneResidueB2AQ k q).wire j x = fun r => BitVec.ofNat k (r 0).val := by
       funext r
       simp [oneResidueB2AQ, h]
-    have hy : (oneResidueB2AQ k q).wire j y = fun _ => BitVec.ofNat k 0 := by
+    have hy : (oneResidueB2AQ k q).wire j y = fun r => BitVec.ofNat k (r 0).val := by
       funext r
       simp [oneResidueB2AQ, h]
     rw [hx, hy]
-    exact SameDist.refl _
 
 theorem oneResidueB2AQ_isPINI (k q : ℕ) [NeZero q] :
     IsPINI (oneResidueB2AQ k q) 1 := by
@@ -156,7 +166,7 @@ theorem oneResidueB2AQ_minimum (k q : ℕ) [NeZero q] (hq : 2 < q) (hk : q ≤ 2
     have : r = 0 := by omega
     subst r
     have hd' : q ∣ 2 := by simpa [R] using hd
-    rcases hd' with ⟨d, hd'⟩
+    have hqle : q ≤ 2 := Nat.le_of_dvd (by omega) hd'
     omega
 
 end Masking.PINIModQ
