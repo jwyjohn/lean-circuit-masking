@@ -1536,4 +1536,409 @@ theorem Uses.Net.five (hk : 3 ≤ k) {S U : Multiset (Uses.V k m)}
   · exact .inr fun _ _ t _ => ⟨t,rfl⟩
   · exact .inl fun _ _ t _ => ⟨t,rfl⟩
 
+/-! ## Constants as free sources -/
+
+/-- Count all binary operations, complement, negation and shifts
+by a positive distance strictly below the word width. -/
+def activeOp : WordOp k → Bool
+  | .const _ => false
+  | .shr j | .shl j => decide (0 < j ∧ j < k)
+  | _ => true
+
+private def Free (P : Val k m → Prop) (x : Val k m) :=
+  P x ∨ ∃ c, x = fun _ _ _ => c
+
+private theorem Free.map {P Q : Val k m → Prop} (h : Free P f) (hi : ∀ x, P x → Q x) :
+    Free Q f := h.imp_left (hi f)
+
+private theorem Free.single {P : Val k m → Prop} (h : Free P f)
+    (hi : ∀ x, P x → Single x) : Single f := by
+  rcases h with h | ⟨c,rfl⟩
+  · exact hi _ h
+  · exact .inl fun _ _ _ => rfl
+
+private theorem free_step {P : Val k m → Prop} (h : Step (Free P) f) :
+    Step P f ∨ ∃ x c o, P x ∧ f = combine o (fun _ _ _ => c) x := by
+  have aux (o : Bin) (c : BitVec k) {x} (hx : Free P x) :
+      Step P (combine o (fun _ _ _ => c) x) ∨
+        ∃ y b p, P y ∧ combine o (fun _ _ _ => c) x = combine p (fun _ _ _ => b) y := by
+    rcases hx with hx | ⟨u,rfl⟩
+    · exact .inr ⟨x,c,o,hx,rfl⟩
+    · exact .inl (.const _)
+  cases h with
+  | const => exact .inl (.const _)
+  | binary o hx hy =>
+    rcases hx with hx | ⟨c,rfl⟩
+    · rcases hy with hy | ⟨c,rfl⟩
+      · exact .inl (.binary o hx hy)
+      · rw [combine_rev]
+        exact aux _ _ (.inl hx)
+    · exact aux _ _ hy
+  | copy hx | neg hx | inv hx | shl _ hx | shr _ hx =>
+    rcases hx with hx | ⟨c,rfl⟩
+    · left
+      first | exact .copy hx | exact .neg hx | exact .inv hx | exact .shl _ hx | exact .shr _ hx
+    · exact .inl (.const _)
+
+private theorem free_first (h : Step (Free Raw) f) (hs : Safe f) : First f := by
+  rcases free_step h with h | ⟨x,c,o,hx,rfl⟩
+  · exact first_step h hs
+  left
+  rcases hx.simple with ⟨hd,hl⟩ | ⟨hl,hr⟩
+  · exact .inl ⟨fun a b r => congrArg (run o c) (hd a b r),hl.unary (run o c)⟩
+  · exact .inr ⟨fun a b r => congrArg (run o c) (hl a b r),
+      fun a b r => congrArg (run o c) (hr a b r)⟩
+
+private theorem free_last (hk : 3 ≤ k) {P : Val k m → Prop} (hb : Blocked d P)
+    (hz : ∀ x, P x → x 0 0 0 = 0) : Blocked d (Free P) := by
+  intro u w hu hw h
+  rcases hw with hw | ⟨c,rfl⟩
+  · rcases free_step hu with hu | ⟨x,c,o,hx,rfl⟩
+    · exact hb hu hw h
+    have e := h.correct 0 0 0
+    have ez : run o c 0 = 0 := by
+      unfold combine at e
+      rw [hz _ hx,hz _ hw] at e
+      cases d <;> simpa [join] using e
+    have step : Step P (combine o (fun _ _ _ => c) x) := by
+      unfold combine
+      fin_cases o
+      · simp [run] at ez
+        simpa [run,ez] using (Step.copy hx)
+      · obtain ⟨a,b,r,he⟩ := h.symm.range (BitVec.allOnes k)
+        have ec : c = BitVec.allOnes k := by
+          change c &&& x a b r = _ at he
+          rw [← BitVec.and_allOnes (x := c),← he,← BitVec.and_assoc,BitVec.and_self]
+        simpa [run,ec] using (Step.copy hx)
+      · simp [run] at ez
+        simpa [run,ez] using (Step.copy hx)
+      · simp [run] at ez
+        simpa [run,ez] using (Step.copy hx)
+      · simp [run] at ez
+        simpa [run,ez] using (Step.neg hx)
+      · simp [run] at ez
+        simpa [run,ez] using (Step.copy hx)
+    exact hb step hw h
+  · exact h.symm.random (by omega) (fun _ _ _ => rfl)
+
+private theorem free_both (hk : 3 ≤ k) (d : Bool) (p q : Bin) (i j : Fin m) :
+    TwoLeft (k := k) d (Free (Both p q i j)) := by
+  have single (z) (h : Free (Both (k := k) p q i j) z) := h.single (fun _ h => h.single)
+  intro z hz hs
+  rcases free_step hz with hz | ⟨x,c,o,hx,rfl⟩
+  · rcases mixed_form hz hs with he | ⟨t,o,rfl⟩
+    · exact two_single hk d single he
+    apply (free_last hk (both_blocked hk d p q i j t o hs) ?_).mono
+    · rintro _ ((h | h) | rfl)
+      · exact .inl (.inl h)
+      · exact .inr h
+      · exact .inl (.inr rfl)
+    · have zero (o : Bin) : run o (0 : BitVec k) 0 = 0 := by fin_cases o <;> simp [run]
+      rintro _ (((rfl | rfl | ⟨l,rfl⟩) | rfl | rfl) | rfl)
+      · rfl
+      · rfl
+      · rfl
+      · exact zero p
+      · exact zero q
+      · change Parallel.mix t o 0 0 (run p 0 0) (run q 0 0) = (0 : BitVec k)
+        rw [zero,zero]
+        fin_cases t <;> exact zero o
+  · exact two_single hk d single (hx.single.unary (run o c))
+
+private theorem free_chain (hk : 3 ≤ k) (d : Bool) (p o : Bin) (i : Fin m)
+    (hs : Safe (combine o (Mask (k := k) p i) secondInput)) :
+    TwoLeft d (Extend (Extend (Free Raw) (Mask p i))
+      (combine o (Mask (k := k) p i) secondInput)) := by
+  obtain ⟨q,hq⟩ := inverse_mask (k := k) p (safe_chain (by omega) p o i hs)
+  let e : Change k m m := fun a _ r => Function.update r i (run q a (r i))
+  have he : Covers e := by
+    intro a b r
+    exact ⟨Function.update r i (run p a (r i)), by simp [e,(hq a (r i)).2]⟩
+  have mask : pull e (Mask p i) = fun _ _ r => r i := by
+    funext a b r
+    simp [pull,Mask,e,(hq a (r i)).1]
+  apply (free_both hk d q (rev o) i i).pull he
+  rintro z ((((rfl | rfl | ⟨j,rfl⟩) | ⟨c,rfl⟩) | rfl) | rfl)
+  · exact .inl (.inl (.inl rfl))
+  · exact .inl (.inl (.inr (.inl rfl)))
+  · left
+    by_cases hj : j = i
+    · subst j
+      exact .inr (.inl (by funext a b r; simp [pull,Mask,e]))
+    · exact .inl (.inr (.inr ⟨j,by funext a b r; simp [pull,e,hj]⟩))
+  · exact .inr ⟨c,rfl⟩
+  · exact .inl (.inl (.inr (.inr ⟨i,mask⟩)))
+  · refine .inl (.inr (.inr ?_))
+    funext a b r
+    change run o (pull e (Mask p i) a b r) b = run (rev o) b (r i)
+    rw [mask,run_rev]
+
+private theorem free_flip (h : Free Raw f) : Free Raw (flip f) := by
+  rcases h with h | ⟨c,rfl⟩
+  · exact .inl h.flipArgs
+  · exact .inr ⟨c,rfl⟩
+
+private theorem free_early (h : Free Raw f) : Fixed f ∨ f = secondInput := by
+  rcases h with h | ⟨c,rfl⟩
+  · exact raw_early h
+  · exact .inl fun _ _ _ => rfl
+
+private theorem free_mask (hk : 3 ≤ k) (d : Bool) (p : Bin) (i : Fin m)
+    (hv : Step (Extend (Free Raw) (Mask p i)) v) (hs : Safe v) :
+    TwoLeft d (Extend (Extend (Free Raw) (Mask p i)) v) := by
+  let P := Extend (Free Raw) (Mask (k := k) p i)
+  let C (z : Val k m) := Safe z → TwoLeft d (Extend P z)
+  have plain {z : Val k m} (h : Plain z) : C z := by
+    intro _
+    apply ready_two hk
+    rcases h with h | h
+    · left
+      rintro _ ((hx | rfl) | rfl)
+      · exact free_early hx
+      · exact .inl fun _ _ _ => rfl
+      · exact .inl h
+    · right
+      rintro _ (((hx | ⟨c,rfl⟩) | rfl) | rfl)
+      · exact raw_basic hx
+      · exact .inr ⟨fun _ _ _ => rfl,fun _ _ _ => rfl⟩
+      · exact .inl (mask_basic p i)
+      · exact .inr h
+  have early (x) (hx : P x) : Fixed x ∨ x = secondInput := by
+    rcases hx with hx | rfl
+    · exact free_early hx
+    · exact .inl fun _ _ _ => rfl
+  have second (o : Bin) (x) (hx : P x) : C (combine o x secondInput) := by
+    rcases hx with ((rfl | rfl | ⟨j,rfl⟩) | ⟨c,rfl⟩) | rfl
+    · intro h
+      exact plain (Simple.plain (.inl ⟨fun _ _ _ => rfl,h.single (fun _ _ _ => rfl)⟩)) h
+    · exact plain (.inr ⟨fun _ _ _ => rfl,fun _ _ _ => rfl⟩)
+    · intro _
+      apply (free_both hk d p (rev o) i j).mono
+      rintro _ ((h | rfl) | rfl)
+      · exact h.map (fun _ h => .inl h)
+      · exact .inl (.inr (.inl rfl))
+      · exact .inl (.inr (.inr (combine_rev o _ _)))
+    · exact plain (.inr ⟨fun _ _ _ => rfl,fun _ _ _ => rfl⟩)
+    · exact fun h => free_chain hk d p o i h
+  revert hs
+  refine hv.casesOp (C := C) ?_ ?_ ?_
+  · exact fun _ => plain (.inl fun _ _ _ => rfl)
+  · intro x hx u
+    rcases early _ hx with h | rfl
+    · exact plain (.inl fun a b r => congrArg u (h a b r))
+    · exact plain (.inr ⟨fun _ _ _ => rfl,fun _ _ _ => rfl⟩)
+  · intro o x y hx hy
+    rcases early _ hy with ey | rfl
+    · rcases early _ hx with ex | rfl
+      · exact plain (.inl fun a b r => congrArg₂ (run o) (ex a b r) (ey a b r))
+      · rw [combine_rev]
+        exact second _ y hy
+    · exact second o x hx
+
+private theorem free_two (hk : 3 ≤ k) (d : Bool) (hf : Step (Free Raw) f) (sf : Safe f)
+    (hv : Step (Extend (Free Raw) f) v) (sv : Safe v) :
+    TwoLeft d (Extend (Extend (Free Raw) f) v) := by
+  have perm {z y : Val k m} (hz : First z) (hy : Step (Free Raw) y) (sy : Safe y)
+      (h : ¬Simple z) : TwoLeft d (Extend (Extend (Free Raw) y) z) := by
+    rcases hz with he | ⟨p,i,rfl⟩ | ⟨p,i,he⟩
+    · exact (h he).elim
+    · apply (free_mask hk d p i (hy.map fun _ h => .inl h) sy).mono
+      rintro _ ((h | rfl) | rfl)
+      · exact .inl (.inl h)
+      · exact .inr rfl
+      · exact .inl (.inr rfl)
+    · apply (free_mask hk d p i (hy.flipArgs fun _ h => .inl (free_flip h))
+        sy.flipArgs).flipArgs
+      rintro _ ((h | rfl) | rfl)
+      · exact .inl (.inl (free_flip h))
+      · exact .inr rfl
+      · exact .inl (.inr he)
+  rcases free_first hf sf with hs | ⟨p,i,rfl⟩ | ⟨p,i,he⟩
+  case inr.inl => exact free_mask hk d p i hv sv
+  case inr.inr =>
+    have hp (x : Val k m) (hx : Extend (Free Raw) f x) :
+        Extend (Free Raw) (Mask p i) (flip x) :=
+      hx.imp free_flip (fun e => (congrArg flip e).trans he)
+    apply (free_mask hk d p i (hv.flipArgs hp) sv.flipArgs).flipArgs
+    exact fun x hx => hx.imp (hp x) (congrArg flip)
+  have base (x) (hx : Extend (Free Raw) f x) : Simple x := by
+    rcases hx with (hx | ⟨c,rfl⟩) | rfl
+    · exact hx.simple
+    · exact .inr ⟨fun _ _ _ => rfl,fun _ _ _ => rfl⟩
+    · exact hs
+  by_cases he : Simple v
+  · have all (x) (hx : Extend (Extend (Free Raw) f) v x) : Simple x :=
+      hx.elim (base x) fun e => e.symm ▸ he
+    intro u hu su
+    exact two_single hk d (fun _ h => (all _ h).single) (simple_step (hu.map all) su)
+  have same {z : Val k m} (h : Fixed f ∧ Fixed z ∨ Fixed (flip f) ∧ Fixed (flip z)) :
+      TwoLeft d (Extend (Extend (Free Raw) f) z) := by
+    let E (x : Val k m) := Fixed x ∨ x = secondInput
+    have solved : TwoLeft d E := ready_two hk d (.inl fun _ h => h)
+    rcases h with ⟨ha,hb⟩ | ⟨ha,hb⟩
+    · apply solved.mono
+      rintro x ((h | rfl) | rfl)
+      · exact free_early h
+      · exact .inl ha
+      · exact .inl hb
+    · apply solved.flipArgs
+      rintro x ((h | rfl) | rfl)
+      · exact free_early (free_flip h)
+      · exact .inl ha
+      · exact .inl hb
+  have newer (o : Bin) (x : Val k m) (hx : Extend (Free Raw) f x)
+      (h : ¬Simple (combine o f x)) (s : Safe (combine o f x)) :
+      TwoLeft d (Extend (Extend (Free Raw) f) (combine o f x)) := by
+    apply same
+    rcases hs with ⟨hd,ha⟩ | ⟨hl,hr⟩
+    · rcases base _ hx with ⟨hd',_⟩ | ⟨hl,hr⟩
+      · have det : Det (combine o f x) :=
+          fun a b r => congrArg₂ (run o) (hd a b r) (hd' a b r)
+        exact (h (.inl ⟨det,s.single det⟩)).elim
+      · rcases ha with ha | ha
+        · exact .inl ⟨ha,fun a b r => congrArg₂ (run o) (ha a b r) (hl a b r)⟩
+        · exact .inr ⟨ha,fun a b r => congrArg₂ (run o) (ha a b r) (hr a b r)⟩
+    · rcases (base _ hx).single with ha | ha
+      · exact .inl ⟨hl,fun a b r => congrArg₂ (run o) (hl a b r) (ha a b r)⟩
+      · exact .inr ⟨hr,fun a b r => congrArg₂ (run o) (hr a b r) (ha a b r)⟩
+  revert he
+  revert sv
+  refine hv.casesOp (C := fun z => Safe z → ¬Simple z →
+    TwoLeft d (Extend (Extend (Free Raw) f) z)) ?_ ?_ ?_
+  · exact fun _ _ h => (h (.inr ⟨fun _ _ _ => rfl,fun _ _ _ => rfl⟩)).elim
+  · intro x hx u _ h
+    exfalso
+    apply h
+    rcases base _ hx with ⟨hd,ha⟩ | ⟨hl,hr⟩
+    · exact .inl ⟨fun a b r => congrArg u (hd a b r),ha.unary u⟩
+    · exact .inr ⟨fun a b r => congrArg u (hl a b r),fun a b r => congrArg u (hr a b r)⟩
+  · intro o x y hx hy s h
+    rcases hx with hx | rfl
+    · rcases hy with hy | rfl
+      · exact perm (free_first (.binary o hx hy) s) hf sf h
+      · rw [combine_rev] at s h ⊢
+        exact newer _ x (.inl hx) h s
+    · exact newer _ _ hy h s
+
+private inductive Active (k m : ℕ) : ℕ → (Val k m → Prop) → Prop
+  | empty : Active k m 0 (Free Raw)
+  | add {g P x} (prev : Active k m g P) (step : Step P x) (safe : Safe x) :
+      Active k m (g+1) (Extend P x)
+
+private theorem Active.base {P} (h : Active k m g P) (x) (hx : Free Raw x) : P x := by
+  induction h with
+  | empty => exact hx
+  | add _ _ _ ih => exact .inl ih
+
+private theorem Active.pad {P} (h : Active k m g P) {t : ℕ} (ht : g ≤ t) :
+    ∃ Q, Active k m t Q ∧ ∀ x, P x → Q x := by
+  induction ht with
+  | refl => exact ⟨P,h,fun _ hx => hx⟩
+  | step _ ih =>
+    obtain ⟨Q,hq,hi⟩ := ih
+    have z := hq.base (fun _ _ _ => 0) (.inr ⟨0,rfl⟩)
+    exact ⟨_,hq.add (.copy z) (.inl fun _ _ r _ => ⟨r,rfl⟩),fun x hx => .inl (hi x hx)⟩
+
+private theorem inactive {P} (hp : Active k m g P) (o : WordOp k) (ho : activeOp o = false)
+    (args : Fin ((wordSignature k).Arity o) → Val k m) (h : ∀ i, P (args i)) :
+    P (fun a b r => wordInterp k o (fun i => args i a b r)) := by
+  have z (c) := hp.base (fun _ _ _ => c) (.inr ⟨c,rfl⟩)
+  cases o <;> simp only [activeOp,decide_eq_false_iff_not,Bool.true_eq_false] at ho
+  · exact z _
+  · rename_i j
+    rcases show j = 0 ∨ k ≤ j by omega with rfl | hj
+    · simpa [wordInterp] using h 0
+    · simpa [wordInterp,BitVec.shiftLeft_eq_zero hj] using z 0
+  · rename_i j
+    rcases show j = 0 ∨ k ≤ j by omega with rfl | hj
+    · simpa [wordInterp] using h 0
+    · simpa [wordInterp,BitVec.ushiftRight_eq_zero hj] using z 0
+
+private theorem active_trace (p : Program (wordSignature k) n g) (z : Fin n → Val k m)
+    (hz : ∀ i, Raw (z i)) (hs : ∀ w, Safe (traceFn p z w)) :
+    ∃ P, Active k m (countOps p activeOp) P ∧ ∀ w, P (traceFn p z w) := by
+  induction p with
+  | empty =>
+    refine ⟨_,.empty,?_⟩
+    rintro (i | j)
+    · exact .inl (hz i)
+    · exact j.elim0
+  | @gate g p l ih =>
+    have prior (w : Wire n g) : traceFn (p.gate l) z w.castSucc = traceFn p z w := by
+      funext a b r
+      exact Program.trace_gate_castSucc _ _ _ _ _
+    obtain ⟨P,hp,hw⟩ := ih fun w => (prior w) ▸ hs w.castSucc
+    have e : traceFn (p.gate l) z (.gate (Fin.last g)) =
+        (fun a b r => wordInterp k l.op (fun i => traceFn p z (l.wires i) a b r)) := by
+      funext a b r
+      exact Program.eval_gate_last _ _ _ _
+    rw [countOps_gate]
+    cases ho : activeOp l.op with
+    | false =>
+      refine ⟨P,hp,fun w => ?_⟩
+      induction w using Wire.lastCases with
+      | castSucc w => exact (prior w).symm ▸ hw w
+      | last =>
+        rw [e]
+        exact inactive hp _ ho (fun i => traceFn p z (l.wires i)) (fun i => hw _)
+    | true =>
+      have step : Step P (traceFn (p.gate l) z (.gate (Fin.last g))) := by
+        rw [e]
+        exact gate_step l.op (fun i => traceFn p z (l.wires i)) (fun i => hw _)
+      refine ⟨_,hp.add step (hs _),fun w => ?_⟩
+      induction w using Wire.lastCases with
+      | castSucc w => exact .inl ((prior w).symm ▸ hw w)
+      | last => exact .inr rfl
+
+private theorem active_bound (hk : 3 ≤ k) (d : Bool) (c : A2BCircuit k) (hw : c.WellFormed)
+    (hc : ∀ x r, join d ((c.toGadget (wordInterp k)).output x r 0 0)
+      ((c.toGadget (wordInterp k)).output x r 0 1) = join (!d) (x 0 0) (x 0 1))
+    (h : IsPINI (c.toGadget (wordInterp k)) 1) : 5 ≤ c.countOps activeOp := by
+  by_contra hn
+  obtain ⟨w,ew⟩ := Option.isSome_iff_exists.mp (hw 0 0)
+  obtain ⟨v,ev⟩ := Option.isSome_iff_exists.mp (hw 0 1)
+  have hs := safe_trace c h
+  obtain ⟨_,hp,hwires⟩ := active_trace c.program (input c) (raw_input c) hs
+  obtain ⟨_,hq,hi⟩ := hp.pad (show c.countOps activeOp ≤ 4 by omega)
+  have hf := hi _ (hwires w)
+  have hv := hi _ (hwires v)
+  have he : Pair d (traceFn c.program (input c) w) (traceFn c.program (input c) v) := by
+    refine ⟨?_,hs w,hs v⟩
+    intro a b r
+    have e := hc (fun _ => ![a,b]) r
+    simp only [Gadget.output_apply,MaskedCircuit.toGadget_out,ew,ev] at e
+    exact e
+  cases hq with
+  | add h₃ h₄ _ =>
+    cases h₃ with
+    | add h₂ hz sz =>
+      cases h₂ with
+      | add h₁ hy sy =>
+        cases h₁ with
+        | add h₀ hx sx =>
+          cases h₀
+          have ex := free_two hk d hx sx hy sy hz sz
+          rcases hf with hf | hf <;> rcases hv with hv | hv
+          · exact ex (.copy hf) hv he
+          · rw [hv] at he
+            exact ex h₄ hf he.symm
+          · rw [hf] at he
+            exact ex h₄ hv he
+          · rw [hf,hv] at he
+            exact he.distinct (by omega)
+
+/-- A two-share 1-PINI B2A needs five active gates even with free constants. -/
+theorem five_le_active_b2a (hk : 3 ≤ k) {c : A2BCircuit k} (h : PINIConv.IsPINIB2A c) :
+    5 ≤ c.countOps activeOp := by
+  refine active_bound hk false c h.1 ?_ h.2.2
+  intro x r
+  have e := h.2.1 x r 0
+  simp only [xorEncoding,addEncoding,xorSum_two,Fin.sum_univ_two] at e
+  exact e
+
+/-- A two-share 1-PINI A2B needs five active gates even with free constants. -/
+theorem five_le_active_a2b (hk : 3 ≤ k) {c : A2BCircuit k} (h : PINIConv.IsPINIA2B c) :
+    5 ≤ c.countOps activeOp :=
+  active_bound hk true c h.1 (A2BCircuit.out_xor_out h.2.1) h.2.2
+
 end Masking.PINILimits

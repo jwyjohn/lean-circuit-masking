@@ -455,6 +455,7 @@ public import Masking.Explore.PINILimits.PrefixGates
 public import Masking.Explore.PINILimits.GateIntervals
 public import Masking.Explore.PINILimits.GateRatios
 public import Masking.Explore.PINILimits.OneCount
+public import Masking.Explore.PINILimits.Active
 public import Masking.Explore.PINILimits.RowCount
 public import Masking.Explore.PINILimits.FifthCarry
 public import Masking.Explore.PINILimits.TailCounts
@@ -468,6 +469,11 @@ public import Masking.Explore.PINILimits.Columns
 public import Masking.Explore.PINILimits.PrefixTape
 public import Masking.Explore.PINILimits.DirectWords
 public import Masking.Explore.PINILimits.Triangular
+public import Masking.Explore.PINILimits.Extension
+public import Masking.Explore.PINILimits.PrefixTrees
+public import Masking.Explore.PINILimits.Patterns
+public import Masking.Explore.PINILimits.PairProduct
+public import Masking.Explore.PINILimits.StrongThirteen
 public import Masking.Explore.PINIMixed.Joined
 public import Masking.Explore.PINIMixed.DirectRounds
 public import Masking.Explore.PINIMixed.TwoCosts
