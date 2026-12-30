@@ -183,6 +183,13 @@ theorem shl (e : Env k N) (x m : ℕ) (hd : e.v x + 1 ≤ d) :
     Check e d (Word.shl x m) (fun z => e.v z = e.v x + 1) :=
   line e (.shl m) [x] rfl (by change max 0 (e.v x) + 1 = _; simp) hd
 
+/-- Mask negation includes the constant zero and the subtraction. -/
+theorem neg {x y : WireId} (hx : e.v x = 1) (hy : e.v y = 0) (hd : 2 ≤ d) :
+    Check e d (Word.sub x y) (fun z => e.v z = 2) :=
+  line e .sub [x,y] rfl (by
+    change max (max 0 (e.v x)) (e.v y) + 1 = 2
+    rw [hx,hy]; decide) hd
+
 /-- A constant has depth one. -/
 theorem const (e : Env k N) (x : BitVec k) (hd : 1 ≤ d) :
     Check e d (Word.const x) (fun z => e.v z = 1) :=
