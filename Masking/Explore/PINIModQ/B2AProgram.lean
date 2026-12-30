@@ -49,8 +49,9 @@ abbrev ResidueWire (n k q : ℕ) :=
 /-- Independent residues for the modular circuit. -/
 abbrev ResidueTape (n k q : ℕ) := Fin (secB2A n k q).randCount → ZMod q
 
-/-- Use the modular circuit with word extraction. Represent each residue by its least
-nonnegative value. The tape is uniform over residues. -/
+/-- Use the modular circuit with word extraction. Keep the low `k` bits of each
+residue representative. The uniform finite tape requires `0 < q`. The word
+represents each residue exactly when `0 < q ≤ 2 ^ k`. -/
 def residueB2A (n k q : ℕ) :
     Gadget (Fin 1) (Fin 1) n n (BitVec k) (ResidueTape n k q) (ResidueWire n k q) where
   wire w x r := Sum.elim id (residueWord k)
