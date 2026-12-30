@@ -396,6 +396,9 @@ public import Masking.Explore.PINILimits.SeparateArithmetic
 public import Masking.Explore.PINILimits.ThirteenRows
 public import Masking.Explore.PINILimits.Joint
 public import Masking.Explore.PINILimits.Columns
+public import Masking.Explore.PINILimits.PrefixTape
+public import Masking.Explore.PINILimits.DirectWords
+public import Masking.Explore.PINILimits.Triangular
 public import Masking.Explore.PINIMixed.Joined
 public import Masking.Explore.PINIMixed.DirectRounds
 public import Masking.Explore.PINIMixed.TwoCosts

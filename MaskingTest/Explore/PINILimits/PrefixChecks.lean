@@ -24,4 +24,12 @@ private def delta (a b : Fin 4 → BitVec 3) (j : ℕ) :=
 #guard (piniRecB2A 8 32).randCount == 947 && b2aWords 8 32 == 374
 #guard (piniRecB2A 8 2).randCount < b2aWords 8 2
 
+-- Evaluate the proved cost functions without constructing the gate lists.
+private def row (s k : ℕ) :=
+  ((s-1) * (k-1), s-1 - (s-1) / k, piniRecB2ARand s k, piniRecA2BRand s k)
+
+#guard [row 3 2, row 3 3, row 3 4, row 3 32, row 4 32, row 8 2, row 8 32, row 16 32] ==
+  [(2,1,14,12), (4,2,14,12), (6,2,26,24), (62,2,62,60), (93,3,156,120),
+   (7,4,215,132), (217,7,947,660), (465,15,4662,3120)]
+
 end Masking.PINILimits.PrefixChecks
