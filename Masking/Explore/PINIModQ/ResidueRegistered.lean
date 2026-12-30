@@ -43,12 +43,12 @@ theorem residueB2AQ_registeredCore_implements (n k q : ℕ) (hk : 1 ≤ k) :
     secB2A_implements n k q hk
 
 /-- The registered residue core is robust PINI at every order. -/
-theorem residueB2AQ_registeredCore_isRobustPINI_of_isPINI (n k q t : ℕ)
+theorem residueB2AQ_registeredCore_isRobustPINI_of_isPINI (n k q t : ℕ) [NeZero q]
     (h : IsPINI ((residueB2AQ_registeredCore n k q).toGadget (modInterp q)) t) :
     IsRobustPINI ((residueB2AQ_registeredCore n k q).toGadget (modInterp q))
       (residueB2AQ_registeredCore n k q).glitchExt t := by
   apply (PINIMixed.isRobustPINI_allReg_iff (secB2A n k q) (modInterp q) t).mpr
-  simpa only [residueB2AQ_registeredCore, PINIMixed.allReg] using h
+  exact h
 
 /-- The registered core has the same number of independent residue ports as its unregistered
 counterpart. -/
@@ -67,6 +67,29 @@ theorem residueB2AQ_registeredCore_gateCount (n k q : ℕ) (hk : 1 ≤ k) :
     (residueB2AQ_registeredCore n k q).size + 2 * n =
       k * (ModQ.bitGates n + 2 * n) :=
   secB2A_size n k q hk
+
+/-- The residue-port gadget used as the registered word-level semantic model. -/
+noncomputable abbrev residueB2AQ_registered (n k q : ℕ) [NeZero q] := residueB2AQ n k q
+
+/-- The singleton extension records one stable value for each semantic wire. -/
+def residueB2AQ_registeredExt (n k q : ℕ) [NeZero q] :
+    ResidueWire n k q → Finset (ResidueWire n k q) := fun w => {w}
+
+/-- The registered word-level semantic model is robust PINI at every order. -/
+theorem residueB2AQ_registered_isRobustPINI (n k q t : ℕ) [NeZero q] (hk : 1 ≤ k) :
+    IsRobustPINI (residueB2AQ_registered n k q)
+      (residueB2AQ_registeredExt n k q) t := by
+  change IsRobustPINI (residueB2AQ n k q) (fun w => {w}) t
+  exact isRobustPINI_singleton_iff.mpr (residueB2AQ_isPINI n k q t hk)
+
+/-- The semantic registered model counts one register for each circuit gate. -/
+def residueB2AQ_registeredRegisterCount (n k q : ℕ) : ℕ :=
+  (secB2A n k q).size
+
+/-- The semantic registered model has the declared register count. -/
+theorem residueB2AQ_registeredRegisterCount_eq (n k q : ℕ) :
+    residueB2AQ_registeredRegisterCount n k q = (secB2A n k q).size :=
+  rfl
 
 /-- In the all-register schedule every gate can occupy one register stage. -/
 def residueB2AQ_registeredCoreDepth (n k q : ℕ) : ℕ :=
