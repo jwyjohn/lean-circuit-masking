@@ -585,6 +585,7 @@ public import Masking.Explore.PINIMixed.PairViews
 public import Masking.Explore.PINIMixed.PairStage
 public import Masking.Explore.PINIMixed.JointThree
 public import Masking.Explore.PINIMixed.MessageOrder
+public import Masking.Explore.PINIMixed.SumRows
 
 /-!
 # Masking
