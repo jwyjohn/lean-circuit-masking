@@ -133,4 +133,59 @@ theorem reduce_transfer (q : ℕ) (s : Word.State k N) (ss : List WireId)
   reduce_with_transfer (adder := prefixM) (g := prefixGates n k) (r := prefixRand n k)
     (d := prefixAnds n k) prefix_transfer q s ss hz vz hs ls hr
 
+/-- Add a public word with a supplied zero. A probe in this block costs
+at most one index in addition to the requested output indices. -/
+theorem prefix_const_transfer (b : BitVec k) (s : Word.State k N) (xs : List WireId)
+    (hz : z < N + s.size) (vz : ∀ x, valAt s x z = 0)
+    (hs : Known base s xs) (ls : xs.length = n)
+    (hr : base + s.nextRand + prefixRand n k ≤ N) :
+    ∃ ys t, (do
+      let c ← Word.const b
+      prefixM base xs (onesShares z c xs.length) : BuildM (wordSignature k) N _) s = (ys,t) ∧
+      Step s t (1 + prefixGates n k) (prefixRand n k) (prefixAnds n k) ∧
+      Known base t ys ∧ ys.length = n ∧
+      (∀ x, 0 < n → total t ys x = total s xs x + b) ∧
+      ∀ (P : Finset WireId) (O : Finset (Fin n)), (∀ j ∈ P, Region base s t j) →
+        P.card + O.card < n → ∃ A : Finset (Fin n), A.card ≤ P.card ∧
+          Transfer base s t (prefixRand n k) (pick xs (O ∪ A)) (P ∪ pick ys O) := by
+  obtain ⟨u, eu, hu, vu⟩ := run_const s b
+  let cs := onesShares z (N+s.size) n
+  have zero (x) : valAt u x z = 0 := (hu.old _ _ hz).trans (vz x)
+  have lc : cs.length = n := by cases n <;> simp [cs, onesShares]
+  have fixed (j) (hj : j ∈ cs) : j < N + u.size ∧ ∃ w, ∀ x, valAt u x j = w := by
+    cases n with
+    | zero => simp [cs, onesShares] at hj
+    | succ n =>
+      rcases List.mem_cons.mp hj with rfl | hj
+      · exact ⟨hu.last, _, vu⟩
+      · rw [List.eq_of_mem_replicate hj]
+        exact ⟨hu.valid hz, _, zero⟩
+  have kc : Known base u cs := by
+    intro j hj
+    obtain ⟨h, _, hv⟩ := fixed j hj
+    exact ⟨h, fun x y _ => (hv x).trans (hv y).symm⟩
+  obtain ⟨ys,t,et,ht,kt,lt,vt,st⟩ :=
+    prefix_transfer u xs cs (hs.keep hu) kc ls lc (by rw [hu.rand]; exact hr)
+  refine ⟨ys,t,?_,(hu.trans ht).cast rfl (by omega) (by omega),kt,lt,
+    fun x hn => ?_,fun P O hP hc => ?_⟩
+  · rw [ls]
+    exact (bind_run eu).trans et
+  · rw [vt, total_keep hu hs.valid]
+    congr 1
+    cases n with
+    | zero => omega
+    | succ n =>
+      change valAt u x (N + s.size) ^^^ total u (List.replicate n z) x = _
+      rw [vu, total_replicate x (zero x)]
+      simp
+  obtain ⟨L,R,c,hL,hR,m⟩ := split_region s u t P hP
+  obtain ⟨X,Y,cX,_,tr⟩ := st R O hR (by omega)
+  have tr' : Transfer base u t _ (pick xs (O ∪ X)) _ := tr.remove (by
+    intro j hj
+    exact (Finset.mem_union.mp hj).imp_right fun h => (fixed j (pick_mem lc h)).2)
+  have all := join_pick (constant_transfer hu vu (by omega) L hL) tr' m hs ls (O ∪ X)
+    (by rw [Finset.empty_union])
+  rw [Finset.empty_union] at all
+  exact ⟨X, by omega, all.cast (by omega)⟩
+
 end Masking.PINIModQ

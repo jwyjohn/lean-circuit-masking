@@ -362,6 +362,13 @@ public import Masking.Explore.PINIModQ.OutputFit
 public import Masking.Explore.PINIModQ.TreeValue
 public import Masking.Explore.PINIModQ.TreeWidth
 public import Masking.Explore.PINIModQ.RegisteredWord
+public import Masking.Explore.PINIModQ.Threshold
+public import Masking.Explore.PINIModQ.BitProgram
+public import Masking.Explore.PINIModQ.BitTransfer
+public import Masking.Explore.PINIModQ.Decode
+public import Masking.Explore.PINIModQ.DecodeCosts
+public import Masking.Explore.PINIModQ.RegisteredBit
+public import Masking.Explore.PINIModQ.RegisteredDecode
 public import Masking.Explore.PINILimits.Gates
 public import Masking.Explore.PINILimits.TwoBits
 public import Masking.Explore.PINILimits.ThreeBits
