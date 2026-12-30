@@ -95,9 +95,9 @@ theorem pairOffset_endpoints (n q : ℕ) (hq : q < n * (n - 1) / 2) :
   · intro h
     rw [show min i j = a by omega, show max i j = b by omega, he]
 
-/-- At four shares the fixed compact core needs at least three additional
-words for a complete, well-formed 3-SNI XOR identity refresh. The circuit
-using `fourRefresh` attains the minimum at a cost of six extra gates. -/
+/-- At four shares and `k ≥ 2`, `fourRefresh` minimizes words among complete,
+well-formed 3-SNI XOR identity refreshes before `compactCore`. The composition
+saves three words and costs six extra gates relative to `compactAdd`. -/
 theorem compactAfter_four_minimum (k : ℕ) (hk : 2 ≤ k) :
     let h : (fourRefresh k).WellFormed :=
       MaskedCircuit.wellFormed_of_buildOk _ _ _ _ _ _ (fourRefresh_buildOk k)

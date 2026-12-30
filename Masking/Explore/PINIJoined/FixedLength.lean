@@ -6,13 +6,14 @@ module
 
 public import Masking.Explore.PINIJoined.BestPaths
 public import Masking.Explore.PINIConv.RecWidth
+public import Masking.Explore.PINIConv.DirectBounds
 
 /-!
 # Exact first widths at a fixed sum length
 
-One further round costs less across the entire balanced conversion
-than across two direct additions. Thus even a three-operand sum can
-save both resources when the width grows with the share count fixed.
+For fixed `n ≥ 2`, the increment of `xorRecA2B` per extra round is less
+than twice the large-branch increment of `compactAdd` in each resource.
+Thus even a three-operand sum can save both resources at large widths.
 -/
 
 @[expose] public section
@@ -27,42 +28,30 @@ def treeGateStep := Rec.treeSum (fun i => 7*i^2 - 2*i)
 /-- Random word increment for one further round across the whole balanced tree. -/
 def treeWordStep := Rec.treeSum (fun i => 3*(i*(i-1)/2))
 
-private theorem split_bound (n : ℕ) :
-    2 * (n / 2) ^ 2 + 2 * (n - n / 2) ^ 2 ≤ n ^ 2 + 1 := by
-  let a := n / 2
-  let b := n - n / 2
-  have h : n = a + b := by omega
-  have e : 2*a^2 + 2*b^2 + 2*a*b = n^2 + (a^2 + b^2) := by
-    rw [h]
-    ring
-  have u : a^2 + b^2 ≤ 2*a*b + 1 := by
-    rcases (show b = a ∨ b = a + 1 by omega) with t | t <;> rw [t] <;> nlinarith
-  change 2*a^2 + 2*b^2 ≤ _
-  omega
+/-- Both per-round increments in terms of the pair and share sums. -/
+theorem tree_steps_eq (n : ℕ) :
+    treeGateStep n = 14 * Direct.pairCount n + 5 * Direct.mass n ∧
+    treeWordStep n = 3 * Direct.pairCount n := by
+  unfold treeGateStep treeWordStep
+  rw [Direct.tree_poly 14 5 0, Direct.tree_poly 3 0 0]
+  · simp
+  · intro i
+    simp
+  · intro i
+    have := Rec.pairs i
+    omega
 
-private theorem step_bounds (n : ℕ) (hn : 0 < n) :
-    treeGateStep n + 7*(n+1) ≤ 14*n^2 ∧
-    2*treeWordStep n + 3*(n+1) ≤ 6*n^2 ∧
-    (2 ≤ n → 2*treeWordStep n + 3*(n+1) + 3*n ≤ 6*n^2) := by
-  induction n using Nat.strong_induction_on with
-  | ind n ih =>
-    by_cases h : 2 ≤ n
-    · obtain ⟨gl,wl,_⟩ := ih (n/2) (by omega) (by omega)
-      obtain ⟨gr,wr,_⟩ := ih (n-n/2) (by omega) (by omega)
-      have := split_bound n
-      have := Rec.pairs n
-      unfold treeGateStep treeWordStep at *
-      rw [Rec.treeSum_split _ h, Rec.treeSum_split (fun i => 3*(i*(i-1)/2)) h]
-      omega
-    rw [show n = 1 by omega]
-    simp [treeGateStep, treeWordStep, Rec.treeSum_leaf _ (show 1 < 2 by decide)]
-
-/-- The strict slope advantage already holds with two additions. -/
+/-- For `n ≥ 2` the XOR A2B increment is less than two compact increments. -/
 theorem tree_steps_lt {n : ℕ} (hn : 2 ≤ n) :
     treeGateStep n < 2 * (7*n^2 - 2*n) ∧
     treeWordStep n < 2 * (3*(n*(n-1)/2)) := by
-  obtain ⟨g,_,w⟩ := step_bounds n (by omega)
-  specialize w hn
+  obtain ⟨g,w⟩ := tree_steps_eq n
+  have := Direct.squares n
+  have h := Direct.pair_partition n
+  rw [Direct.tree_pairs, Nat.mul_sub, Nat.mul_one, ← pow_two] at h
+  have : n / 2 ≤ Direct.leftCount n := by
+    rw [← Direct.tree_left, Rec.treeSum_split _ hn]
+    exact Nat.le_add_left _ _
   have := Rec.pairs n
   omega
 
@@ -71,22 +60,15 @@ theorem xorRecA2B_affine (n k : ℕ) :
     (xorRecA2B n k).size = (xorRecA2B n 1).size + (ksRounds k - 1) * treeGateStep n ∧
     (xorRecA2B n k).randCount =
       recA2BRand n 1 + (ksRounds k - 1) * treeWordStep n := by
-  rw [(xorRecA2B_savings n k).2, recA2B_randCount, xorRecA2B, xorRecA2B,
-    (Rec.Adder.a2b_spec (xorRefreshAdder_sound k) n).2.1,
-    (Rec.Adder.a2b_spec (xorRefreshAdder_sound 1) n).2.1]
-  unfold treeGateStep treeWordStep recA2BRand
-  induction n using Nat.strong_induction_on with
-  | ind n ih =>
-    by_cases hn : 2 ≤ n
-    · obtain ⟨gl, wl⟩ := ih (n/2) (by omega)
-      obtain ⟨gr, wr⟩ := ih (n-n/2) (by omega)
-      simp only [Rec.treeSum_split _ hn, gl, gr, wl, wr, xor_merge_cost, Rec.words_eq,
-        show ksRounds 1 = 1 by decide, Nat.sub_self, zero_mul, Nat.add_zero, Nat.mul_add]
-      rw [mul_ksRounds 3]
-      constructor <;> ring
-    simp [Rec.treeSum_leaf _ (show n < 2 by omega)]
+  obtain ⟨g,w⟩ := tree_steps_eq n
+  rw [← (piniRecA2B_savings n k).1, ← (piniRecA2B_savings n 1).1,
+    ← (piniRecA2B_savings n k).2.2.1, ← recA2B_randCount,
+    ← (piniRecA2B_savings n 1).2.2.2, g, w]
+  simp only [piniRecA2B_size_eq, piniRecA2B_randCount_eq, show ksRounds 1 = 1 by decide]
+  rw [← Nat.sub_add_cancel (one_le_ksRounds k), Nat.add_sub_cancel]
+  constructor <;> ring
 
-/-- Extra gates in a balanced XOR B2A for one further round. The final
+/-- For `n ≥ 2`, extra gates in a balanced XOR B2A for one further round. The final
 addition at the root follows the balanced A2B. -/
 def xorInputStep (n : ℕ) := treeGateStep n + (7*n^2 - 2*n)
 
@@ -101,7 +83,7 @@ private theorem gate_step_le (n : ℕ) :
       exact Nat.add_le_add (Nat.add_le_add (ih _ (by omega)) (ih _ (by omega))) (by omega)
     simp [Rec.treeSum_leaf _ (show n < 2 by omega)]
 
-/-- Each balanced input conversion adds at least twice the cost of
+/-- For `n ≥ 2`, each balanced input conversion adds at least twice the cost of
 one more compact round. The XOR variant saves gates and ties in words. -/
 theorem balanced_input_steps {n : ℕ} (hn : 2 ≤ n) :
     2 * (7*n^2 - 2*n) ≤ xorInputStep n ∧ xorInputStep n < Rec.gateStep n ∧
@@ -119,7 +101,7 @@ theorem balanced_input_steps {n : ℕ} (hn : 2 ≤ n) :
     ite_eq_left hn, ← treeWordStep]
   omega
 
-/-- Exact costs of both balanced B2A circuits as functions of the number
+/-- For `n ≥ 2`, exact costs of both balanced B2A circuits as functions of the number
 of rounds after the first. The two tape lengths agree at every width. -/
 theorem balanced_input_affine {n : ℕ} (hn : 2 ≤ n) (k : ℕ) :
     (xorRecB2A n k).size = (xorRecB2A n 1).size + (ksRounds k - 1) * xorInputStep n ∧
@@ -141,12 +123,12 @@ theorem balanced_input_affine {n : ℕ} (hn : 2 ≤ n) (k : ℕ) :
   · rw [recB2A_size, recB2A_size, Rec.gate_affine n k]
   · rw [recB2A_randCount, recB2A_randCount, Rec.rand_affine n k]
 
-/-- First width for gate savings at fixed share count and at least two additions. -/
+/-- First width for gate savings among the fifteen paths for `n,m ≥ 2`. -/
 def gateWidth (n m : ℕ) :=
   firstWidth (m * (7*n^2)) (m * (7*n^2 - 2*n) - treeGateStep n)
     ((m+1) * (min (bczGates n) (coronGates n) + 1) + m*n + (xorRecA2B n 1).size)
 
-/-- First width for word savings at fixed share count and at least two additions. -/
+/-- First width for word savings among the fifteen paths for `n,m ≥ 2`. -/
 def wordWidth (n m : ℕ) :=
   let p := 3*(n*(n-1)/2)
   firstWidth (m*p) (m*p - treeWordStep n) ((m+1)*bczRand n + recA2BRand n 1)
@@ -157,7 +139,7 @@ private theorem move_step (i s a d m r : ℕ) (h : a ≤ m*s) :
   have := Nat.mul_le_mul_left r h
   omega
 
-/-- Exact width intervals for the two minima at every length with at least three operands. -/
+/-- First saving widths for both minima among the fifteen paths for `n,m ≥ 2`. -/
 theorem fixed_length_widths {n m : ℕ} (hn : 2 ≤ n) (hm : 2 ≤ m) (k : ℕ) :
     let D := directSum (compactAdd n k) m
     (pathGates n k m < D.net.gates ↔ gateWidth n m ≤ k) ∧
@@ -184,7 +166,7 @@ theorem fixed_length_widths {n m : ℕ} (hn : 2 ≤ n) (hm : 2 ≤ m) (k : ℕ) 
   rw [dg,dw,Nat.mul_zero]
   omega
 
-/-- At fixed share count, two additions suffice for all sufficiently large
+/-- At fixed `n ≥ 2`, two additions suffice for all sufficiently large
 widths. The same width threshold works for every larger sum. -/
 theorem paths_eventually_lt {n : ℕ} (hn : 2 ≤ n) :
     ∀ᶠ k in atTop, ∀ m, 2 ≤ m →

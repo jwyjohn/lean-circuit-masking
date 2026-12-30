@@ -11,8 +11,8 @@ public import Masking.Explore.PINIJoined.Pareto
 # The two-share choices together with the general conversions
 
 The best gate count for the return conversion changes at width 25.
-At those widths the compact adder already dominates the path through
-the balanced conversion. The threshold for sums stays the same.
+At those widths the compact adder dominates one addition through the
+balanced conversion. The first saving lengths for sums stay the same.
 -/
 
 @[expose] public section
@@ -154,8 +154,8 @@ private theorem insert_present {y : ℕ × ℕ} {ps : List (ℕ × ℕ)} (hy : y
     exact or_iff_right_of_imp (fun h => h.symm ▸ hy)
   simp only [OnFrontier, e]
 
-/-- Include the gate minimizer over all 48 paths alongside the two
-specialized representatives. It leaves their frontier unchanged. -/
+/-- For one addition, inserting the gate minimizer over 48 paths preserves
+frontier membership of the two representatives and the three direct costs. -/
 theorem combined_frontier (k : ℕ) :
     let N := convAdder (Conv.ofCircuit (oneWordB2A k)) (Conv.ofCircuit (combinedA k))
     let S := twoWordCost k :: twoGateCost k :: directCosts 2 k

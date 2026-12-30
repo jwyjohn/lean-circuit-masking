@@ -50,10 +50,10 @@ theorem InputChoice.bounds {B : ConvCircuit n k} (hb : InputChoice B) :
     inputGates n k ≤ B.size ∧ inputWords n k ≤ B.randCount := by
   have hs := xorRecB2A_savings n k
   have hw := recB2A_randCount n k
-  have hc : bczRand n ≤ coronRand n := by
-    by_cases hn : 2 ≤ n
-    · exact bczRand_le_coronRand _ hn
-    rcases show n = 0 ∨ n = 1 by omega with rfl | rfl <;> decide
+  have hc := (prefixAdder_minima n k).2
+  simp only [prefixAdder, convAdder_rands, bczB2A_randCount, coronB2A_randCount] at hc
+  have hw' : (prefixB n k).randCount = bczRand n := (prefixB_cell n k).rands
+  rw [hw'] at hc
   unfold inputGates inputWords
   rcases hb with (rfl | rfl | rfl) | rfl | rfl
   · omega
