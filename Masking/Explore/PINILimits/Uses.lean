@@ -4,7 +4,7 @@ Released under the MIT license as described in the file LICENSE.
 -/
 module
 
-public import Masking.Explore.PINILimits.Six
+public import Masking.Explore.PINILimits.MaskCircuit
 public import Masking.Explore.PINILimits.RandomSpace
 
 /-!
@@ -38,8 +38,16 @@ def r (i : Fin m) : V k m := fun _ _ t => t i
 /-- A raw port with arbitrary multiplicity. -/
 def Raw (f : V k m) := f = a ∨ f = b ∨ ∃ i, f = r i
 
-/-- A necessary consequence of single-wire security for zero-preserving gates. -/
-def Good (f : V k m) := ∃ t, f 1 0 t = 0 ∨ f 0 1 t = 0
+/-- One input can vary while the support of the wire stays fixed. -/
+def Good (f : V k m) :=
+  (∀ x y t v, ∃ s, f x v s = f x y t) ∨ (∀ y x t u, ∃ s, f u y s = f x y t)
+
+/-- A zero at the origin can be matched after an input change. -/
+theorem Good.move {f : V k m} (h : Good f) (hz : f 0 0 0 = 0) :
+    ∃ t, f 1 0 t = 0 ∨ f 0 1 t = 0 := by
+  rcases h with h | h <;> obtain ⟨t,ht⟩ := h 0 0 0 1
+  · exact ⟨t,.inr (ht.trans hz)⟩
+  · exact ⟨t,.inl (ht.trans hz)⟩
 
 /-- The three binary operations used in the projection. -/
 def op (o : Fin 3) (x y : BitVec k) : BitVec k :=
@@ -120,7 +128,7 @@ private theorem extend {l : ℕ} (o : WordOp k) (ho : outsideBinary o = false)
 
 private theorem walk (p : Program (wordSignature k) n g) (X : Fin n → V k m)
     (hb : countOps p outsideBinary = 0) (hX : ∀ i, Raw (X i))
-    (hm : ∀ w, ∃ t, tr p X w 1 0 t = tr p X w 0 0 0 ∨ tr p X w 0 1 t = tr p X w 0 0 0) :
+    (hm : ∀ w, Good (tr p X w)) :
     (∀ w, tr p X w 0 0 0 = 0) ∧
       ∀ l, Can d l (fun f => ∃ w, tr p X w = f) → Can d (l + g) (Raw (k := k) (m := m)) := by
   induction p with
@@ -166,7 +174,7 @@ private theorem walk (p : Program (wordSignature k) n g) (X : Fin n → V k m)
     apply ih
     refine extend l.op ho A (fun i => ⟨l.wires i,rfl⟩) ?_ (h.mono le_rfl ?_)
     · have q := hm (.gate (Fin.last g))
-      rw [zero,eq] at q
+      rw [eq] at q
       exact q
     · rintro _ ⟨w,rfl⟩
       induction w using Wire.lastCases with
@@ -191,23 +199,25 @@ theorem from_circuit (d : Bool) (c : A2BCircuit k) (hw : c.WellFormed)
       · exact .inl rfl
       · exact .inr (.inl rfl)
     | inr i => exact .inr (.inr ⟨i,rfl⟩)
-  have hm (w : Wire c.inputCount c.size) :
-      ∃ t, tr c.program X w 1 0 t = tr c.program X w 0 0 0 ∨
-        tr c.program X w 0 1 t = tr c.program X w 0 0 0 := by
+  have hm (w : Wire c.inputCount c.size) : Good (tr c.program X w) := by
     obtain ⟨S,hS,h⟩ := ((isPINI_one_iff_wire _).mp hs).1 (some w)
     let x (u v : BitVec k) := fun _ : Fin 1 => ![u,v]
     by_cases h₀ : (0 : Fin 2) ∈ S
-    · obtain ⟨e,ee⟩ := (h (x 0 0) (x 0 1) (by
+    · left
+      intro u v t z
+      obtain ⟨e,ee⟩ := (h (x u v) (x u z) (by
         intro _ j hj
         rw [Finset.card_le_one.mp hS _ hj _ h₀]
         rfl)).exists_equiv
-      exact ⟨_,.inr (ee 0)⟩
-    · obtain ⟨e,ee⟩ := (h (x 0 0) (x 1 0) (by
+      exact ⟨_,ee t⟩
+    · right
+      intro v u t z
+      obtain ⟨e,ee⟩ := (h (x u v) (x z v) (by
         intro _ j hj
         fin_cases j
         · exact (h₀ hj).elim
         · rfl)).exists_equiv
-      exact ⟨_,.inl (ee 0)⟩
+      exact ⟨_,ee t⟩
   obtain ⟨w,ew⟩ := Option.isSome_iff_exists.mp (hw 0 0)
   obtain ⟨v,ev⟩ := Option.isSome_iff_exists.mp (hw 0 1)
   rw [← Nat.zero_add c.size]

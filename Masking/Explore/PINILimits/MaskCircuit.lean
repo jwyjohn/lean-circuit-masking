@@ -259,7 +259,8 @@ theorem size_of_no_path (hk : 3 ≤ k) (d : Bool) (l : List Fn) (hl : sources �
   rw [ef, eg, ThreeBits.lift_low hk, ThreeBits.lift_low hk, ThreeBits.lift_low hk] at e
   exact e
 
-/-- If the table excludes all continuations, a correct circuit needs
+/-- In the one-word XOR, addition and subtraction basis, a well-formed
+correct two-share 1-PINI conversion with a checked initial pool needs
 at least three more charged gates than the number of initial search levels.
 Each listed gate already has a function in the initial pool. -/
 theorem size_bound (hk : 3 ≤ k) (d : Bool) (l : List Fn) (hl : sources ⊆ l)

@@ -41,11 +41,18 @@ private theorem changeTape (h : Net d S U L) (e : Change k m)
     exact ih.mono le_rfl fun f ⟨z,hz,he⟩ => ⟨z,by simpa using hz,he⟩
   | @step o x y S U L h _ ih =>
     apply Can.gate o (x := pull e x) (y := pull e y) ⟨x,by simp,rfl⟩ ⟨y,by simp,rfl⟩
-    · obtain ⟨t,ht | ht⟩ := h
-      · obtain ⟨s,hs⟩ := hs 1 0 t
-        exact ⟨s,.inl (by change val (o,x,y) 1 0 (e 1 0 s) = 0; rw [hs,ht])⟩
-      · obtain ⟨s,hs⟩ := hs 0 1 t
-        exact ⟨s,.inr (by change val (o,x,y) 0 1 (e 0 1 s) = 0; rw [hs,ht])⟩
+    · change Good (pull e (val (o,x,y)))
+      rcases h with h | h
+      · left
+        intro u v t w
+        obtain ⟨q,hq⟩ := h u v (e u v t) w
+        obtain ⟨s,he⟩ := hs u w q
+        exact ⟨s,by unfold pull; rw [he,hq]⟩
+      · right
+        intro v u t w
+        obtain ⟨q,hq⟩ := h v u (e u v t) w
+        obtain ⟨s,he⟩ := hs w v q
+        exact ⟨s,by unfold pull; rw [he,hq]⟩
     apply ih.mono le_rfl
     rintro _ ⟨z,hz,rfl⟩
     rcases mem_cons.mp hz with rfl | hz
