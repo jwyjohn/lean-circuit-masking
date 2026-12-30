@@ -54,24 +54,46 @@ abbrev ResidueDecryptPairWire (n k q : ℕ) [NeZero q] :=
       ResidueWire n k q) ⊕
       Option (Cslib.Circuits.Wire (decodeQ n k q).inputCount (decodeQ n k q).size))
 
-local instance residueDecryptPairA_deq (n k q : ℕ) :
+instance residueDecryptPairA_deq (n k q : ℕ) :
     DecidableEq (Option (Cslib.Circuits.Wire (a2bQ n k q).inputCount
       (a2bQ n k q).size)) := by infer_instance
 
-local instance residueDecryptPairB_deq (n k q : ℕ) :
+instance residueDecryptPairB_deq (n k q : ℕ) :
     DecidableEq (Option (Cslib.Circuits.Wire (addQ n k q).inputCount
       (addQ n k q).size)) := by infer_instance
 
-local instance residueDecryptPairC_deq (n k q : ℕ) :
+instance residueDecryptPairC_deq (n k q : ℕ) :
     DecidableEq (Option (Cslib.Circuits.Wire (decodeQ n k q).inputCount
       (decodeQ n k q).size)) := by infer_instance
 
-local instance residueDecryptPairWireDecidableEq (n k q : ℕ) [NeZero q] :
+instance residueDecryptPairWireDecidableEq (n k q : ℕ) [NeZero q] :
     DecidableEq (ResidueDecryptPairWire n k q) := by infer_instance
 
 /-- Canonical arithmetic inputs for the two-input path. -/
 def PairResidueInputs {n k : ℕ} (q : ℕ) (x : Fin 2 → Words n k) : Prop :=
   ResidueShares q (x 0) ∧ ResidueShares q (x 1)
+
+/-- The complete independent tape of the two-input path. -/
+abbrev ResidueDecryptPairTape (n k q : ℕ) [NeZero q] :=
+  ((((Fin (a2bQ n k q).randCount → BitVec k) ×
+      (Fin (a2bQ n k q).randCount → BitVec k)) ×
+      (Fin (addQ n k q).randCount → BitVec k)) ×
+      ResiduePortTape n k q) ×
+      (Fin (decodeQ n k q).randCount → BitVec k)
+
+/-- The output of the path is the decoder output on the residue conversion output. -/
+theorem residueDecryptPair_output (n k q : ℕ) [NeZero q]
+    (x : Fin 2 → Words n k) (ρ : ResidueDecryptPairTape n k q) :
+    (residueDecryptPair n k q).output x ρ 0 =
+      ((decodeQ n k q).toGadget (wordInterp k)).output
+        (fun _ => (residueB2AQ n k q).output
+          ((pairAddQ n k q).output ((pairA2BQ n k q).output x ρ.1.1.1) ρ.1.1.2)
+          ρ.1.2 0) ρ.2 0 := by
+  simp only [residueDecryptPair, Gadget.output_comp]
+  congr 2
+  funext i
+  fin_cases i
+  rfl
 
 set_option maxHeartbeats 1000000 in
 /-- The residue path is PINI at every order. -/
@@ -94,13 +116,32 @@ theorem residueDecryptPair_isPINI (n k q t : ℕ) [NeZero q]
     (residueB2AQ_isPINI n k q t hkpos).comp hPair
   simpa [residueDecryptPair] using (decodeQ_isPINI n k q t).comp hResidue
 
-/-- The complete independent tape of the two-input path. -/
-abbrev ResidueDecryptPairTape (n k q : ℕ) [NeZero q] :=
-  ((((Fin (a2bQ n k q).randCount → BitVec k) ×
-      (Fin (a2bQ n k q).randCount → BitVec k)) ×
-      (Fin (addQ n k q).randCount → BitVec k)) ×
-      ResiduePortTape n k q) ×
-      (Fin (decodeQ n k q).randCount → BitVec k)
+/-- The ordinary gate budget of the two-input path. -/
+def residueDecryptPairGateBudget (n k q : ℕ) : ℕ :=
+  2 * (a2bQ n k q).size + (addQ n k q).size +
+    (secB2A n k q).size + (decodeQ n k q).size
+
+/-- The word-port budget of the two-input path. -/
+def residueDecryptPairWordPortBudget (n k q : ℕ) : ℕ :=
+  2 * (a2bQ n k q).randCount + (addQ n k q).randCount +
+    (decodeQ n k q).randCount
+
+/-- The residue-port budget of the two-input path. -/
+def residueDecryptPairResiduePortBudget (n k q : ℕ) : ℕ :=
+  (secB2A n k q).randCount
+
+/-- The path budgets are the sums of the component budgets. -/
+theorem residueDecryptPair_budget (n k q : ℕ) :
+    residueDecryptPairGateBudget n k q =
+        2 * (a2bQ n k q).size + (addQ n k q).size +
+          (secB2A n k q).size + (decodeQ n k q).size ∧
+      residueDecryptPairWordPortBudget n k q =
+        2 * (a2bQ n k q).randCount + (addQ n k q).randCount +
+          (decodeQ n k q).randCount ∧
+      residueDecryptPairResiduePortBudget n k q = (secB2A n k q).randCount := by
+  constructor
+  · rfl
+  constructor <;> rfl
 
 /-- The two-input path has the sum of the four component tape cardinalities. -/
 theorem residueDecryptPair_tapeCard (n k q : ℕ) [NeZero q] :
