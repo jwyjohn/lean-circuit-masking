@@ -139,6 +139,47 @@ theorem cyclicThree_cost :
   · exact one_le_depth_of_isRobustPINI cyclicThree cyclicThree_valid.2.2
       (by decide) (by decide) le_rfl (.inr cyclicThree_implements.1) cyclicThree_isRobustPINI
 
+private theorem pair_obstruction {W : Type} [DecidableEq W]
+    (G : Gadget (Fin 1) (Fin 1) 3 3 (BitVec 2) (Tape 2 3) W)
+    (out : ∀ x r, G.output x r 0 = Cyclic.result (x 0) r) :
+    ¬ IsPINI G 2 := by
+  intro h
+  let a : Finset (Fin 3) := {0,2}
+  let x : Data 3 2 (Fin 1) := fun _ => ![0,0,0]
+  let y : Data 3 2 (Fin 1) := fun _ => ![0,1,0]
+  let r : Tape 2 3 := ![0,1,1]
+  obtain ⟨b,hb,hs⟩ := h ∅ a (by rw [Finset.card_empty]; unfold a; decide)
+  rw [Finset.empty_union,Finset.card_eq_zero.mp (Nat.le_zero.mp hb),Finset.union_empty] at hs
+  have agree : AgreeOn (fun _ => a) x y := by
+    intro i j hj
+    simp only [a,Finset.mem_insert,Finset.mem_singleton] at hj
+    rcases hj with rfl | rfl <;> rfl
+  obtain ⟨e,he⟩ := (hs x y agree).exists_equiv
+  have eq (i : Fin 3) (hi : i ∈ a) :
+      Cyclic.result (y 0) (e r) i = Cyclic.result (x 0) r i := by
+    rw [← out,← out]
+    exact congrFun (he r) ⟨G.out 0 i,G.out_mem_outWires
+      (Finset.mem_product.mpr ⟨Finset.mem_univ _,hi⟩)⟩
+  have no : ∀ u v w : BitVec 2,
+      ¬ (Cyclic.result (y 0) ![u,v,w] 0 = 2 ∧ Cyclic.result (y 0) ![u,v,w] 2 = 2) := by
+    unfold y
+    decide
+  have vec : ![e r 0,e r 1,e r 2] = e r := by funext i; fin_cases i <;> rfl
+  specialize no (e r 0) (e r 1) (e r 2)
+  rw [vec,eq 0 (by unfold a; decide),eq 2 (by unfold a; decide)] at no
+  apply no
+  unfold x r
+  decide
+
+/-- The cycle achieves exactly orders zero and one. Already its two
+stable outputs at positions zero and two violate order-two PINI. -/
+theorem cyclicThree_orders (t : ℕ) :
+    IsRobustPINI (gadget cyclicThree) cyclicThree.glitchExt t ↔ t ≤ 1 := by
+  refine ⟨fun h => ?_,cyclicThree_isRobustPINI.mono⟩
+  by_contra! ht
+  have hp := (h.mono (show 2 ≤ t from ht)).isPINI (cyclicThree.isExtension_glitchExt _)
+  exact pair_obstruction (gadget cyclicThree) (Cyclic.output layout) hp
+
 /-- Attainable register counts with explicit marks and robust PINI. -/
 def conversionRegisters {n k : ℕ} (t : ℕ) (E F : Encoding n (BitVec k)) : Set ℕ :=
   {r | ∃ c : RegisteredConversion n k, c.WellFormed ∧ c.isReg = isRegGate c.program ∧

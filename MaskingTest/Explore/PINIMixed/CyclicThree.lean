@@ -24,4 +24,7 @@ private def row (x r : Fin 3 → BitVec 2) (i : Fin 3) :=
 example : IsRobustPINI (RegisterCover.gadget cyclicThree) cyclicThree.glitchExt 1 :=
   cyclicThree_isRobustPINI
 
+#guard ∀ r : Fin 3 → BitVec 2, ¬ (row ![0,1,0] r 0 = 2 ∧ row ![0,1,0] r 2 = 2)
+#guard row ![0,0,0] ![0,1,1] 0 = 2 ∧ row ![0,0,0] ![0,1,1] 2 = 2
+
 end MaskingTest.PINIMixed.CyclicThree
