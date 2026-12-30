@@ -139,6 +139,13 @@ private theorem move_step (i s a d m r : ℕ) (h : a ≤ m*s) :
   have := Nat.mul_le_mul_left r h
   omega
 
+/-- Invert the strict comparison of a fixed cost and a return tree
+against `m` additions when the latter have the larger total increment. -/
+theorem firstWidth_tree {m s a : ℕ} (h : a < m*s) (i d k : ℕ) :
+    firstWidth (m*d) (m*s-a) i ≤ k ↔
+      2 ≤ k ∧ i + (ksRounds k-1)*a < m*(d + (ksRounds k-1)*s) := by
+  rw [firstWidth_le_iff (Nat.sub_pos_of_lt h), move_step _ _ _ _ _ _ h.le]
+
 /-- First saving widths for both minima among the fifteen paths for `n,m ≥ 2`. -/
 theorem fixed_length_widths {n m : ℕ} (hn : 2 ≤ n) (hm : 2 ≤ m) (k : ℕ) :
     let D := directSum (compactAdd n k) m
@@ -182,5 +189,65 @@ theorem paths_eventually_lt {n : ℕ} (hn : 2 ≤ n) :
   rw [(convSum_lt_directSum_iff _ _ _ _).1] at G ⊢
   rw [(convSum_lt_directSum_iff _ _ _ _).2] at W ⊢
   exact ⟨⟨G.1, G.2.trans hm⟩, ⟨W.1, W.2.trans hm⟩⟩
+
+/-- At most one share gives identical direct and minimum path costs. -/
+theorem leaf_costs {n : ℕ} (hn : n ≤ 1) (k m : ℕ) :
+    (pathGates n k m, pathWords n k m) = (m*n, 0) := by
+  have leaf : n < 2 := by omega
+  have s := Rec.Adder.b2a_spec (xorRefreshAdder_sound k) n
+  have t := Rec.Adder.a2b_spec (xorRefreshAdder_sound k) n
+  rw [pathGates, pathWords, inputGates, inputWords, (xorRecA2B_savings n k).2,
+    recA2B_randCount, xorRecB2A, s.2.1, Rec.Adder.b2aGates, xorRecA2B, t.2.1,
+    recB2ARand, recA2BRand]
+  simp [not_le.mpr leaf, Rec.treeSum_leaf _ leaf]
+
+/-- The strict saving intervals for the fifteen paths include all boundary cases. -/
+theorem width_criterion (n k m : ℕ) :
+    let D := directSum (compactAdd n k) m
+    (pathGates n k m < D.net.gates ↔ 2 ≤ n ∧ 2 ≤ m ∧ gateWidth n m ≤ k) ∧
+    (pathWords n k m < D.net.rands ↔ 2 ≤ n ∧ 2 ≤ m ∧ wordWidth n m ≤ k) := by
+  by_cases h : 2 ≤ n ∧ 2 ≤ m
+  · simpa only [h.1, h.2, true_and] using fixed_length_widths h.1 h.2 k
+  dsimp only
+  rw [(directSum_cost _ _).1, (directSum_cost _ _).2]
+  by_cases hn : 2 ≤ n
+  · rcases (show m = 0 ∨ m = 1 by omega) with rfl | rfl
+    · simp
+    have := compact_lt_minima hn k
+    simp only [one_mul]
+    omega
+  have hl : n ≤ 1 := by omega
+  have := Prod.mk.inj (leaf_costs hl k m)
+  rw [(compactAdd_cost_small n k (.inr hl)).1, (compactAdd_cost_small n k (.inr hl)).2, mul_zero]
+  omega
+
+/-- Above any two cutoffs, one pair saves both resources for all sums of three or more words. -/
+theorem no_uniform_share_threshold (N K : ℕ) :
+    ∃ n ≥ N, ∃ k ≥ K, ∀ m, 2 ≤ m →
+      let D := directSum (compactAdd n k) m
+      let S := convSum (Conv.ofCircuit (prefixB n k)) (Conv.ofCircuit (xorRecA2B n k)) m
+      S.net.gates < D.net.gates ∧ S.net.rands < D.net.rands := by
+  let n := max N 2
+  obtain ⟨k,hk,h⟩ := ((eventually_ge_atTop K).and
+    (paths_eventually_lt (n := n) (le_max_right _ _))).exists
+  refine ⟨n, le_max_left _ _, k, hk, fun m hm => ?_⟩
+  exact ⟨(path_savings n k m).1.mp (h m hm).1, (path_savings n k m).2.mp (h m hm).2⟩
+
+/-- Repeated ARX rounds save a resource exactly for a positive round count
+and a strict saving in that resource for one addition. -/
+theorem rounds_iff {n k r : ℕ} (c : AddCircuit n k) (B A : Conv n k)
+    (a b : ℕ) (key : ℕ → Fin r) (m : ℕ) :
+    let D := directRounds c a b key m
+    let S := arxRounds B A a b key m
+    (S.net.gates < D.net.gates ↔ 0 < m ∧ (convAdder B A).gates < c.size) ∧
+    (S.net.rands < D.net.rands ↔ 0 < m ∧ (convAdder B A).rands < c.randCount) := by
+  dsimp only
+  rw [arxRounds_gates, arxRounds_rands, (directRounds_cost _ _ _ _ _).1,
+    (directRounds_cost _ _ _ _ _).2, convAdder_gates, convAdder_rands]
+  cases m with
+  | zero => simp
+  | succ m =>
+    rw [Nat.mul_lt_mul_left (Nat.succ_pos m), Nat.mul_lt_mul_left (Nat.succ_pos m)]
+    omega
 
 end Masking.PINIJoined

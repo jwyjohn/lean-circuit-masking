@@ -178,4 +178,56 @@ theorem combined_frontier (k : ℕ) :
   rw [same, show OnFrontier (twoGateCost k) S ↔ 4 ≤ k from (two_frontier_both k).2.2.2.1]
   exact ⟨by omega, fun x _ => same x⟩
 
+/-- One addition from the three direct circuits or any of the 48 conversion pairs. -/
+def Available (k : ℕ) (p : ℕ × ℕ) : Prop :=
+  p ∈ directCosts 2 k ∨
+    ∃ B A : ConvCircuit 2 k, (TwoB B ∨ InputChoice B) ∧ (TwoA A ∨ OutputChoice A) ∧
+      let N := convAdder (Conv.ofCircuit B) (Conv.ofCircuit A)
+      p = (N.gates, N.rands)
+
+private def representatives (k : ℕ) := twoWordCost k :: twoGateCost k :: directCosts 2 k
+
+private theorem member {p : ℕ × ℕ} (hp : p ∈ representatives k) : Available k p := by
+  simp only [representatives, List.mem_cons] at hp
+  rcases hp with rfl | rfl | hp
+  · exact .inr ⟨goubinB2AOneRand k, goubinA2BOneRand k, .inl (.inr (.inl rfl)),
+      .inl (.inl rfl), rfl⟩
+  · exact .inr ⟨oneWordB2A k, twoGateA k, .inl (.inl rfl), .inl (twoGateA_mem k), rfl⟩
+  exact .inl hp
+
+private theorem cover {p : ℕ × ℕ} (hp : Available k p) :
+    ∃ q ∈ representatives k, q.1 ≤ p.1 ∧ q.2 ≤ p.2 := by
+  rcases hp with h | ⟨B,A,hb,ha,rfl⟩
+  · exact ⟨_, by simp [representatives, h], le_rfl, le_rfl⟩
+  rcases ha with ha | ha
+  · obtain ⟨g,w⟩ := combined_input hb
+    have r := two_representatives (B := oneWordB2A k) (.inl rfl) ha
+    simp only [convAdder_gates, convAdder_rands, oneWordB2A_size, oneWordB2A_randCount,
+      Prod.ext_iff, Dominates] at r ⊢
+    rcases r with e | e | e | e
+    · exact ⟨twoGateCost k, by simp [representatives], by omega⟩
+    · exact ⟨twoWordCost k, by simp [representatives], by omega⟩
+    · exact ⟨twoGateCost k, by simp [representatives], by omega⟩
+    · exact ⟨twoWordCost k, by simp [representatives], by omega⟩
+  have h := compact_dominates_output (Conv.ofCircuit B) ha
+  exact ⟨directCost (compactAdd 2 k), by simp [representatives, directCosts], h.1, h.2.1⟩
+
+/-- For one addition the five representatives preserve the frontier of all 51 costs. -/
+theorem full_frontier (k : ℕ) (p : ℕ × ℕ) :
+    (Available k p ∧ ∀ q, Available k q → ¬ Dominates q p) ↔
+    OnFrontier p (twoWordCost k :: twoGateCost k :: directCosts 2 k) := by
+  constructor
+  · rintro ⟨hp,h⟩
+    obtain ⟨q,hq,g,w⟩ := cover hp
+    have he := h q (member hq)
+    unfold Dominates at he
+    have eq : q = p := Prod.ext (by omega) (by omega)
+    exact ⟨eq ▸ hq, fun x hx => h x (member hx)⟩
+  rintro ⟨hp,h⟩
+  refine ⟨member hp, fun q hq hqp => ?_⟩
+  obtain ⟨x,hx,g,w⟩ := cover hq
+  apply h x hx
+  unfold Dominates at *
+  omega
+
 end Masking.PINIJoined

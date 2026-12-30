@@ -440,6 +440,14 @@ public import Masking.Explore.PINIJoined.TwoBitPath
 public import Masking.Explore.PINIJoined.Layout
 public import Masking.Explore.PINIJoined.Realized
 public import Masking.Explore.PINIJoined.Combined
+public import Masking.Explore.PINIJoined.GateCandidates
+public import Masking.Explore.PINIJoined.StrongGates
+public import Masking.Explore.PINIJoined.GeneralPaths
+public import Masking.Explore.PINIJoined.GeneralWidths
+public import Masking.Explore.PINIJoined.RegisteredPaths
+public import Masking.Explore.PINIJoined.RegisterCounts
+public import Masking.Explore.PINIJoined.RegisterLimits
+public import Masking.Explore.PINIJoined.Modulus
 public import Masking.Explore.PINIMixed.Pipeline
 public import Masking.Explore.PINIMixed.Stage
 public import Masking.Explore.PINIMixed.WordCoupling

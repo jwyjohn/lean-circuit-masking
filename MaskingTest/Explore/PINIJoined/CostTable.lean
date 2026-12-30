@@ -3,6 +3,7 @@ Copyright (c) 2026 Jwy John. All rights reserved.
 Released under the MIT license as described in the file LICENSE.
 -/
 import Masking.Explore.PINIJoined.FixedLength
+import Masking.Explore.PINIJoined.StrongGates
 import Masking.Explore.PINIJoined.ShortRefresh
 import Masking.Explore.Refresh4.Four
 
@@ -16,6 +17,11 @@ the proved cost functions. Each column displays one attaining path.
 namespace Masking.PINIJoined
 
 open PINIMixed PINIConv
+
+#guard (List.range 68).all fun k =>
+  let c := seqCircuit (A2BCostAlt.reuse k) (addRefreshTwo k) (addRefreshTwo_wellFormed k)
+  c.size == 2 + (if k ≤ 1 then 0 else A2BCostAlt.Reuse.gates k) &&
+  c.randCount == (if k ≤ 1 then 1 else 2)
 
 private abbrev Cost := String × ℕ × ℕ
 
@@ -61,9 +67,21 @@ private def least (cs : List (String × ℕ)) : String :=
   let p := cs.foldl (fun a b => if b.2 < a.2 then b else a) cs.head!
   p.1 ++ toString p.2
 
-private def winners (n k : ℕ) (extra : Bool) : List (String × String) :=
-  let bs := inputs n k
-  let as := outputs n k
+private def winners (n k : ℕ) (extra : Bool) (extended : Bool := false) : List (String × String) :=
+  let bs := inputs n k ++ if extended then
+    [if n < 8 then conv "I" (piniRecB2A n k) else ("I",piniRecB2AGates n k,piniRecB2ARand n k)]
+    else []
+  let as := outputs n k ++ if extended then
+    let trees := if n < 8 then [conv "S" (sparseRecA2B n k),conv "I" (piniRecA2B n k),
+      conv "F" (strongSparseA2B n k)] else
+        let g := piniRecA2BGates n k
+        let w := piniRecA2BRand n k
+        let s := g - Direct.leftCount n
+        [("S",s,w),("I",g,w),("F",s+n*(n-1),w+n*(n-1)/2)]
+    trees ++ if n == 2 then
+      [conv "U" (seqCircuit (A2BCostAlt.reuse k) (addRefreshTwo k) (addRefreshTwo_wellFormed k))]
+      else []
+    else []
   let ds := additions n k extra
   [1,3,15].map fun m =>
     let direct := ds.map fun (name,g,w) => (name,m*g,m*w)
@@ -75,10 +93,55 @@ private def winners (n k : ℕ) (extra : Bool) : List (String × String) :=
 private def table (extra : Bool) :=
   [2,3,4,8].flatMap fun n => [8,16,32,64].map fun k => (n,k,winners n k extra)
 
-#eval table false
-#eval table true
-#eval [2,3,4,8].map fun n =>
-  (n, gateStart n (bczGates n + 1), wordStart n (bczRand n),
-    [2,3,15].map fun m => (gateWidth n m, wordWidth n m))
+private def expected : List (ℕ × ℕ × List (String × String)) := [
+  (2,8,[("OG61","OG3"),("OG79","OG5"),("OG187","OG17")]),
+  (2,16,[("D100","OG3"),("OG119","OG5"),("OG227","OG17")]),
+  (2,32,[("D124","OG3"),("OX161","OG5"),("OX269","OG17")]),
+  (2,64,[("D148","OG3"),("OX185","OG5"),("OX293","OG17")]),
+  (3,8,[("T175","H24"),("BX416","BX68"),("BX884","BX152")]),
+  (3,16,[("T232","T35"),("BX497","BX80"),("BX965","BX164")]),
+  (3,32,[("T289","T44"),("BX578","BX92"),("BX1046","BX176")]),
+  (3,64,[("T346","T53"),("BX659","BX104"),("BX1127","BX188")]),
+  (4,8,[("R316","H48"),("BX863","H144"),("BX1991","BX368")]),
+  (4,16,[("R420","F69"),("BX1015","BX176"),("BX2143","BX392")]),
+  (4,32,[("R524","F87"),("BX1167","BX200"),("BX2295","BX416")]),
+  (4,64,[("R628","F105"),("BX1319","BX224"),("BX2447","BX440")]),
+  (8,8,[("D1312","H224"),("D3936","H672"),("D19680","H3360")]),
+  (8,16,[("D1744","D336"),("D5232","D1008"),("D26160","D5040")]),
+  (8,32,[("D2176","D420"),("D6528","D1260"),("D32640","D6300")]),
+  (8,64,[("D2608","D504"),("D7824","D1512"),("BX33959","BX6820")])]
+
+#guard table true == expected
+#guard table false == expected.map fun (n,k,row) =>
+  (n,k,row.modify 0 fun (g,w) =>
+    (if n == 3 || n == 4 then "D" ++ toString (compactGates n k) else g,
+     if (n == 3 || n == 4) && k > 8 then "D" ++ toString (prefixAddWords n k) else w))
+
+private def widths (n : ℕ) :=
+  (gateStart n (bczGates n + 1), wordStart n (bczRand n)) ::
+    [2,3,15].map fun m => (gateWidth n m, wordWidth n m)
+
+#guard widths 2 == [(2,2),(4,6),(2,4),(2,2)]
+#guard widths 3 == [(2,2),(10,18),(4,6),(2,2)]
+#guard widths 4 == [(2,4),(34,34),(6,6),(4,4)]
+#guard widths 8 == [(18,18),(8796093022210,4294967298),(8194,4098),(34,34)]
+
+#guard ([2,3,4,8].flatMap fun n => [8,16,32,64].map fun k => winners n k true true) == [
+  [("OU59","OG3"),("OU77","OG5"),("OU185","OG17")],
+  [("OU79","OG3"),("OU97","OG5"),("OU205","OG17")],
+  [("OU96","OG3"),("OU114","OG5"),("OU222","OG17")],
+  [("OU112","OG3"),("OU130","OG5"),("OU238","OG17")],
+  [("T175","H24"),("BS406","BS64"),("BS874","BS148")],
+  [("T232","T35"),("BS487","BS76"),("BS955","BS160")],
+  [("T289","T44"),("BS568","BS88"),("BS1036","BS172")],
+  [("T346","T53"),("BS649","BS100"),("BS1117","BS184")],
+  [("R316","H48"),("BS843","H144"),("BS1971","BS360")],
+  [("R420","F69"),("BS995","BS168"),("BS2123","BS384")],
+  [("R524","F87"),("BS1147","BS192"),("BS2275","BS408")],
+  [("R628","F105"),("BS1299","BS216"),("BS2427","BS432")],
+  [("D1312","H224"),("D3936","H672"),("D19680","H3360")],
+  [("D1744","D336"),("D5232","D1008"),("D26160","D5040")],
+  [("D2176","D420"),("D6528","D1260"),("D32640","D6300")],
+  [("D2608","D504"),("D7824","D1512"),("BS33859","BS6776")]]
 
 end Masking.PINIJoined
