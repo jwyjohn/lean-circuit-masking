@@ -6,6 +6,7 @@ module
 
 public import Masking.Explore.PINIModQ.ResidueMinimum
 public import Masking.Explore.PINIModQ.Decode
+public import Masking.Explore.PINIModQ.Addition
 
 /-!
 # A two-input residue decryption path
@@ -18,6 +19,8 @@ ports, and applies the modular decoder. The two input conversions use independen
 @[expose] public section
 
 namespace Masking.PINIModQ
+
+noncomputable section
 
 open BCZ
 
@@ -39,26 +42,57 @@ noncomputable abbrev pairAddQ (n k q : ℕ) :=
   ((addQ n k q).toGadget (wordInterp k)).mapInputs pairOutput
 
 /-- The composed two-input decryption path. -/
-def residueDecryptPair (n k q : ℕ) [NeZero q] :=
+noncomputable def residueDecryptPair (n k q : ℕ) [NeZero q] :=
   let a := (pairAddQ n k q).comp (pairA2BQ n k q)
   let b := (residueB2AQ n k q).comp a
   ((decodeQ n k q).toGadget (wordInterp k)).comp b
 
+abbrev ResidueDecryptPairWire (n k q : ℕ) [NeZero q] :=
+  ((((Option (Cslib.Circuits.Wire (a2bQ n k q).inputCount (a2bQ n k q).size) ⊕
+      Option (Cslib.Circuits.Wire (a2bQ n k q).inputCount (a2bQ n k q).size)) ⊕
+      Option (Cslib.Circuits.Wire (addQ n k q).inputCount (addQ n k q).size)) ⊕
+      ResidueWire n k q) ⊕
+      Option (Cslib.Circuits.Wire (decodeQ n k q).inputCount (decodeQ n k q).size))
+
+local instance residueDecryptPairA_deq (n k q : ℕ) :
+    DecidableEq (Option (Cslib.Circuits.Wire (a2bQ n k q).inputCount
+      (a2bQ n k q).size)) := by infer_instance
+
+local instance residueDecryptPairB_deq (n k q : ℕ) :
+    DecidableEq (Option (Cslib.Circuits.Wire (addQ n k q).inputCount
+      (addQ n k q).size)) := by infer_instance
+
+local instance residueDecryptPairC_deq (n k q : ℕ) :
+    DecidableEq (Option (Cslib.Circuits.Wire (decodeQ n k q).inputCount
+      (decodeQ n k q).size)) := by infer_instance
+
+local instance residueDecryptPairWireDecidableEq (n k q : ℕ) [NeZero q] :
+    DecidableEq (ResidueDecryptPairWire n k q) := by infer_instance
+
 /-- Canonical arithmetic inputs for the two-input path. -/
-def PairResidueInputs (q : ℕ) (x : Fin 2 → Words n k) : Prop :=
+def PairResidueInputs {n k : ℕ} (q : ℕ) (x : Fin 2 → Words n k) : Prop :=
   ResidueShares q (x 0) ∧ ResidueShares q (x 1)
 
+set_option maxHeartbeats 1000000 in
 /-- The residue path is PINI at every order. -/
-theorem residueDecryptPair_isPINI (n k q t : ℕ) [NeZero q] (hk : 2 * q ≤ 2 ^ k) :
+theorem residueDecryptPair_isPINI (n k q t : ℕ) [NeZero q]
+    (hk : 2 * q ≤ 2 ^ k) :
     IsPINI (residueDecryptPair n k q) t := by
-  classical
-  apply IsPINI.comp
-  · exact decodeQ_isPINI n k q t
-  · apply IsPINI.comp
-    · exact (residueB2AQ_isPINI n k q t (by omega))
-    · apply IsPINI.comp
-      · exact (addQ_isPINI n k q t).mapInputs pairOutput
-      · exact ((a2bQ_isPINI n k q t).par (a2bQ_isPINI n k q t)).mapInputs pairInput
+  have hkpos : 1 ≤ k := by
+    by_contra h
+    have hz : k = 0 := by omega
+    subst k
+    simp at hk
+    have hqpos := NeZero.pos q
+    omega
+  have hPair : IsPINI
+      ((pairAddQ n k q).comp (pairA2BQ n k q)) t := by
+    exact (addQ_isPINI n k q t).mapInputs pairOutput |>.comp
+      (((a2bQ_isPINI n k q t).par (a2bQ_isPINI n k q t)).mapInputs pairInput)
+  have hResidue : IsPINI
+      ((residueB2AQ n k q).comp ((pairAddQ n k q).comp (pairA2BQ n k q))) t :=
+    (residueB2AQ_isPINI n k q t hkpos).comp hPair
+  simpa [residueDecryptPair] using (decodeQ_isPINI n k q t).comp hResidue
 
 /-- The complete independent tape of the two-input path. -/
 abbrev ResidueDecryptPairTape (n k q : ℕ) [NeZero q] :=
@@ -72,12 +106,29 @@ abbrev ResidueDecryptPairTape (n k q : ℕ) [NeZero q] :=
 theorem residueDecryptPair_tapeCard (n k q : ℕ) [NeZero q] :
     Fintype.card (ResidueDecryptPairTape n k q) =
       (2 ^ k) ^ (2 * (a2bQ n k q).randCount + (addQ n k q).randCount +
-        (secB2A n k q).randCount + (decodeQ n k q).randCount) := by
+        (decodeQ n k q).randCount) * q ^ (secB2A n k q).randCount := by
   simp only [Fintype.card_prod, Fintype.card_fun, Fintype.card_fin]
-  rw [Fintype.card_congr (BitVec.equivFin (m := k)).toEquiv,
-    Fintype.card_congr (BitVec.equivFin (m := k)).toEquiv,
-    Fintype.card_congr (BitVec.equivFin (m := k)).toEquiv]
-  rw [residueB2AQ_tapeCard]
-  ring
+  have hword : Fintype.card (BitVec k) = 2 ^ k := by
+    rw [Fintype.card_congr (BitVec.equivFin (m := k)).toEquiv, Fintype.card_fin]
+  rw [hword]
+  calc
+    _ = ((2 ^ k) ^ (a2bQ n k q).randCount *
+        (2 ^ k) ^ (a2bQ n k q).randCount) *
+        ((2 ^ k) ^ (addQ n k q).randCount *
+          (2 ^ k) ^ (decodeQ n k q).randCount) *
+        q ^ (secB2A n k q).randCount := by ring
+    _ = (2 ^ k) ^ (2 * (a2bQ n k q).randCount) *
+        (2 ^ k) ^ ((addQ n k q).randCount + (decodeQ n k q).randCount) *
+        q ^ (secB2A n k q).randCount := by
+      rw [← pow_add, ← pow_add]
+      simp [two_mul]
+    _ = (2 ^ k) ^ (2 * (a2bQ n k q).randCount +
+        (addQ n k q).randCount + (decodeQ n k q).randCount) *
+        q ^ (secB2A n k q).randCount := by
+      rw [← pow_add]
+      congr 2
+      omega
+
+end
 
 end Masking.PINIModQ
