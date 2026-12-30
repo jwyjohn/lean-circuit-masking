@@ -125,6 +125,7 @@ theorem compressQ_correct_iff (n k q d : ℕ) (hq : 0 < q) :
   rw [← robustCompressQ_correct_iff n k q d hq]
   unfold CorrectCompression compressQ
   rw [PINIJoined.erased_output]
+  rfl
 
 /-- A sufficient bound depending only on the worst possible input sum. -/
 theorem Compress.domain_of_error {n k q d : ℕ} (hq : 0 < q) (hd : d < k)
@@ -135,13 +136,13 @@ theorem Compress.domain_of_error {n k q d : ℕ} (hq : 0 < q) (hd : d < k)
     (Nat.sub_le_sub_right (min_le_left _ _) 1)))).trans_lt h)
 
 /-- At the certified working width the output XOR reconstructs the rounded value. -/
-theorem robustCompressQ_correct (n k q d : ℕ) (hq : 0 < q) (hk : width n q d ≤ k) :
+theorem robustCompressQ_correct (n k q d : ℕ) (hq : 0 < q) (hk : Compress.width n q d ≤ k) :
     CorrectCompression q d ((robustCompressQ n k q d).toGadget (regInterp (wordInterp k))) :=
   (robustCompressQ_correct_iff _ _ _ _ hq).mpr
     (domain_of_error hq (precision hq hk).1 (precision hq hk).2)
 
 /-- The ordinary program has the same certified working width. -/
-theorem compressQ_correct (n k q d : ℕ) (hq : 0 < q) (hk : width n q d ≤ k) :
+theorem compressQ_correct (n k q d : ℕ) (hq : 0 < q) (hk : Compress.width n q d ≤ k) :
     CorrectCompression q d ((compressQ n k q d).toGadget (wordInterp k)) :=
   (compressQ_correct_iff _ _ _ _ hq).mpr
     (domain_of_error hq (precision hq hk).1 (precision hq hk).2)
@@ -184,7 +185,7 @@ theorem compression_le (n k q d : ℕ) :
     have : 0 < 2^k := by positivity
     unfold factor
     omega
-  have v := Nat.log_mono_right 2 u
+  have v := Nat.log_mono_right (b := 2) u
   rw [Nat.log_pow (by decide)] at v
   have l := Nat.mul_le_mul_left n ((mulGates_le (factor k q)).trans (Nat.mul_le_mul_left 2 v))
   dsimp only

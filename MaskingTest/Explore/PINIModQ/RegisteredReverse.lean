@@ -22,6 +22,11 @@ private def testReverse (n k q : ℕ) : Bool :=
 #guard testReverse 2 3 4
 #guard testReverse 3 2 2
 #guard !testReverse 2 2 3
+#guard testReverse 3 0 7
+#guard testReverse 1 2 9
+#guard !testReverse 2 1 3
+#guard !testReverse 2 2 8
+#guard !testReverse 3 2 5
 
 private def comparison (n k : ℕ) : Bool :=
   let c := robustB2AQ n k 2
