@@ -23,7 +23,7 @@ open PINIConv
 
 variable {k : ℕ}
 
-/-- Both one-probe gate minima lie in closed finite intervals from width two. -/
+/-- Both two-share order-one PINI gate minima lie in finite intervals for `k ≥ 2`. -/
 theorem gate_intervals_joined (hk : 2 ≤ k) :
     4 ≤ piniA2BGateComplexity k ∧
     piniA2BGateComplexity k ≤ ↑(min (5 * k + 5) (28 * ksRounds k - 1) : ℕ) ∧
@@ -31,7 +31,7 @@ theorem gate_intervals_joined (hk : 2 ≤ k) :
   gate_intervals_four hk (PINILimits.four_le_size_of_isPINI_a2b hk)
     (PINILimits.four_le_size_of_isPINI_b2a hk)
 
-/-- Four gates and one random word jointly attain both minima at width two. -/
+/-- Four gates and one random word attain both two-share order-one PINI minima at width two. -/
 theorem gate_minima_two_joined :
     piniA2BGateComplexity 2 = 4 ∧ piniB2AGateComplexity 2 = 4 ∧
     IsLeast {r | ∃ c : A2BCircuit 2, IsPINIA2B c ∧ c.size ≤ 4 ∧ c.randCount = r} 1 ∧
@@ -40,19 +40,19 @@ theorem gate_minima_two_joined :
     (PINILimits.four_le_size_of_isPINI_b2a le_rfl)
     PINILimits.exists_isPINI_a2b_two PINILimits.exists_isPINI_b2a_two
 
-/-- At least four gates are necessary for two-share A2B from width two. -/
+/-- Two-share order-one PINI A2B requires at least four gates for `k ≥ 2`. -/
 theorem four_le_piniA2BGateComplexity (hk : 2 ≤ k) : 4 ≤ piniA2BGateComplexity k :=
   (gate_intervals_joined hk).1
 
-/-- At least four gates are necessary for two-share B2A from width two. -/
+/-- Two-share order-one PINI B2A requires at least four gates for `k ≥ 2`. -/
 theorem four_le_piniB2AGateComplexity (hk : 2 ≤ k) : 4 ≤ piniB2AGateComplexity k :=
   (gate_intervals_joined hk).2.2.1
 
-/-- The two-bit A2B minimum is four gates. -/
+/-- The two-share order-one PINI A2B minimum at width two is four gates. -/
 theorem piniA2BGateComplexity_two : piniA2BGateComplexity 2 = 4 :=
   gate_minima_two_joined.1
 
-/-- The two-bit B2A minimum is four gates. -/
+/-- The two-share order-one PINI B2A minimum at width two is four gates. -/
 theorem piniB2AGateComplexity_two : piniB2AGateComplexity 2 = 4 :=
   gate_minima_two_joined.2.1
 

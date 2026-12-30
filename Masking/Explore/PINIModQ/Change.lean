@@ -89,7 +89,7 @@ private theorem word_dvd (hk : q ≤ 2^k) : q ∣ 2^k*2^k ↔ q ∣ 2^k := by
   rw [← pow_add]
   exact ⟨dvd_word_of_dvd_pow hk,fun h => h.trans (Nat.pow_dvd_pow _ (by omega))⟩
 
-/-- A change from word addition permits exactly the divisors of the word count. -/
+/-- A change from word addition permits exactly the divisors of `2^k`. -/
 theorem exists_pini_word_iff (n k q t : ℕ) (hq : 1 < q) (hk : q ≤ 2^k) (ht : 1 ≤ t) :
     WordChange (addEncoding (n+2) (BitVec k)) (fun _ => True) q t ↔ q ∣ 2^k := by
   simpa only [residueEncoding_word,all_words,word_dvd hk] using
@@ -107,7 +107,7 @@ theorem exists_pini_boolean_iff (n k q t : ℕ) (hq : 1 < q) (hk : q ≤ 2^k) (h
   simpa only [WordChange,Preserves,xorEncoding,true_implies,CorrectB2AQ] using
     exists_pini_b2aQ_iff n k q t (by omega) hk ht
 
-/-- The registered Boolean source permits exactly the divisors of the word count. -/
+/-- The registered Boolean source permits exactly the divisors of `2^k`. -/
 theorem exists_robustPINI_boolean_iff (n k q t : ℕ) (hq : 1 < q) (hk : q ≤ 2^k) (ht : 1 ≤ t) :
     RegisteredChange (xorEncoding (n+2) k) (fun _ => True) q t ↔ q ∣ 2^k := by
   refine ⟨fun h => (exists_pini_boolean_iff n k q t hq hk ht).mp h.word,fun hd => ?_⟩

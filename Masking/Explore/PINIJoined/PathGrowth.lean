@@ -10,8 +10,8 @@ public import Masking.Explore.PINIConv.RecGrowth
 /-!
 # Growth in the number of shares and the width
 
-The least conversion costs have a common quadratic and logarithmic
-bound. At fixed width, sufficiently many shares make compact addition
+The least conversion costs grow quadratically in the share count and
+logarithmically in the width at fixed `n ≥ 2`. At fixed width, sufficiently many shares make compact addition
 cheaper for every sum length.
 -/
 
@@ -86,7 +86,7 @@ theorem path_quadratic (k m : ℕ) :
     IsThetaAtTop (fun n => pathWords n k m) (fun n => n ^ 2) :=
   ⟨(gate_bounds m).quadratic k, (word_bounds m).quadratic k⟩
 
-/-- At fixed share count and length the two minima grow logarithmically in the width. -/
+/-- At fixed `n ≥ 2` and length the two minima grow logarithmically in the width. -/
 theorem path_logarithmic {n : ℕ} (hn : 2 ≤ n) (m : ℕ) :
     IsThetaAtTop (fun k => pathGates n k m) (fun k => Nat.log 2 k) ∧
     IsThetaAtTop (fun k => pathWords n k m) (fun k => Nat.log 2 k) :=

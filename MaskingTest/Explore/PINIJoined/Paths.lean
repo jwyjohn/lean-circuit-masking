@@ -2,7 +2,7 @@
 Copyright (c) 2026 Jwy John. All rights reserved.
 Released under the MIT license as described in the file LICENSE.
 -/
-import Masking.Explore.PINIJoined.BestPaths
+import Masking.Explore.PINIJoined.FixedLength
 import Masking.Explore.PINIConv.RefreshConversions
 import Masking.Explore.PINIConv.RecWidth
 import Masking.Explore.PINIConv.B2ACost
@@ -34,15 +34,11 @@ private def checkCosts (n k : ℕ) : Bool :=
 
 #guard (List.range 6).all fun n => [0,1,2,4,8,32].all (checkCosts n)
 
-private def start (i s p : ℕ) : ℕ :=
-  if p < i then 2 else 2 ^ ((p-i)/s+1) + 2
-
 private def boundary (n : ℕ) : Bool :=
   let g := bczGates n + 1 + n
   let w := bczRand n
-  let u := 3 * (n * (n-1) / 2)
-  let G := start (7*n^2) (7*n^2-2*n) g
-  let W := start u u w
+  let G := gateStart n (bczGates n + 1)
+  let W := wordStart n (bczRand n)
   compactGates n (G-1) ≤ g && g < compactGates n G &&
     prefixAddWords n (W-1) ≤ w && w < prefixAddWords n W
 
@@ -82,13 +78,9 @@ private def growth (n k m : ℕ) : Bool :=
   [0,1,2,15].all (growth n k)
 
 private def lengths (n m : ℕ) : Bool :=
-  let g := Rec.treeSum (fun i => 7*i^2 - 2*i) n
-  let w := Rec.treeSum (fun i => 3*(i*(i-1)/2)) n
   let b := min (bczGates n) (coronGates n) + 1
-  let a := Rec.treeSum (xorRefreshAdder 1).nodeGates n
-  let p := 3*(n*(n-1)/2)
-  let G := start (m*(7*n^2)) (m*(7*n^2-2*n)-g) ((m+1)*b + m*n + a)
-  let W := start (m*p) (m*p-w) ((m+1)*bczRand n + recA2BRand n 1)
+  let G := gateWidth n m
+  let W := wordWidth n m
   [G-1,G,W-1,W].all fun k =>
     let A := Rec.treeSum (xorRefreshAdder k).nodeGates n
     decide ((m+1)*b + m*n + A < m*compactGates n k) == decide (G ≤ k) &&

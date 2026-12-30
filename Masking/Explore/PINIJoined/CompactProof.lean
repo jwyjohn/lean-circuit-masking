@@ -14,7 +14,7 @@ public import Masking.Explore.PINIJoined.PrefixBounds
 The core starts at the empty program and emits no constants. The
 simulation covers all input ports and gates. An SNI refresh of the first
 operand yields PINI. For at least two shares and two bits, the compact
-circuit saves two constant gates and a quadratic term per full round.
+circuit saves two constant gates once and `2*n^2-n` gates per full round.
 -/
 
 @[expose] public section
@@ -228,8 +228,8 @@ theorem compactAdd_cost (n k : ℕ) (hn : 2 ≤ n) (hk : 2 ≤ k) :
   have : n ≤ n ^ 2 := Nat.le_self_pow (by decide) _
   omega
 
-/-- For `n,k ≥ 2`, the compact adder saves two constants and
-`2 * n ^ 2 - n` gates per full round. -/
+/-- For `n,k ≥ 2`, the compact adder saves two constant gates once and
+`2*n^2-n` gates for each of the `ksRounds k - 1` full rounds. -/
 theorem compactAdd_savings (n k : ℕ) (hn : 2 ≤ n) (hk : 2 ≤ k) :
     (ksPiniAdd n k).size =
       (compactAdd n k).size + 2 + (ksRounds k - 1) * (2 * n ^ 2 - n) := by

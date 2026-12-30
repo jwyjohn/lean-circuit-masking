@@ -11,8 +11,8 @@ public import Masking.Explore.PINIModQ.RecA2B
 # Round trips through the residue and Boolean encodings
 
 The two stages have independent tapes. The Boolean round trip preserves
-canonical secrets. The arithmetic round trip preserves the sum of the
-canonical shares and returns canonical words.
+canonical secrets. The arithmetic round trip preserves the sum modulo
+`q` of the canonical shares and returns canonical words.
 -/
 
 @[expose] public section
@@ -54,7 +54,7 @@ structure RoundTrips (q : ℕ) [NeZero q] (U : Gadget (Fin 1) (Fin 1) n n (BitVe
     (D : Gadget (Fin 1) (Fin 1) n n (BitVec k) S V) : Prop where
   /-- The XOR decoder returns each canonical secret on every tape. -/
   boolean : ∀ x r i, (xorSum (x 0)).toNat < q → xorSum (U.output x r i) = xorSum (x 0)
-  /-- The arithmetic decoder returns the input residue and every output is canonical. -/
+  /-- The sum modulo `q` is unchanged and every output is canonical. -/
   arithmetic : ∀ x r i, ResidueShares q (x 0) → ResidueShares q (D.output x r i) ∧
     (residueEncoding n k q).decode (D.output x r i) = (residueEncoding n k q).decode (x 0)
   /-- Both compositions have SNI at full order. -/
