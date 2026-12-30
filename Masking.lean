@@ -625,6 +625,7 @@ public import Masking.Explore.PINIJoined.LocalResidues
 public import Masking.Explore.PINIJoined.DecodeWindow
 public import Masking.Explore.PINIJoined.DecodePaths
 public import Masking.Explore.PINIJoined.SixthBounds
+public import Masking.Explore.PINIJoined.SixthJoined
 public import Masking.Explore.PINIMixed.Pipeline
 public import Masking.Explore.PINIMixed.Stage
 public import Masking.Explore.PINIMixed.WordCoupling

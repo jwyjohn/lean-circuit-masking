@@ -64,4 +64,36 @@ theorem register_ratio_bounds (n k t : ℕ) (hn : 2 ≤ n) (hk : 2 ≤ k) (ht : 
   exact ⟨ratio_spec (l := n) h.1 (by omega), ratio_spec (l := n) h.2.1 (by omega),
     ratio_spec (l := 1) h.2.2.1 (by norm_num), ratio_spec (l := 1) h.2.2.2 (by norm_num)⟩
 
+/-- The two-share gate minima are equal for widths zero and two. Width one
+has a two-gate SNI premium in both directions. -/
+theorem seed_small_gap (k : ℕ) (hk : k ≤ 2) :
+    ((piniA2BGateComplexity k = sniA2BGateComplexity k ∧
+      piniB2AGateComplexity k = sniB2AGateComplexity k) ↔ k = 0 ∨ k = 2) ∧
+    (piniA2BGateComplexity k < sniA2BGateComplexity k ↔ k = 1) ∧
+    (piniB2AGateComplexity k < sniB2AGateComplexity k ↔ k = 1) := by
+  rcases show k = 0 ∨ k = 1 ∨ k = 2 by omega with rfl | rfl | rfl
+  · have h := (joined_two_share_costs 0).1
+    simp at h ⊢
+    rcases h with ⟨ha,hb,hc,hd⟩
+    simp [ha,hb,hc,hd]
+  · have h := (joined_two_share_costs 1).1
+    simp at h ⊢
+    rcases h with ⟨ha,hb,hc,hd⟩
+    simp [ha,hb,hc,hd]
+  · have h := (joined_two_share_costs 2).1
+    simp at h ⊢
+    rcases h with ⟨ha,hb,hc,hd⟩
+    simp [ha,hb,hc,hd]
+
+/-- The carry-save pair is one of the compiled paths. It has the complete
+certificate for every number of operands and its register erasure is PINI. -/
+theorem compiled_csa_paths (n k m : ℕ) :
+    let c := RegTree.carry.path .carry n k m
+    CompiledMany c (RegTree.carry.total .carry n k m) ∧
+    Implements (c.toGadget (regInterp (wordInterp k)))
+      (xorEncoding n k) (xorEncoding n k) (fun s _ => ∑ i, s i) ∧
+    Implements ((eraseRegisters c).toGadget (wordInterp k))
+      (xorEncoding n k) (xorEncoding n k) (fun s _ => ∑ i, s i) := by
+  exact compiled_sums .carry .carry n k m
+
 end Masking.PINIJoined
