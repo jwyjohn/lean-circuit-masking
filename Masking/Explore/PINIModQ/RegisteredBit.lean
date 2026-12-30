@@ -38,7 +38,7 @@ def biased (c : ℕ) : Op n k 1 1 (fun x _ => x 0 + (if n = 0 then 0 else bias k
   exact a.change (fun _ _ => rfl) (by ring) (by ring) (by omega) (by omega)
 
 /-- A comparison includes the bias, one prefix sum and the extraction. -/
-def compare (c : ℕ) : Op n k 1 1
+@[irreducible] def compare (c : ℕ) : Op n k 1 1
     (fun x _ => high (x 0 + (if n = 0 then 0 else bias k c)))
     (addGates n k + 4*n) (addRegs n k) (addWords n k) (addDepth k) :=
   ((biased n k c).seq (extract n k)).change (fun _ _ => rfl)
@@ -59,7 +59,7 @@ def compare (c : ℕ) : Op n k 1 1
   · simp [hn,intervalWord]
 
 /-- Join the interval conversion and the comparison stage in one program. -/
-def decoder (q : ℕ) :
+@[irreducible] def decoder (q : ℕ) :
     Box n k 1 1 (fun x _ => if n = 0 then 0 else intervalWord q (treeValue q (List.ofFn (x 0))))
       (intervalQGates n k + (2*addGates n k + 8*n)) (intervalQRegs n k + 2*addRegs n k)
       (intervalQWords n k + 2*addWords n k) (Nat.clog 2 n * RegSum.depth k + addDepth k) :=

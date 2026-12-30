@@ -18,6 +18,17 @@ The security proofs use the corresponding glitch extension.
 namespace Masking.PINIModQ
 open BCZ PINIMixed PINIMixed.Pipeline Prefix
 
+private theorem indexed_value {n k g r w d : ℕ}
+    {F : Data n k (Fin 1) → Fin 1 → BitVec k}
+    (a : Box n k 1 1 F g r w d) (x : Fin 1 → Words n k)
+    (ρ : Words a.stage.indexedCircuit.randCount k) (i : Fin 1) :
+    xorSum ((a.stage.indexedCircuit.toGadget (regInterp (wordInterp k))).output x ρ i) =
+      F x i := by
+  revert ρ
+  rw [Stage.indexedCircuit_eq]
+  intro ρ
+  exact (congrArg xorSum (a.stage.output x ρ i)).trans (a.correct x ρ i)
+
 /-- The comparison uses the register instructions as its marks. -/
 theorem robustGeConst_marks (n k c : ℕ) :
     (robustGeConst n k c).isReg = isRegGate (robustGeConst n k c).program :=
@@ -25,8 +36,9 @@ theorem robustGeConst_marks (n k c : ℕ) :
 
 /-- The comparison has valid output wires and complete ports. -/
 theorem robustGeConst_valid (n k c : ℕ) :
-    (robustGeConst n k c).WellFormed ∧ (robustGeConst n k c).Complete :=
-  (RegBit.compare n k c).stage.valid
+    (robustGeConst n k c).WellFormed ∧ (robustGeConst n k c).Complete := by
+  rw [robustGeConst, Stage.indexedCircuit_eq]
+  exact (RegBit.compare n k c).stage.valid
 
 /-- The registered comparison has the same exact domain at positive
 width and share count for thresholds up to half the alphabet size. -/
@@ -35,11 +47,7 @@ theorem robustGeConst_correct_iff (n k c : ℕ) (hn : 0 < n) (hk : 0 < k)
     (ρ : Words (robustGeConst n k c).randCount k) (i : Fin 1) :
     (xorSum (((robustGeConst n k c).toGadget (regInterp (wordInterp k))).output x ρ i)).toNat =
       (if c ≤ (xorSum (x 0)).toNat then 1 else 0) ↔ (xorSum (x 0)).toNat < 2^(k-1)+c := by
-  let a := RegBit.compare n k c
-  have h : xorSum (((robustGeConst n k c).toGadget (regInterp (wordInterp k))).output x ρ i) =
-      high (xorSum (x 0) + (if n = 0 then 0 else bias k c)) :=
-    (congrArg xorSum (a.stage.output x ρ i)).trans (a.correct x ρ i)
-  rw [h, ite_eq_right hn.ne']
+  rw [indexed_value (RegBit.compare n k c) x ρ i, ite_eq_right hn.ne']
   exact high_bias_iff hk hc _
 
 /-- Registered comparison protects arbitrary inputs at every order. -/
@@ -70,8 +78,9 @@ theorem robustDecodeQ_marks (n k q : ℕ) :
 
 /-- The combined program has valid outputs and complete ports. -/
 theorem robustDecodeQ_valid (n k q : ℕ) :
-    (robustDecodeQ n k q).WellFormed ∧ (robustDecodeQ n k q).Complete :=
-  (RegBit.decoder n k q).stage.valid
+    (robustDecodeQ n k q).WellFormed ∧ (robustDecodeQ n k q).Complete := by
+  rw [robustDecodeQ, Stage.indexedCircuit_eq]
+  exact (RegBit.decoder n k q).stage.valid
 
 /-- Every tape gives the rounded bit of the sum of canonical shares
 for a positive modulus with one spare bit. -/
@@ -80,9 +89,7 @@ theorem robustDecodeQ_correct (n k q : ℕ) (hq : 0 < q) (hk : 2*q ≤ 2^k)
     (hx : ResidueShares q (x 0)) :
     (xorSum (((robustDecodeQ n k q).toGadget (regInterp (wordInterp k))).output x ρ i)).toNat =
       decodeBit q ((∑ j, (x 0 j).toNat) % q) := by
-  let a := RegBit.decoder n k q
-  refine (congrArg BitVec.toNat ((congrArg xorSum (a.stage.output x ρ i)).trans
-    (a.correct x ρ i))).trans ?_
+  rw [indexed_value (RegBit.decoder n k q) x ρ i]
   by_cases hn : n = 0
   · subst n
     simp [decodeBit_eq hq, lo, show ¬ (q+3)/4 ≤ 0 by omega]
@@ -90,7 +97,7 @@ theorem robustDecodeQ_correct (n k q : ℕ) (hq : 0 < q) (hk : 2*q ≤ 2^k)
     intro b hb
     obtain ⟨j,rfl⟩ := List.mem_ofFn.mp hb
     exact hx j)
-  rw [List.map_ofFn, List.sum_ofFn] at e
+  simp only [List.map_ofFn, List.sum_ofFn, Function.comp_def] at e
   rw [ite_eq_right hn, intervalWord_toNat hk _ (e.trans_lt (Nat.mod_lt _ hq)), e]
 
 /-- Robust PINI for every order and every word tuple on the actual extension. -/

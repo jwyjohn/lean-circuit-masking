@@ -369,6 +369,12 @@ public import Masking.Explore.PINIModQ.Decode
 public import Masking.Explore.PINIModQ.DecodeCosts
 public import Masking.Explore.PINIModQ.RegisteredBit
 public import Masking.Explore.PINIModQ.RegisteredDecode
+public import Masking.Explore.PINIModQ.RegisteredDecodeCosts
+public import Masking.Explore.PINIModQ.Order
+public import Masking.Explore.PINIModQ.BlockLaw
+public import Masking.Explore.PINIModQ.BlockBounds
+public import Masking.Explore.PINIModQ.Trit
+public import Masking.Explore.PINIModQ.Rail
 public import Masking.Explore.PINILimits.Gates
 public import Masking.Explore.PINILimits.TwoBits
 public import Masking.Explore.PINILimits.ThreeBits
