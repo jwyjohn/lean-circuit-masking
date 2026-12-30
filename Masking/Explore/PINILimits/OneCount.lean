@@ -148,8 +148,9 @@ theorem isSNI_one_iff_balanced_b2a (hk : 1 ≤ k)
   exact h
 
 omit [DecidableEq W] in
-/-- When the tape has exactly one word of possible values, balance is
-equivalent to reaching both zero and one at the second output on zero input. -/
+/-- Assume positive width and equal counts within each parity class at zero input.
+With exactly 2^k tapes, balance is equivalent to reaching both zero and one
+at the second output on zero input. -/
 theorem balanced_iff_reaches (hk : 1 ≤ k) (hr : Fintype.card R = 2^k)
     (he : EvenInvariant fun r (j : Fin 1) => G.output 0 r 0 j.succ) :
     BalancedAtZero G ↔ (∃ r, G.output 0 r 0 1 = 0) ∧ (∃ r, G.output 0 r 0 1 = 1) := by

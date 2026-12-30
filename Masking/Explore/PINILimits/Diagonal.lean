@@ -11,9 +11,9 @@ public import Masking.Explore.PINILimits.Six
 # A common word on every random port
 
 On the three low bits, an odd coefficient of the common tape makes
-the wire a permutation of that tape. With two distinct random words,
-cancellation excludes the simultaneous occurrence of both coefficients
-on a wire carrying both shares.
+the wire a permutation of that tape. Under the seven-slot hypotheses of
+`cancel_pair`, one tape coefficient occurs only at gates without
+share coefficients.
 -/
 
 @[expose] public section
@@ -299,7 +299,8 @@ theorem six_le (hk : 3 ≤ k) (h : Can d m (Raw (k := k) (m := n))) : 6 ≤ m :=
 def Masked (z : V 3 1) :=
   Raw z ∨ z = val (0,a,r 0) ∨ z = val (0,b,r 0)
 
-/-- Four further gates cannot finish a conversion from both masked shares. -/
+/-- Every decoding continuation from the projected mask pool that
+satisfies Good at every gate needs at least five gates. -/
 theorem five_of_masks (h : Can d m Masked) : 5 ≤ m := by
   obtain ⟨S,U,L,h,hl,hr⟩ := h
   have src : ∀ z ∈ S, low z ∈ Lanes.masks ∧ Lanes.Good (low z) ∧ z 0 0 0 = 0 := by

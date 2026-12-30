@@ -23,7 +23,7 @@ open PINIConv TwoBits Uses
 
 variable {k m n : ℕ} {d : Bool} {c : A2BCircuit k}
 
-/-- A well-formed correct two-share 1-PINI B2A needs at least six gates
+/-- At width at least three a well-formed correct two-share 1-PINI B2A needs six gates or more
 on the XOR, addition and subtraction basis with any number of random words. -/
 theorem six_le_size_of_binary_b2a (hk : 3 ≤ k) (c : A2BCircuit k)
     (hb : c.countOps outsideBinary = 0) (h : IsPINIB2A c) : 6 ≤ c.size := by
@@ -33,7 +33,8 @@ theorem six_le_size_of_binary_b2a (hk : 3 ≤ k) (c : A2BCircuit k)
   simp only [xorEncoding, addEncoding, xorSum_two, Fin.sum_univ_two] at he
   exact he
 
-/-- A well-formed correct two-share 1-PINI A2B on the same basis needs six gates. -/
+/-- At width at least three a well-formed correct two-share 1-PINI A2B
+on the same basis needs at least six gates. -/
 theorem six_le_size_of_binary_a2b (hk : 3 ≤ k) (c : A2BCircuit k)
     (hb : c.countOps outsideBinary = 0) (h : IsPINIA2B c) : 6 ≤ c.size :=
   six_le hk (from_circuit true c h.1 hb (A2BCircuit.out_xor_out h.2.1) h.2.2)
@@ -184,14 +185,16 @@ private theorem b2a_join (h : IsPINIB2A c) (x t) :
   simp only [xorEncoding, addEncoding, xorSum_two, Fin.sum_univ_two] at he
   exact he
 
-/-- A well-formed correct two-share 1-PINI B2A with a low trace needs six gates. -/
+/-- At width at least three a well-formed correct two-share 1-PINI B2A
+with a low trace needs at least six gates. -/
 theorem six_le_size_of_low_b2a (hk : 3 ≤ k) (T : LowTrace c m)
     (h : IsPINIB2A c) : 6 ≤ c.size := by
   obtain ⟨g,hg,le⟩ := T.run hk h.2.2 (d := false) (b2a_join h) Raw
     (fun _ h => h) ∅ (by simp)
   exact (six_le le_rfl hg).trans (by omega)
 
-/-- A well-formed correct two-share 1-PINI A2B with a low trace needs six gates. -/
+/-- At width at least three a well-formed correct two-share 1-PINI A2B
+with a low trace needs at least six gates. -/
 theorem six_le_size_of_low_a2b (hk : 3 ≤ k) (T : LowTrace c m)
     (h : IsPINIA2B c) : 6 ≤ c.size := by
   obtain ⟨g,hg,le⟩ := T.run hk h.2.2 (d := true) (A2BCircuit.out_xor_out h.2.1)
@@ -213,18 +216,21 @@ private theorem seven (hk : 3 ≤ k) (h : LowMasks c)
   have := five_of_masks hg
   omega
 
-/-- A well-formed correct two-share 1-PINI B2A with projected masks needs seven gates. -/
+/-- At width at least three a well-formed correct two-share 1-PINI B2A
+with projected masks needs at least seven gates. -/
 theorem seven_le_size_of_lowMasks_b2a (hk : 3 ≤ k) (hm : LowMasks c)
     (h : IsPINIB2A c) : 7 ≤ c.size :=
   seven (d := false) hk hm h.2.2 (b2a_join h)
 
-/-- A well-formed correct two-share 1-PINI A2B with projected masks needs seven gates. -/
+/-- At width at least three a well-formed correct two-share 1-PINI A2B
+with projected masks needs at least seven gates. -/
 theorem seven_le_size_of_lowMasks_a2b (hk : 3 ≤ k) (hm : LowMasks c)
     (h : IsPINIA2B c) : 7 ≤ c.size :=
   seven (d := true) hk hm h.2.2 (A2BCircuit.out_xor_out h.2.1)
 
-/-- A gate budget g for either conversion reduces to width three and
-g / 2 tape coordinates. Gate probes in this model require support matching. -/
+/-- A well-formed correct two-share 1-PINI conversion with a low trace,
+width at least three and size at most g gives a support program with
+budget g at width three on g / 2 tape coordinates. -/
 theorem LowTrace.bounded {g : ℕ} (T : LowTrace c m) (hk : 3 ≤ k)
     (hg : c.size ≤ g) (h : if d then IsPINIA2B c else IsPINIB2A c) :
     Can d g (Raw (k := 3) (m := g/2)) := by
