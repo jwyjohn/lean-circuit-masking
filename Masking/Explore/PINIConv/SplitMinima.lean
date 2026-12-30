@@ -52,7 +52,7 @@ private theorem uniform {f : ℕ → ℕ} (a b c : ℕ) (ha : 0 < a)
   have := quadratic a b c hf i
   omega
 
-/-- The midpoint minimizes both real costs among all ordered split trees. -/
+/-- The midpoint circuit attains the minima of the two ordered split recurrences. -/
 theorem direct_minima (n k : ℕ) :
     IsLeast {c | Attains (fun a b => (dense k).gates (a+b)) n c} (piniRecA2B n k).size ∧
     IsLeast {c | Attains (fun a b => Direct.words k (a+b)) n c} (piniRecA2B n k).randCount := by
@@ -63,7 +63,7 @@ theorem direct_minima (n k : ℕ) :
   intro i
   simp [Direct.words_eq, p]
 
-/-- The same split minimizes the tape after removing the registers. -/
+/-- The erased circuit attains the tape minimum of the pair recurrence. -/
 theorem pair_tape_minimum (n k : ℕ) :
     IsLeast {c | Attains (fun a b => 2 * ksRounds k * ((a+b) * (a+b-1) / 2)) n c}
       (pairRecA2B n k).randCount := by

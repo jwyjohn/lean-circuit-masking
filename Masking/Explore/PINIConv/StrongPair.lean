@@ -104,7 +104,8 @@ namespace Price
 /-- Add the refreshed interval tree to the five full-order SNI candidates. -/
 def StrongWithPair {n k : ℕ} (c : Rec.Circuit n k) : Prop := Strong c ∨ c = strongPairA2B n k
 
-/-- The gate minimum keeps the sparse tree. The tape minimum uses the interval tree. -/
+/-- Compare CGV with the refreshed sparse tree for gates and with the refreshed
+interval tree for words. The two minima range over `StrongWithPair`. -/
 theorem strongWithPair_family (n k : ℕ) :
     Family (StrongWithPair (n := n) (k := k)) Conv.IsA2B (n-1)
       (min (cgvA2B n k).size (strongSparseA2B n k).size)

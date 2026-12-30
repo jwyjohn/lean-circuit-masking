@@ -26,7 +26,8 @@ variable {n a b k N base z : ℕ} {s t : Word.State k N} {xs ys : List WireId}
 def Early (p : ℕ) (O : Finset (Fin n)) : Prop :=
   ∀ i ∈ O, i.val < n/2 ∨ i.val + p + 1 < n
 
-/-- SNI for every joint request with early outputs. -/
+/-- Below the share count, the SNI budget holds for early outputs.
+This predicate requires `Early` even when the probe set is empty. -/
 def Joint (c : Circuit n k) : Prop :=
   let G := c.toGadget (wordInterp k)
   ∀ P (O : Finset (Fin n)), P.card + O.card < n → Early P.card O →

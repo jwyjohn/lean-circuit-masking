@@ -61,7 +61,7 @@ theorem strong_family (n k : ℕ) :
   · exact cgvA2B_isSNI n k
   exact strongSparseA2B_isSNI n k
 
-/-- Seven A2B candidates have PINI at every order and SNI up to the first order. -/
+/-- Seven A2B candidates have PINI at every order and SNI at `min 1 (n-1)`. -/
 theorem directA_family (n k : ℕ) :
     Family (DirectA (n := n) (k := k)) Conv.IsA2B (min 1 (n-1))
       (min (cgvA2B n k).size (sparseRecA2B n k).size)

@@ -9,9 +9,10 @@ public import Masking.Explore.PINIConv.JointTransfer
 /-!
 # Strong simulation for early output requests at arbitrary orders
 
-If there are p internal probes, all outputs in the left half and all
-positions with at least p + 1 later shares are free. With no internal
-probes every proper projection is free.
+Take p charged probes and an output set O with p + O.card < n.
+The joint budget covers requests in the left half and positions with
+at least p + 1 later shares. With no charged probes, joint_simulation
+covers every proper projection.
 -/
 
 @[expose] public section

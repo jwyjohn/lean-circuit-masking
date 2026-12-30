@@ -141,7 +141,7 @@ private theorem original_loop {z o : ℕ} (hz : e.v z = 0) (ho : e.v o = 0) (m i
 /-- Increment for addition with an ISW refresh of each shifted propagate word. -/
 def original (k : ℕ) := max (ksRounds k + 1) (2 * ksRounds k - 1)
 
-/-- Increment for a pairwise XOR refresh. -/
+/-- Nonlinear layers of one addition using a pairwise XOR refresh. -/
 def linear (k : ℕ) := ksRounds k + 1
 
 private theorem finish (p : Rows e n a xs) (g : Rows e n b ys) (h : a ≤ b) (hd : b ≤ d) :
