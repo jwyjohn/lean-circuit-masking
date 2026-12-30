@@ -80,6 +80,12 @@ theorem prefixB_cell (n k : ℕ) :
 abbrev prefixAdder (n k : ℕ) :=
   convAdder (Conv.ofCircuit (prefixB n k)) (Conv.ofCircuit (ksCgvA2B n k))
 
+/-- BCZ uses at most as many random words as Coron for every share count. -/
+theorem bczRand_le_coronRand_all (n : ℕ) : bczRand n ≤ coronRand n := by
+  by_cases hn : 2 ≤ n
+  · exact bczRand_le_coronRand n hn
+  rcases show n = 0 ∨ n = 1 by omega with rfl | rfl <;> decide
+
 /-- The choice of B2A minimizes both network costs for the fixed prefix A2B. -/
 theorem prefixAdder_minima (n k : ℕ) :
     let A := Conv.ofCircuit (ksCgvA2B n k)

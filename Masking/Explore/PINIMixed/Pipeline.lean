@@ -102,15 +102,16 @@ def port (p : Block C) (j : Fin C.N) (h : ∀ u, C.vec u j = f u) :
     rw [Finset.mem_singleton.mp hz]
     exact (h u).trans (he.trans (h v).symm)⟩
 
-/-- Transport any old certificate to a longer program. -/
+/-- Transport each pin certificate to another block with the same context. -/
 abbrev Lift (p p' : Block C) :=
   ∀ {f : C.Run → BitVec k} {d : ℕ} {S : Rel C}, Pin p f d S → Pin p' f d S
 
-/-- A program extension with exact gate and register increments and a result. -/
+/-- A block with a result, transport of every previous pin certificate
+and exact increments for gates and registers. -/
 structure Step (p : Block C) (g q : ℕ) (F : Block C → Type) where
-  /-- Extended prefix. -/
+  /-- Block containing the result. -/
   next : Block C
-  /-- Result in the new prefix. -/
+  /-- Result in the new block. -/
   result : F next
   /-- Transport of all old certificates. -/
   keep : Lift p next

@@ -12,8 +12,9 @@ public import Masking.Gadgets.Coron17.Coupling
 # A registered pairwise refresh before recombination
 
 Each row sees its incoming cone and every mask on an incident edge.
-For equal totals a shift on edges through a free vertex matches the
-entire refreshed vector and fixes all masks incident to requested rows.
+For `S.card < n`, assume the inputs agree on the requested rows in
+`S`. A permutation fixes every incident mask there. With equal XOR
+totals a shift through a free vertex matches the full refreshed vector.
 A register on each row isolates the final XOR.
 -/
 
@@ -66,7 +67,8 @@ private theorem shiftAt (p : Fin n) (δ : Fin n → BitVec k) :
   · rw [matrix,dite_eq_right h]
     exact hz _ i j hi h rfl
 
-/-- Couple incident masks on the requested rows and, on demand, every registered word. -/
+/-- Assume fewer than n requested rows and agreement on those inputs.
+Fix all their incident masks. A full match also requires equal XOR totals. -/
 theorem couple (S : Finset (Fin n)) (hs : S.card < n) (want : Prop)
     (x y : Fin n → BitVec k) (hx : ∀ i ∈ S, x i = y i)
     (he : want → xorSum x = xorSum y) :

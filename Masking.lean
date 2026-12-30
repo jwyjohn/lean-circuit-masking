@@ -481,6 +481,14 @@ public import Masking.Explore.PINIMixed.IntervalComparison
 public import Masking.Explore.PINIMixed.RobustRecB2A
 public import Masking.Explore.PINIMixed.IntervalMaskBounds
 public import Masking.Explore.PINIMixed.FourMessage
+public import Masking.Explore.PINIMixed.MessageBound
+public import Masking.Explore.PINIMixed.AddressBound
+public import Masking.Explore.PINIMixed.JointMin
+public import Masking.Explore.PINIMixed.IntervalDirect
+public import Masking.Explore.PINIMixed.MaskDirect
+public import Masking.Explore.PINIMixed.ShareRatios
+public import Masking.Explore.PINIMixed.WidthRatios
+public import Masking.Explore.PINIMixed.StageFacts
 
 /-!
 # Masking
