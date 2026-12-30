@@ -152,15 +152,17 @@ theorem strongThirteen_isSNI : IsSNI (strongThirteen.toGadget (wordInterp 3)) 1 
   apply (balanced_iff_reaches (by decide) hr (evenInvariant_outputs_a2b hc hp 0)).mpr
   exact ⟨⟨0,strongThirteen_zero 0⟩,⟨fun _ => 1,strongThirteen_zero _⟩⟩
 
+/-- The thirteen-gate circuit is a correct first-order SNI A2B circuit. -/
+theorem strongThirteen_isSNIA2B : IsSNIA2B strongThirteen :=
+  ⟨strongThirteen_isPINIA2B.1,strongThirteen_isPINIA2B.2.1,strongThirteen_isSNI⟩
+
 /-- The exact cost is thirteen gates and one random word. -/
 theorem strongThirteen_cost : strongThirteen.size = 13 ∧ strongThirteen.randCount = 1 :=
   ⟨rfl,rfl⟩
 
 /-- The order-one SNI gate minimum at width three is at most thirteen. -/
 theorem sniA2BGateComplexity_three_le_thirteen : sniA2BGateComplexity 3 ≤ 13 := by
-  have h : IsSNIA2B strongThirteen :=
-    ⟨strongThirteen_isPINIA2B.1,strongThirteen_isPINIA2B.2.1,strongThirteen_isSNI⟩
-  have le := minCost_le (cost := fun c : A2BCircuit 3 => c.size) h
+  have le := minCost_le (cost := fun c : A2BCircuit 3 => c.size) strongThirteen_isSNIA2B
   rw [strongThirteen_cost.1] at le
   exact le
 

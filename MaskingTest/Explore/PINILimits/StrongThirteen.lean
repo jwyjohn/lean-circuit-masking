@@ -8,6 +8,8 @@ import Masking.Explore.PINILimits.StrongThirteen
 
 namespace Masking.PINILimits
 
+open PINIConv PINIJoined
+
 #guard strongThirteen.size == 13
 #guard strongThirteen.randCount == 1
 
