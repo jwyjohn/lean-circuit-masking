@@ -94,7 +94,8 @@ theorem dvd_of_canonicalOutput [NeZero q] (hk : q ≤ 2 ^ k) (c : Rec.Circuit (n
   rw [← canonical_card hk n s, ← tape_card]
   exact card_dvd_of_subtype h
 
-/-- A modulus that fits one word and divides any power of two divides the word count. -/
+/-- A modulus that fits one word and divides any power of two divides the number
+`2^k` of possible word values. -/
 theorem dvd_word_of_dvd_pow {b : ℕ} (hk : q ≤ 2 ^ k) (h : q ∣ 2 ^ b) : q ∣ 2 ^ k := by
   obtain ⟨m, _, rfl⟩ := (Nat.dvd_prime_pow Nat.prime_two).mp h
   exact Nat.pow_dvd_pow _ ((Nat.pow_le_pow_iff_right (by decide : 1 < 2)).mp hk)

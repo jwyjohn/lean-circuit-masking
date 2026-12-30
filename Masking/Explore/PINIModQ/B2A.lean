@@ -11,7 +11,7 @@ public import Masking.Explore.PINIJoined.Direct
 /-!
 # Exact criterion for Boolean to arithmetic conversion on word tapes
 
-For a modulus dividing the word count, a constant and one AND gate per
+For a modulus dividing the number `2^k` of possible word values, a constant and one AND gate per
 share suffice after the word conversion. An order zero witness and the
 empty and singleton cases complete the existence criterion.
 -/
@@ -32,7 +32,7 @@ theorem seq_output (c d : Rec.Circuit n k) (h : c.WellFormed)
   funext fun i => funext fun j => seqMap_wire (c₁ := c) (c₂ := d) (h := h)
     (wordInterp k) x ρ (.inr (d.out i j))
 
-/-- The output mask keeps exactly the residue for a divisor of the word count. -/
+/-- The output mask keeps exactly the residue for a divisor of `2^k`. -/
 theorem lowShares_toNat (hd : q ∣ 2 ^ k) (x : Fin 1 → Words n k)
     (ρ : Words (lowShares n k q).randCount k) (j : Fin n) :
     (((lowShares n k q).toGadget (wordInterp k)).output x ρ 0 j).toNat = (x 0 j).toNat % q := by
@@ -63,7 +63,7 @@ theorem b2aQ_cost (n k q : ℕ) :
   rw [b2aQ, seqCircuit_size, recB2A_size, lowShares, sharewise_size_const, Nat.mul_comm 2]
   exact ⟨rfl, rfl⟩
 
-/-- Conversion is exact on all input words and tapes for a divisor of the word count. -/
+/-- Conversion is exact on all input words and tapes for a divisor of `2^k`. -/
 theorem b2aQ_converts (n k q : ℕ) (hd : q ∣ 2 ^ k) :
     Converts q ((b2aQ n k q).toGadget (wordInterp k)) := by
   let c := recB2A n k
@@ -121,7 +121,7 @@ theorem b2aQ_uniform (n k q : ℕ) [NeZero q] (hn : 0 < n) (hd : q ∣ 2 ^ k)
   (b2aQ_converts n k q hd).uniform hn (Nat.le_of_dvd (by positivity) hd) (b2aQ_isSNI n k q) x
 
 /-- With at least two shares, even the existence of a correct positive-order PINI
-word circuit with unrestricted output representatives requires a divisor of the word count. -/
+word circuit with unrestricted output representatives requires a divisor of `2^k`. -/
 theorem exists_pini_b2aQ_iff (n k q t : ℕ) (hq : 0 < q) (hk : q ≤ 2 ^ k) (ht : 1 ≤ t) :
     (∃ c : Rec.Circuit (n + 2) k, c.WellFormed ∧ c.Complete ∧
       CorrectB2AQ q (c.toGadget (wordInterp k)) ∧ IsPINI (c.toGadget (wordInterp k)) t) ↔

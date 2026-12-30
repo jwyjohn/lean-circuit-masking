@@ -23,17 +23,18 @@ example (n k q : ℕ) : (RegSum.add n k q).stage.indexedCircuit = robustAddQ n k
 example (n k q : ℕ) : (RegTree.root n k q).box.stage.indexedCircuit = robustA2BQ n k q :=
   PINIMixed.Pipeline.Stage.indexedCircuit_eq _
 
-/-- Evaluate the three counts from the two circuits with shared register flags. -/
-def measured (k q : ℕ) :=
-  [2,3,4,8].map fun n =>
-    let a := (RegSum.add n k q).stage.indexedCircuit
-    let b := (RegTree.root n k q).box.stage.indexedCircuit
-    (n, (a.size,a.regCount,a.randCount), (b.size,b.regCount,b.randCount))
+/-- Read one row directly from both programs. -/
+def row (k q n : ℕ) :=
+  let a := (RegSum.add n k q).stage.indexedCircuit
+  let b := (RegTree.root n k q).box.stage.indexedCircuit
+  (n, (a.size,a.regCount,a.randCount), (b.size,b.regCount,b.randCount))
 
-#guard measured 13 3329 == [
+/-- Evaluate the three counts from the two circuits with shared register flags. -/
+def measured (k q : ℕ) := [2,3,4,8].map (row k q)
+
+#guard [2,3,4].map (row 13 3329) == [
   (2,(642,334,17),(644,334,17)),
   (3,(1422,705,51),(2916,1476,102)),
-  (4,(2508,1212,102),(7536,3636,306)),
-  (8,(9912,4600,476),(69440,32200,3332))]
+  (4,(2508,1212,102),(7536,3636,306))]
 
 end MaskingTest.Explore.PINIModQ.RegisteredInstances

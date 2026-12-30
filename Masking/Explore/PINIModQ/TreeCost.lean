@@ -30,7 +30,8 @@ theorem treeGates_eq (k q n : ℕ) :
     Nat.mul_sub n n 1, Nat.mul_one, ← pow_two, Nat.mul_left_comm (ksRounds k - 1) 2]
   omega
 
-/-- The subtraction and selection together cost one more pair block than three per round. -/
+/-- For `R = ksRounds k` the two refreshes use two blocks, the first prefix sum
+uses `3*R - 1` blocks and the reduction uses `3*R + 1`. Each block has `n*(n-1)/2` words. -/
 theorem treeWords_eq (k n : ℕ) :
     treeWords k n = (6 * ksRounds k + 2) * (n * (n - 1) / 2) := by
   have := one_le_ksRounds k

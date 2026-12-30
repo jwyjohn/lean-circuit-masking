@@ -20,7 +20,8 @@ namespace Masking.PINIModQ
 
 open BCZ
 
-/-- Each output is the word representative of the corresponding modular output. -/
+/-- Each output contains the low `k` bits of its residue representative.
+For `0 < q ≤ 2 ^ k` this is the full representative. -/
 theorem residueB2A_output (n k q : ℕ) (x : Fin 1 → Words n k)
     (ρ : ResidueTape n k q) (i : Fin 1) (j : Fin n) :
     (residueB2A n k q).output x ρ i j =

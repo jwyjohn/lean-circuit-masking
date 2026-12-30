@@ -13,7 +13,7 @@ public import Masking.Gadgets.ModQ.B2A
 # Two tape laws for Boolean to arithmetic conversion
 
 The word circuit takes the low bits of each arithmetic output for
-a modulus dividing the word count. The residue tape gadget presents
+a modulus dividing the number `2^k` of possible word values. The residue tape gadget presents
 the extraction and modular circuit wires as words.
 -/
 
@@ -50,8 +50,8 @@ abbrev ResidueWire (n k q : ℕ) :=
 abbrev ResidueTape (n k q : ℕ) := Fin (secB2A n k q).randCount → ZMod q
 
 /-- Use the modular circuit with word extraction. Keep the low `k` bits of each
-residue representative. The uniform finite tape requires `0 < q`. The word
-represents each residue exactly when `0 < q ≤ 2 ^ k`. -/
+residue representative. For `0 < q` the tape supplies independent uniform residues.
+For `0 < q ≤ 2 ^ k` each word holds the full representative. -/
 def residueB2A (n k q : ℕ) :
     Gadget (Fin 1) (Fin 1) n n (BitVec k) (ResidueTape n k q) (ResidueWire n k q) where
   wire w x r := Sum.elim id (residueWord k)

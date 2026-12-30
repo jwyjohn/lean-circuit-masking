@@ -135,7 +135,7 @@ theorem recA2BQ_isProbingSecure (n k q : ℕ) [NeZero q] (hk : q ≤ 2 ^ k) :
   probing_of_isNI hk (recA2BQ_isSNI (n + 1) k q).isNI
 
 /-- At `0 < q ≤ 2 ^ k` and two or more shares, sampling all word representatives
-gives full probing security precisely when `q` divides the word count. -/
+gives full probing security precisely when `q` divides the number `2^k` of possible word values. -/
 theorem recA2BQ_probing_iff (n k q : ℕ) [NeZero q] (hk : q ≤ 2 ^ k) :
     IsProbingSecure ((recA2BQ (n + 2) k q).toGadget (wordInterp k))
       (residueEncoding (n + 2) k q) (n + 1) ↔ q ∣ 2 ^ k := by

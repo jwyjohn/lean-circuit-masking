@@ -12,8 +12,8 @@ public import Masking.Explore.PINIModQ.Necessity
 For each residue choose a Boolean input that yields it. Include the
 given input among these choices. Simulation of the output positions
 then gives uniformity by the additive sharing theorem over the ring.
-The probability interpretation of `SameDist` requires a nonempty tape.
-For an empty tape the cross products in that predicate vanish.
+The probability interpretation of `SameDist` requires a nonempty tape space.
+For an empty tape space the cross products in that predicate vanish.
 -/
 
 @[expose] public section
@@ -90,8 +90,8 @@ private theorem law_on_ring (hn : 0 < n) (hk : q ≤ 2 ^ k) (hc : CorrectB2AQ q 
     (fun y : (addEncoding n (ZMod q)).Sharing s => y.val) at law
   rwa [keep s rfl] at law
 
-/-- On a nonempty tape, full SNI makes the output residues uniform at each
-fixed input with a canonical secret, even with unrestricted representatives. -/
+/-- Full SNI gives a count identity for unrestricted representatives. On a nonempty
+tape space the output residues are uniform at each input with a canonical secret. -/
 theorem CorrectB2AQ.uniform_residues (hc : CorrectB2AQ q G) (hn : 0 < n) (hk : q ≤ 2 ^ k)
     (hs : IsSNI G (n - 1)) (x : Fin 1 → Words n k) (hx : (xorSum (x 0)).toNat < q) :
     SameDist (fun ρ j => ((G.output x ρ 0 j).toNat : ZMod q))
@@ -115,7 +115,8 @@ theorem dvd_pow_card_of_isSNI_b2aQ
     Nat.add_sub_cancel] at hd
   exact hd
 
-/-- With a nonempty tape, SNI gives the uniform canonical law on every fixed input. -/
+/-- On a nonempty tape space this count identity gives the uniform canonical law
+at every fixed input. -/
 theorem Converts.uniform (hc : Converts q G) (hn : 0 < n) (hk : q ≤ 2 ^ k)
     (hs : IsSNI G (n - 1)) (x : Fin 1 → Words n k) :
     CanonicalOutput G x ((xorSum (x 0)).toNat : ZMod q) := by
