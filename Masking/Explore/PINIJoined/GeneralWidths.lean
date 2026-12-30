@@ -43,8 +43,8 @@ theorem sparse_affine (n k : ℕ) :
   rw [recA2B_randCount] at w
   omega
 
-/-- At any length the best fixed input and the sparse output realize
-every strict saving over the compact sum. -/
+/-- Among the 36 paths the best fixed input and the sparse output realize
+every strict saving over the compact sum, separately for gates and words. -/
 theorem general_savings (n k m : ℕ) :
     let S := convSum (Conv.ofCircuit (prefixB n k)) (Conv.ofCircuit (sparseRecA2B n k)) m
     let D := directSum (compactAdd n k) m
@@ -159,8 +159,9 @@ theorem changed_winner (n k m : ℕ) :
   rw [g,w,← not_lt (a := pathGates n k m),← not_lt (a := pathWords n k m),a,b]
   omega
 
-/-- The change in each minimum splits into one saving per input and
-one fixed saving at the return. Both minima improve even at length one. -/
+/-- The minimizing return changes from `xorRecA2B` to `sparseRecA2B`.
+Each operand contributes the difference of the B2A minima. Both total
+savings are positive exactly for at least two shares. -/
 theorem general_gains (n k m : ℕ) :
     let b := min (min (bczGates n) (coronGates n)+1) (piniRecB2A n k).size
     let w := min (bczRand n) (piniRecB2A n k).randCount

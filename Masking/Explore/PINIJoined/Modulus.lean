@@ -26,12 +26,14 @@ open PINIMixed PINIConv PINIModQ BCZ
 
 variable {n k q : ℕ} {R W S U : Type*}
 
-/-- The forward conversion returns the canonical residue on every input tape. -/
+/-- If each arithmetic share is below q, the forward conversion returns
+the canonical residue on every tape. -/
 def FromResidues (q : ℕ) (A : Gadget (Fin 1) (Fin 1) n n (BitVec k) R W) : Prop :=
   ∀ x r i, ResidueShares q (x 0) →
     (xorSum (A.output x r i)).toNat = (∑ j, (x 0 j).toNat) % q
 
-/-- The output XOR is the canonical sum of the two arithmetic inputs. -/
+/-- If each share of both arithmetic inputs is below q, the output XOR
+is the canonical sum modulo q. -/
 def AddsResidues (q : ℕ)
     (G : Gadget (Fin 1 ⊕ Fin 1) (Fin 1) n n (BitVec k) R W) : Prop :=
   ∀ x r i, ResidueShares q (x (.inl 0)) → ResidueShares q (x (.inr 0)) →
@@ -106,9 +108,10 @@ theorem residue_costs (n k q : ℕ) (hn : 2 ≤ n) (hk : 2 ≤ k) : ResidueCosts
     have h : 0 < n*(n-1)/2 := by have := Rec.pairs n; nlinarith
     positivity
 
-/-- With a nondividing modulus the word tape permits the forward
-conversion and the sum. The reverse direction admits a residue tape.
-The equivalence includes the zero order and both small share counts. -/
+/-- For a positive nondividing modulus, the forward conversion and sum
+are correct for shares below q under `2*q ≤ 2^k`. The security and reverse
+existence tests use the outer hypotheses alone. The reverse direction
+admits a residue tape. -/
 theorem word_modulus (n k q : ℕ) [NeZero q] (hw : q ≤ 2^k) (hd : ¬ q ∣ 2^k) :
     let a := (recA2BQ n k q).toGadget (wordInterp k)
     let c := (addQ n k q).toGadget (wordInterp k)
@@ -174,8 +177,9 @@ theorem registered_residue_costs (n k q : ℕ) :
   next h => simp [h]
   next => ring
 
-/-- The explicit register model allows the sum with two registered
-conversions. The three existence tests have no spare-bit assumption. -/
+/-- With `2*q ≤ 2^k`, two registered conversions followed by the adder
+compute the residue sum for shares below q. Security and the three
+existence tests use the outer hypotheses alone. -/
 theorem registered_modulus (n k q : ℕ) (hq : 1 < q) (hw : q ≤ 2^k) :
     let a := robustA2BQ n k q
     let c := robustAddQ n k q

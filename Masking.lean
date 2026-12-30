@@ -506,6 +506,7 @@ public import Masking.Explore.PINIJoined.PairPaths
 public import Masking.Explore.PINIJoined.IntervalPaths
 public import Masking.Explore.PINIJoined.CompiledPaths
 public import Masking.Explore.PINIJoined.PathInstances
+public import Masking.Explore.PINIJoined.StageRows
 public import Masking.Explore.PINIMixed.Pipeline
 public import Masking.Explore.PINIMixed.Stage
 public import Masking.Explore.PINIMixed.WordCoupling

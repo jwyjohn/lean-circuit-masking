@@ -150,6 +150,13 @@ theorem specialized (k : ℕ) :
     boolean_steps
     apply carry
 
+/-- The shortened first round also uses Boolean instructions. -/
+theorem shortened (k : ℕ) : (shortA2B k).countOps arithmetic = 0 := by
+  apply build
+  unfold shortA2BBody
+  boolean_steps
+  apply carry
+
 variable {n : ℕ} (b : ℕ) (xs ys : List WireId)
 
 private theorem pairs (l : List (ℕ × ℕ)) :
@@ -434,6 +441,29 @@ private theorem refresh_rows (c : A2BCircuit k) (ha : c.countOps arithmetic = 0)
   have he : 1 + c.randCount = 1 := h.1
   omega
 
+/-- The short carry circuit and its input refresh at the certified widths. -/
+theorem shortened_rows (hk : 3 ≤ k) :
+    RowClass (shortA2B k) ∧
+    RowClass (seqCircuit (shortA2B k) (addRefreshTwo k) (addRefreshTwo_wellFormed k)) :=
+  ⟨rowClass_of_zero (by omega) (isSecureA2B_shortA2B hk).2.1 (BooleanProgram.shortened k),
+    refresh_rows (shortA2B k) (BooleanProgram.shortened k)
+      (by change 0 < 1; decide) (isSecureA2B_shortA2B hk).2.1⟩
+
+/-- Direct wiring and arithmetic refresh cover the small widths. -/
+theorem small_rows (k : ℕ) :
+    (¬ BinaryWord (a2bWires k) ∧ SeparateArithmetic (a2bWires k) ∧
+      HasRowBudget (a2bWires k) 1) ∧
+    (BinaryWord (addRefreshTwo k) ∧ SeparateArithmetic (addRefreshTwo k) ∧
+      HasRowBudget (addRefreshTwo k) 1) := by
+  have h : SeparateArithmetic (a2bWires k) := separateArithmetic_of_zero _ rfl
+  have g : SeparateArithmetic (addRefreshTwo k) := by
+    intro r
+    change Fin 1 → BitVec k at r
+    refine ⟨⟨trivial,fun _ => Or.inl fun a _ => ?_⟩,fun _ => Or.inr fun _ b => ?_⟩
+    · exact Eq.refl (a + r 0)
+    · exact Eq.refl (b - r 0)
+  exact ⟨⟨fun e => Nat.zero_ne_one e.1,h,h.rows⟩,⟨⟨rfl,rfl⟩,g,g.rows⟩⟩
+
 /-- The two one-word carry circuits, the logarithmic circuit and the
 refreshed shared-product conversion all satisfy the row bound. -/
 theorem specialized_rows (hk : 2 ≤ k) :
@@ -487,5 +517,12 @@ theorem pair_outside_binary (k : ℕ) :
   rw [show Direct.pairCount 2 = 1 by decide,mul_one] at p q
   have := one_le_ksRounds k
   constructor <;> intro h <;> have := h.1 <;> omega
+
+/-- A single arithmetic count suffices for both interval variants.
+The output refresh adds only Boolean gates. -/
+theorem pair_rows_of_zero (hk : 2 ≤ k) (h : (pairRecA2B 2 k).countOps arithmetic = 0) :
+    RowClass (pairRecA2B 2 k) ∧ RowClass (strongPairA2B 2 k) :=
+  ⟨rowClass_of_zero hk (pairRecA2B_implements 2 k) h,
+    rowClass_of_zero hk (strongPairA2B_implements 2 k) (BooleanProgram.post _ h)⟩
 
 end Masking.PINIJoined

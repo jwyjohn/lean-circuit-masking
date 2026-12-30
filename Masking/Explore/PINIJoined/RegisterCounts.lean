@@ -50,7 +50,7 @@ private theorem tree_counts (n k : ℕ) :
     rw [h.2.2]
     ring
 
-/-- Gate and word accounts for all four registered cells in the two paths. -/
+/-- Gate and word counts of the direct adder and the two recursive conversions. -/
 theorem registered_accounts (n k : ℕ) :
     let j := ksRounds k
     let q := Product.pairs n

@@ -41,6 +41,14 @@ example : BinaryWord (a2bTwoBit.circuit 2) ∧ ¬ SeparateArithmetic (a2bTwoBit.
 #guard (seqCircuit thirteen (addRefreshTwo 3) (addRefreshTwo_wellFormed 3)).size == 15
 #guard twentyThree.size == 23
 #guard (List.range 15).all fun i =>
+  let k := i+2
+  let u := Reuse.gates k + 2
+  u < (cgvA2B 2 k).size && u < (ksA2B k).size &&
+    decide (u < (fast k).size ↔ k = 2 ∨ 10 ≤ k) &&
+    decide (u < (fast k).size+2 ↔ k = 2 ∨ 8 ≤ k) &&
+    decide (u < (goubinA2BOneRand k).size ↔ k = 2 ∨ 8 ≤ k) &&
+    (k == 2 || decide (u < (shortA2B k).size ↔ 10 ≤ k))
+#guard (List.range 15).all fun i =>
   let k := i+3
   let u := Reuse.gates k + 2
   let candidates := [goubinA2BOneRand k, evenA2B k, cgvA2B 2 k,

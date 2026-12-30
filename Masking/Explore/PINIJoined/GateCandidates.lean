@@ -59,7 +59,8 @@ private theorem reuse_bounds {k : ℕ} (hk : 4 ≤ k) :
   omega
 
 /-- From width three, the three-bit witness wins only at three. The refreshed
-shared-product circuit wins from four. Goubin ties it through seven. All
+shared-product circuit wins from four. The order-one SNI circuit
+`goubinA2BOneRand` ties that endpoint from four through seven. All
 three prefix counts are strictly larger. This holds for both security classes. -/
 theorem gate_candidate_widths (strong : Bool) {k : ℕ} (hk : 3 ≤ k) :
     let u := gateUpper strong k

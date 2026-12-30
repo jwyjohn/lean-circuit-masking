@@ -9,6 +9,7 @@ public import Masking.Explore.PINIJoined.GeneralPaths
 public import Masking.Explore.PINILimits.GateTransfer
 public import Masking.Explore.PINILimits.Seven
 public import Masking.Explore.PINIConv.StrongPair
+public import Masking.Explore.A2BCost.Short
 
 /-!
 # Two-share conversion costs with the short carry circuits
@@ -142,5 +143,75 @@ theorem xorMask_minima {k : ℕ} (hk : 3 ≤ k) :
     ⟨_,a.1,a.2,oneWordB2A_size k⟩,?_⟩
   rintro _ ⟨c,hm,h,rfl⟩
   exact seven_le_size_of_xorMasks_b2a hk c hm ⟨h.1,h.2.1,h.2.2.isPINI_each_order 1⟩
+
+/-- The original seven-gate program also computes both masks.
+This statement concerns its gates alone. -/
+theorem original_xorMasks (k : ℕ) : XorMasks (goubinB2A k) := by
+  refine ⟨⟨rfl,rfl⟩,⟨0,by change 0 < 7; decide⟩,⟨3,by change 3 < 7; decide⟩,
+    fun h => (by decide : (0 : ℕ) ≠ 3) (congrArg Fin.val h),fun _ _ _ => rfl,?_⟩
+  exact fun _ b r => BitVec.xor_comm r b
+
+private theorem fast_costs {k : ℕ} (hk : 2 ≤ k) :
+    (Reuse.gates k + 2 < (fast k).size ↔ k = 2 ∨ 10 ≤ k) ∧
+    (Reuse.gates k + 2 < (fast k).size + 2 ↔ k = 2 ∨ 8 ≤ k) := by
+  rw [(fast_spec k).2.2.1,ite_eq_right (by omega)]
+  by_cases h : 10 ≤ k
+  · have he : 0 < A2BCostAlt.exponent k := by
+      have e := A2BCostAlt.exponent_le_iff k 0
+      rw [rounds_le_iff] at e
+      norm_num at e
+      omega
+    have v := Reuse.gates_le k (A2BCostAlt.exponent k) (rounds k (A2BCostAlt.exponent k))
+      ((rounds_le_iff _ _ _).mp le_rfl)
+    rw [Reuse.cost,ite_eq_right (by
+      have t := rounds_le_iff k (A2BCostAlt.exponent k) 0
+      rw [zero_mul] at t
+      omega),ite_eq_right (by omega)] at v
+    unfold A2BCostAlt.gates
+    omega
+  have : k ≤ 9 := by omega
+  interval_cases k <;> decide
+
+/-- Include width two and the probing circuits in the size comparisons.
+The extra two gates represent an arithmetic input refresh. -/
+theorem explicit_cutoffs {k : ℕ} (hk : 2 ≤ k) :
+    let u := Reuse.gates k + 2
+    (u < (goubinA2BOneRand k).size ↔ k = 2 ∨ 8 ≤ k) ∧
+    (u < (fast k).size ↔ k = 2 ∨ 10 ≤ k) ∧
+    (u < (fast k).size + 2 ↔ k = 2 ∨ 8 ≤ k) ∧
+    (3 ≤ k → (u < (shortA2B k).size ↔ 10 ≤ k) ∧ (u < (shortA2B k).size + 2 ↔ 8 ≤ k)) ∧
+    u < (cgvA2B 2 k).size ∧ u < (ksA2B k).size ∧ u < (evenA2B k).size ∧
+    u < (logA2B k).size ∧ u < (sparseRecA2B 2 k).size := by
+  dsimp only
+  obtain ⟨a,b⟩ := fast_costs hk
+  refine ⟨?_,a,b,?_,?_⟩
+  · rcases hk.eq_or_lt with rfl | h
+    · rw [goubinA2BOneRand_size _ (by decide)]
+      decide
+    have := (reuse_cutoffs false h).2.2.1
+    omega
+  · intro h
+    rw [shortA2B_size h]
+    have v := Reuse.gates_le k 1 ((k-1)/2) (by norm_num; omega)
+    simp [Reuse.cost,show (k-1)/2 ≠ 0 by omega] at v
+    by_cases t : 10 ≤ k
+    · omega
+    have : k ≤ 9 := by omega
+    interval_cases k <;> decide
+  · rw [cgvA2B_size,ksA2B_size,evenA2B_size _ (by omega),logA2B_size,(sparse_two_cost k).1]
+    change Reuse.gates k + 2 < 2 + 1 * (2 + (8+2+(k-1)*(8+4)+2)) + 1 ∧ _
+    by_cases e : k ≤ 3
+    · interval_cases k <;> decide
+    have v := le_two_pow_ksRounds k
+    have hr : 2 ≤ ksRounds k := by
+      by_contra! l
+      rw [show ksRounds k = 1 by have := one_le_ksRounds k; omega] at v
+      norm_num at v
+      omega
+    have w := Reuse.gates_le k (ksRounds k) 1 (by omega)
+    simp [Reuse.cost,show ksRounds k ≠ 0 by omega] at w
+    have y := (gate_candidate_widths false (k := k) (by omega)).2.2.2.1
+    rw [gateUpper,ite_eq_right (by omega)] at y
+    omega
 
 end Masking.PINIJoined

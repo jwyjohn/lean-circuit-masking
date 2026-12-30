@@ -127,7 +127,8 @@ theorem general_leaf_costs (hn : n ≤ 1) (k m : ℕ) :
     piniRecB2ARand, show ¬2 ≤ n by omega, hg.2, hw,
     show (sparseRecA2B n k).size = 0 by omega]
 
-/-- The dense merge costs one more gate than the large compact branch. -/
+/-- Express the large compact branch in pairs and shares.
+Adding one gives the dense node cost. -/
 theorem compact_node (n k : ℕ) :
     7*n^2 + (ksRounds k-1)*(7*n^2-2*n) =
       14 * ksRounds k * (n*(n-1)/2) + (5 * ksRounds k + 2)*n := by
