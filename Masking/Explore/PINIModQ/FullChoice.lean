@@ -9,8 +9,9 @@ public import Masking.Explore.PINIModQ.Linear
 /-!
 # Conditional subtraction at full residue width
 
-When the inputs have opposite high bits, their difference from the
-modulus fits in a signed word. Two high inputs always need subtraction.
+Take two canonical inputs with `2^k < 2*q ≤ 2*2^k`.
+When they have opposite high bits, their sum minus the modulus
+fits in a signed word. Two high inputs always need subtraction.
 For two low inputs the high sum bit selects the signed range.
 -/
 

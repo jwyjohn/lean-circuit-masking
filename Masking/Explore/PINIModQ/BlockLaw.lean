@@ -110,8 +110,9 @@ private theorem law {p z : Fin n} (hp : p ≠ z)
   refine ⟨fun j => by rw [get]; exact lt j, ?_⟩
   simp [val,get,Finset.sum_add_distrib]
 
-/-- Each of m disjoint observed blocks can be translated independently
-by every second difference of the residue sum. -/
+/-- A function admits each second difference of the residue sum as an
+independent translation in every coordinate. The proof uses the low
+bits of the block XORs on the zero input. -/
 theorem shifts [DecidableEq W] {G : Gadget (Fin 1) (Fin 1) n n (BitVec k) R W}
     (ht : t < n) (hm : (m+1)*(n-t) ≤ n) (hk : q ≤ 2^k)
     (hc : CorrectA2BQ q G) (hs : IsPINI G t) (d : ℕ) (hd : d ≤ k) :
