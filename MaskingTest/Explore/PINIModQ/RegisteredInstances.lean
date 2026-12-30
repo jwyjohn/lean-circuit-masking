@@ -4,6 +4,7 @@ Released under the MIT license as described in the file LICENSE.
 -/
 import Masking.Explore.PINIModQ.RegisteredTree
 import Masking.Explore.PINIModQ.RegisterIndex
+import Masking.Explore.PINIMixed.IndexedMarks
 
 /-! Direct counts from the two compiled register programs. -/
 
@@ -16,11 +17,17 @@ example (n k q : ℕ) : indexedCircuit (RegSum.add n k q).stage = robustAddQ n k
 example (n k q : ℕ) : indexedCircuit (RegTree.root n k q).box.stage = robustA2BQ n k q :=
   indexedCircuit_eq _
 
+example (n k q : ℕ) : (RegSum.add n k q).stage.indexedCircuit = robustAddQ n k q :=
+  PINIMixed.Pipeline.Stage.indexedCircuit_eq _
+
+example (n k q : ℕ) : (RegTree.root n k q).box.stage.indexedCircuit = robustA2BQ n k q :=
+  PINIMixed.Pipeline.Stage.indexedCircuit_eq _
+
 /-- Evaluate the three counts from the two circuits with shared register flags. -/
 def measured (k q : ℕ) :=
   [2,3,4,8].map fun n =>
-    let a := indexedCircuit (RegSum.add n k q).stage
-    let b := indexedCircuit (RegTree.root n k q).box.stage
+    let a := (RegSum.add n k q).stage.indexedCircuit
+    let b := (RegTree.root n k q).box.stage.indexedCircuit
     (n, (a.size,a.regCount,a.randCount), (b.size,b.regCount,b.randCount))
 
 #guard measured 13 3329 == [
