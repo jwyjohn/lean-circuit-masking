@@ -10,7 +10,8 @@ public import Masking.Explore.PINIMixed.TreeConversion
 /-!
 # Input indices sufficient for all register values
 
-Choose one simulator request for each register input. On a fixed tape,
+Assume nontrivial words, matching marks and order-one robust PINI for
+the circuit's glitch extension. Choose one simulator request for each register input. On a fixed tape,
 agreement on their union fixes every register by induction in program
 order. The union contains at most one index per register.
 -/
@@ -115,7 +116,8 @@ theorem step (hm : c.isReg = isRegGate c.program)
       exact earlier _ _ _ _ _ hv
   exact ⟨∅,Nat.zero_le _,fun h => (hr h).elim⟩
 
-/-- All registers together depend on at most one input index per register and the tape. -/
+/-- For nontrivial words, matching marks and order-one robust PINI for
+`c.glitchExt`, at most `c.regCount` indices fix all registers on each tape. -/
 theorem cover (hm : c.isReg = isRegGate c.program)
     (hp : IsRobustPINI (gadget c) c.glitchExt 1) :
     ∃ S : Finset (Fin n), S.card ≤ c.regCount ∧

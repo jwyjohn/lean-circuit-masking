@@ -123,7 +123,7 @@ theorem robustCsaB2A_isRobustProbingSecure (n k : ℕ) :
       (robustCsaB2A (n+1) k).glitchExt (xorEncoding (n+1) k) n :=
   (robustCsaB2A_isRobustPINI (n+1) k n).isRobustProbingSecure (xorEncoding_isPrivate n k)
 
-/-- The extra compressor takes two stages and the refresh takes one. -/
+/-- With at least two shares the compressor and refresh add three stages. -/
 def csaMaskDepth (n k : ℕ) := if 2 ≤ n then csaDepth n k + 3 else 0
 
 /-- Total gates including the negative mask outputs and the final XOR. -/
@@ -160,7 +160,7 @@ theorem robustCsaB2A_cost (n k : ℕ) :
       csaMaskWords,csaMaskDepth,ite_eq_left (show 2 ≤ m+1+1 by omega),Nat.zero_add,
       Nat.add_sub_cancel_right,and_self]
 
-/-- Depth grows as the sum of two logarithms. -/
+/-- The sum of two logarithmic terms bounds the depth from above. -/
 theorem robustCsaB2A_depth_le (n k : ℕ) :
     (robustCsaB2A n k).depth regCost ≤ 4*(Nat.clog 2 n-1) + 2*Nat.clog 2 k + 7 := by
   have h := robustCsaA2B_depth_le n k

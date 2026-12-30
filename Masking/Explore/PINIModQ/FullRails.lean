@@ -39,7 +39,7 @@ theorem mask_free : Free (mask (k := k)) := by
   rw [← e]
   exact flag_free _
 
-/-- Exchange the two bit masks at the top position. -/
+/-- XOR with the broadcast high bit clears the top position. -/
 def adjust (v : BitVec k) := v ^^^ signMask v
 
 /-- Broadcast the masked high bit and give it the original word mask. -/

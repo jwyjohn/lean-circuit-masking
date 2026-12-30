@@ -65,7 +65,7 @@ structure Step (p : Code k) (a : ℕ) (f : Value k) where
   next : Code k
   /-- The new result. -/
   out : Pin next f
-  /-- Each old wire keeps its value. -/
+  /-- A pin for each previously certified value in the extended program. -/
   keep : ∀ {v : Value k}, Pin p v → Pin next v
   /-- Gate count. -/
   size : next.n = p.n + a

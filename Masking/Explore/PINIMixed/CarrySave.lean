@@ -82,7 +82,8 @@ theorem reduce_sum (x : Fin 3 → BitVec k) :
   rw [sum_pair (x 0) (x 1),add_right_comm (x 0 ^^^ x 1),sum_pair (x 0 ^^^ x 1) (x 2)]
   ac_rfl
 
-/-- Compress three Boolean sharings into two at depth two. -/
+/-- Compress three Boolean sharings into two. The declared depth is two.
+The emitted circuit has depth two for n positive and zero for n zero. -/
 def compress (n k : ℕ) :
     Op n k 3 2 reduce (gates n + 10*n) (regs n + 4*n) (Product.pairs n) 2 := by
   let diff := fun i j : Fin 3 => (Box.select n k i j).seq (Box.xor n k)

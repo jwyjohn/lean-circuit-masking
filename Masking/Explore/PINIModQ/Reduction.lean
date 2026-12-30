@@ -133,7 +133,8 @@ theorem reduce_transfer (q : ℕ) (s : Word.State k N) (ss : List WireId)
   reduce_with_transfer (adder := prefixM) (g := prefixGates n k) (r := prefixRand n k)
     (d := prefixAnds n k) prefix_transfer q s ss hz vz hs ls hr
 
-/-- Add a public word with a supplied zero. A probe in this block costs
+/-- At positive share count the sum includes the public word.
+For regional probes `P` and `P.card + O.card < n`, each probe costs
 at most one index in addition to the requested output indices. -/
 theorem prefix_const_transfer (b : BitVec k) (s : Word.State k N) (xs : List WireId)
     (hz : z < N + s.size) (vz : ∀ x, valAt s x z = 0)

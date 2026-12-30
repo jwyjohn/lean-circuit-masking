@@ -48,17 +48,19 @@ def bitBody (n k r : ℕ)
   let y ← b.mapM fun j => Word.shr j (k-1)
   pure [y]
 
-/-- Compare a Boolean sharing with a public threshold by a biased sum. -/
+/-- At positive share count and width, compare the input XOR `x` with
+`c ≤ 2^(k-1)` when `x.toNat < 2^(k-1)+c`. -/
 def geConst (n k c : ℕ) : Rec.Circuit n k :=
   MaskedCircuit.build 1 n n 1 (bitRand n (prefixRand n k))
     (bitBody n k (prefixRand n k) (biasedM c))
 
-/-- Test membership in the rounding interval on a Boolean sharing. -/
+/-- Test the rounding interval when the input XOR is below `q` and
+`2*q ≤ 2^k`. -/
 def intervalQ (n k q : ℕ) : Rec.Circuit n k :=
   MaskedCircuit.build 1 n n 1 (bitRand n (2*prefixRand n k))
     (bitBody n k (2*prefixRand n k) (windowM q))
 
-/-- Decode the rounded bit of the sum modulo a public modulus.
+/-- Decode the rounded bit for canonical inputs, `0 < q` and `2*q ≤ 2^k`.
 An empty input has empty output and needs no operations. -/
 def decodeQ (n k q : ℕ) : Rec.Circuit n k :=
   if n = 0 then recA2BQ n k q
