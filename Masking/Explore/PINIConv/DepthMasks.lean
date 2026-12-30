@@ -166,6 +166,7 @@ private theorem convert {z : ℕ} (hz : e.v z = 0) (h : Rows e (n+1) 0 xs)
 def mask (n k : ℕ) :=
   if 2 ≤ n then Nat.clog 2 (n-1) * linear k + linear k else 0
 
+/-- The B2A outputs attain the nonlinear depth of the mask tree and the final adder. -/
 theorem mask_cert (n k : ℕ) : Cert (piniRecB2A n k) 0 (mask n k) := by
   apply certify (piniRecB2A_buildOk n k)
   intro e he h

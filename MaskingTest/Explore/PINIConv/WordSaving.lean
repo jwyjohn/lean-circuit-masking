@@ -16,7 +16,12 @@ open PINIMixed
 #guard (List.range 7).all fun n => [0, 1, 2, 3, 4, 8, 32].all fun k =>
   3 * (robustRecA2B n k).randCount == 2 * (piniRecA2B n k).randCount
 
-#guard [2].all fun n => [1].all fun k =>
+#guard [0, 1, 2, 3].all fun k =>
+  let c := pairRecA2B 2 k
+  fastIsPINI c 1 && decide (Implements (c.toGadget (wordInterp k))
+    (addEncoding 2 (BitVec k)) (xorEncoding 2 k) fun s => s)
+
+#guard (List.range 6).all fun n => [0, 1, 2, 3, 4, 8, 32].all fun k =>
   let c := pairRecA2B n k
   let r := ksRounds k
   c.size == 20 * r * Direct.pairCount n + 7 * r * Direct.mass n &&

@@ -56,6 +56,7 @@ instance (base i m z o : ℕ) (xs ys : List WireId) :
   | zero => rw [ksLoopM]; infer_instance
   | succ m ih => rw [ksLoopM]; infer_instance
 
+/-- A generate update adds one multiplication layer. -/
 theorem gen (i : ℕ) (p : Rows e n a xs) (g : Rows e n b ys) (hn : 0 < n)
     (hd : max a b + 1 ≤ d) :
     Check e d (ksGenM e.base i xs ys) (Rows e n (max a b + 1)) := by
@@ -66,6 +67,7 @@ theorem gen (i : ℕ) (p : Rows e n a xs) (g : Rows e n b ys) (hn : 0 < n)
   rw [max_eq_right (show b ≤ max a b + 1 by omega)] at q
   exact q
 
+/-- The compact loop adds one layer per round including the final update. -/
 theorem compact_loop (m i : ℕ) (p : Rows e n a xs) (g : Rows e n b ys) (hn : 0 < n)
     (hd : max a b + m + 1 ≤ d) :
     Check e d (compactLoopM e.base m i xs ys) (Rows e n (max a b + m + 1)) := by
@@ -82,6 +84,7 @@ theorem compact_loop (m i : ℕ) (p : Rows e n a xs) (g : Rows e n b ys) (hn : 0
     refine step.bind fun ps' p' => ?_
     exact (ih (2 * i) p' g' (by omega)).post fun _ h => ⟨h.len, h.eq.trans (by omega)⟩
 
+/-- The loop with full XOR refresh adds one layer per round. -/
 theorem refresh_loop (m i : ℕ) (p : Rows e n a xs) (g : Rows e n b ys) (hn : 0 < n)
     (hd : max a b + m + 1 ≤ d) :
     Check e d (RefreshKS.loop (fullRefresh n k) e.base m i xs ys)
@@ -146,6 +149,7 @@ private theorem finish (p : Rows e n a xs) (g : Rows e n b ys) (h : a ≤ b) (hd
   refine (shifts 1 g hd).bind fun cs c => ?_
   exact (xors p c (d := d) (by omega)).post fun _ hx => ⟨hx.len, hx.eq.trans (by omega)⟩
 
+/-- Exact peak of addition with the multiplication refresh. -/
 theorem original_add {z : ℕ} (hz : e.v z = 0) (x : Rows e n a xs) (y : Rows e n b ys)
     (hn : 0 < n) (hd : max a b + original k ≤ d) :
     Check e d (ksSecAddM e.base z xs ys) (Rows e n (max a b + original k)) := by
@@ -161,6 +165,7 @@ theorem original_add {z : ℕ} (hz : e.v z = 0) (x : Rows e n a xs) (y : Rows e 
   exact (finish p g' (by omega) (d := d) (by omega)).post
     fun _ h => ⟨h.len, h.eq.trans (by omega)⟩
 
+/-- Exact peak of addition with the full XOR refresh. -/
 theorem refresh_add (x : Rows e n a xs) (y : Rows e n b ys) (hn : 0 < n)
     (hd : max a b + linear k ≤ d) :
     Check e d (RefreshKS.add (fullRefresh n k) e.base xs ys)
@@ -174,6 +179,7 @@ theorem refresh_add (x : Rows e n a xs) (y : Rows e n b ys) (hn : 0 < n)
   exact (finish p g' (by omega) (d := d) (by omega)).post
     fun _ h => ⟨h.len, h.eq.trans (by omega)⟩
 
+/-- Exact peak of the compact adder used at direct splits. -/
 theorem compact_add (x : Rows e n a xs) (y : Rows e n b ys) (hn : 0 < n)
     (hd : max a b + linear k ≤ d) :
     Check e d (prefixM e.base xs ys) (Rows e n (max a b + linear k)) := by

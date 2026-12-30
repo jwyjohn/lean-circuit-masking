@@ -25,18 +25,23 @@ variable {k N n a b d : ℕ} {e : Env k N} {xs ys : List WireId} {α : Type}
 /-- Largest wire depth in the list, or zero for the empty list. -/
 def Env.peak (e : Env k N) (xs : List WireId) := xs.foldr (fun i z => max (e.v i) z) 0
 
+/-- The empty list has peak zero. -/
 @[simp] theorem peak_nil : e.peak [] = 0 := rfl
 
+/-- Include the depth of the head when taking a peak. -/
 @[simp] theorem peak_cons {x : WireId} :
     e.peak (x :: xs) = max (e.v x) (e.peak xs) := rfl
 
+/-- Concatenating two lists takes the larger peak. -/
 @[simp] theorem peak_append :
     e.peak (xs ++ ys) = max (e.peak xs) (e.peak ys) := by
   induction xs <;> simp_all [max_assoc]
 
+/-- A peak bound is equivalent to a bound at every wire. -/
 theorem peak_le : e.peak xs ≤ d ↔ ∀ x ∈ xs, e.v x ≤ d := by
   induction xs <;> simp_all
 
+/-- Fold the depth function directly over a list of indices. -/
 theorem peak_map {f : α → WireId} {l : List α} :
     e.peak (l.map f) = l.foldr (fun i z => max (e.v (f i)) z) 0 := by
   induction l <;> simp_all
@@ -48,19 +53,23 @@ structure Rows (e : Env k N) (n a : ℕ) (xs : List WireId) : Prop where
   /-- Exact maximum. -/
   eq : e.peak xs = a
 
+/-- Each member has depth at most the peak. -/
 theorem Rows.le (h : Rows e n a xs) {x : WireId} (hx : x ∈ xs) : e.v x ≤ a :=
   peak_le.mp h.eq.le x hx
 
+/-- Padding with a wire of depth zero preserves the peak. -/
 theorem Rows.pad (h : Rows e n a xs) {z : ℕ} (hz : e.v z = 0) (m : ℕ) :
     Rows e (n + m) a (xs ++ List.replicate m z) := by
   have hz' : e.peak (List.replicate m z) ≤ 0 :=
     peak_le.mpr fun i hi => by rw [List.eq_of_mem_replicate hi, hz]
   exact ⟨by simp [h.len], by simp [h.eq, Nat.eq_zero_of_le_zero hz']⟩
 
+/-- A prefix of wires at depth zero has depth zero. -/
 theorem Rows.take_zero (h : Rows e n 0 xs) (m : ℕ) (hm : m ≤ n) : Rows e m 0 (xs.take m) :=
   ⟨by simp [h.len, hm], Nat.eq_zero_of_le_zero (peak_le.mpr
     fun _ hi => h.le (List.mem_of_mem_take hi))⟩
 
+/-- A suffix of wires at depth zero has depth zero. -/
 theorem Rows.drop_zero (h : Rows e n 0 xs) (m : ℕ) : Rows e (n - m) 0 (xs.drop m) :=
   ⟨by simp [h.len], Nat.eq_zero_of_le_zero (peak_le.mpr
     fun _ hi => h.le (List.mem_of_mem_drop hi))⟩
@@ -99,6 +108,7 @@ instance (xs : List WireId) :
     Back (shlSharesM (k := k) (inputCount := N) xs) := by
   unfold shlSharesM; infer_instance
 
+/-- Shifting all shares preserves their peak nonlinear depth. -/
 theorem shifts (i : ℕ) (h : Rows e n a xs) (ha : a ≤ d) :
     Check e d (shlSharesByM i xs) (Rows e n a) := by
   have t := tabulate e xs (fun x => Word.shl x i) e.v
@@ -120,6 +130,7 @@ private theorem zip_peak (e : Env k N) (h : xs.length = ys.length) :
       simp only [List.zip_cons_cons, List.foldr_cons, peak_cons, ih h]
       omega
 
+/-- A sharewise XOR retains the larger peak. -/
 theorem xors (h : Rows e n a xs) (l : Rows e n b ys) (hd : max a b ≤ d) :
     Check e d (xorSharesM xs ys) (Rows e n (max a b)) := by
   have t := tabulate e (xs.zip ys) (fun p => Word.xor p.1 p.2)
@@ -154,6 +165,7 @@ instance (base : ℕ) (xs : List WireId) :
     (Back.old (f := (List.range xs.length).mapM
       (refreshRowM xs.length (base + s.nextRand) xs)) e u h)
 
+/-- Every pairwise refresh row retains its input depth. -/
 theorem row_refresh (h : Rows e n a xs) (hd : a ≤ d) :
     Check e d (rowRefreshM e.base xs) (Rows e n a) := by
   intro s hok

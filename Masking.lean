@@ -440,6 +440,12 @@ public import Masking.Explore.PINIConv.DepthMasks
 public import Masking.Explore.PINIConv.DepthGrowth
 public import Masking.Explore.PINIConv.RegisterErasure
 public import Masking.Explore.PINIConv.WordSaving
+public import Masking.Explore.PINIConv.Balanced
+public import Masking.Explore.PINIConv.SplitMinima
+public import Masking.Explore.PINIConv.Family
+public import Masking.Explore.PINIConv.JointTransfer
+public import Masking.Explore.PINIConv.Joint
+public import Masking.Explore.PINIConv.StrongPair
 public import Masking.Explore.PINIJoined.JoinedGates
 public import Masking.Explore.PINIJoined.PrefixCells
 public import Masking.Explore.PINIJoined.TwoWidths

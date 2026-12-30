@@ -38,7 +38,7 @@ structure Image (σ : Signature.{0}) (N g : ℕ) where
 def extend (f : Wire N g → Wire N m) (u : Wire N m) :
     Wire N (g+1) → Wire N m
   | .input i => f (.input i)
-  | .gate j => Fin.lastCases u (fun i => f (.gate i)) j
+  | .gate j => if h : j.val < g then f (.gate ⟨j.val,h⟩) else u
 
 private theorem extend_old (f : Wire N g → Wire N m) (u : Wire N m) (w : Wire N g) :
     extend f u w.castSucc = f w := by

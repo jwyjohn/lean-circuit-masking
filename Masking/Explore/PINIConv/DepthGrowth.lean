@@ -79,7 +79,7 @@ theorem comparison (n k : ℕ) :
     omega
   simp [hn, Nat.clog_of_right_le_one (by omega : n ≤ 1)]
 
-/-- The range between a balanced direct depth and the largest of the five costs. -/
+/-- Common bounds within a factor of four of the tree height times the round count. -/
 def Range (n k d : ℕ) : Prop :=
   Nat.clog 2 n * ksRounds k ≤ d ∧ d ≤ 4 * Nat.clog 2 n * ksRounds k
 

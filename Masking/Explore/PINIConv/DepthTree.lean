@@ -54,6 +54,7 @@ private theorem padded {c : Rec.Circuit m k} {z : ℕ} (h : Cert c 0 a)
   rw [Nat.add_sub_of_le hm] at q
   exact (refresh n k a).call q hd
 
+/-- The padded and refreshed left child retains the peak of its original outputs. -/
 theorem first {c : Rec.Circuit m k} {z : ℕ} (h : Cert c 0 a)
     (hz : e.v z = 0) (x : Rows e m 0 xs) (hm : m ≤ n) (hd : a ≤ d) :
     Check e d (Direct.first e.base z n c xs) (Rows e n a) := by
