@@ -65,8 +65,10 @@ def strongCsaB2A (n k : ℕ) : Rec.Circuit n k :=
 /-- The refreshed carry-save B2A has valid outputs and complete inputs. -/
 theorem strongCsaB2A_valid (n k : ℕ) :
     (strongCsaB2A n k).WellFormed ∧ (strongCsaB2A n k).Complete :=
-  ⟨seqCircuit_wellFormed _ _ _ (fullRefresh_wellFormed n k),
-    PINIJoined.seqCircuit_complete _ _ _ (erasedCsaB2A_valid n k).2⟩
+  ⟨seqCircuit_wellFormed (c₂ := erasedCsaB2A n k) (c₁ := fullRefresh n k)
+      (fullRefresh_wellFormed n k) (erasedCsaB2A_valid n k).1,
+    PINIJoined.seqCircuit_complete (c₂ := erasedCsaB2A n k) (c₁ := fullRefresh n k)
+      (fullRefresh_wellFormed n k) (MaskedCircuit.complete_build _ _ _ _ _ _)⟩
 
 /-- The refreshed carry-save B2A computes the same arithmetic sharing. -/
 theorem strongCsaB2A_implements (n k : ℕ) :
@@ -95,7 +97,8 @@ theorem strongCsaB2A_isProbingSecure (n k : ℕ) :
 theorem strongCsaB2A_cost (n k : ℕ) :
     (strongCsaB2A n k).size = (erasedCsaB2A n k).size + n * (n - 1) ∧
     (strongCsaB2A n k).randCount = (erasedCsaB2A n k).randCount + n * (n - 1) / 2 :=
-  ⟨by rw [strongCsaB2A, refreshThen_size], by rfl⟩
+  ⟨by rw [strongCsaB2A, refreshThen_size]; omega,
+    by rw [strongCsaB2A, refreshThen_randCount]; omega⟩
 
 /-! ### Arithmetic to Boolean -/
 
@@ -106,8 +109,10 @@ def strongCsaA2B (n k : ℕ) : Rec.Circuit n k :=
 /-- The refreshed carry-save A2B has valid outputs and complete inputs. -/
 theorem strongCsaA2B_valid (n k : ℕ) :
     (strongCsaA2B n k).WellFormed ∧ (strongCsaA2B n k).Complete :=
-  ⟨seqCircuit_wellFormed _ _ _ (fullRefresh_wellFormed n k),
-    PINIJoined.seqCircuit_complete _ _ _ (erasedCsaA2B_valid n k).2⟩
+  ⟨seqCircuit_wellFormed (c₂ := fullRefresh n k) (c₁ := erasedCsaA2B n k)
+      (erasedCsaA2B_valid n k).1 (fullRefresh_wellFormed n k),
+    PINIJoined.seqCircuit_complete (c₂ := fullRefresh n k) (c₁ := erasedCsaA2B n k)
+      (erasedCsaA2B_valid n k).1 (erasedCsaA2B_valid n k).2⟩
 
 /-- The refreshed carry-save A2B computes the Boolean sharing of an arithmetic sum. -/
 theorem strongCsaA2B_implements (n k : ℕ) :
