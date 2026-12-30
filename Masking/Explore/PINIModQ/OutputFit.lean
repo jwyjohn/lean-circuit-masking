@@ -36,8 +36,9 @@ private theorem next_word (over : 2^k < q) (a b : Words (n+2) k)
   have lt : (a 0).toNat + 1 < q := Nat.lt_of_le_of_lt (a 0).isLt over
   rwa [ZMod.val_cast_of_lt ((b 0).isLt.trans over), ZMod.val_cast_of_lt lt] at e
 
-/-- At positive width two or more shares and a nonempty tape space force
-the modulus to fit whenever all proper output projections are simulatable. -/
+/-- At positive width with at least two shares and a finite nonempty
+tape space, `CorrectB2AQ` and simulation of all proper output projections
+imply `q ≤ 2^k`. -/
 theorem fit_of_outputs [Nonempty R]
     {G : Gadget (Fin 1) (Fin 1) (n+2) (n+2) (BitVec k) R W}
     (hk : 0 < k) (hc : CorrectB2AQ q G) (ho : OutputsSimulatable G (n+1)) :

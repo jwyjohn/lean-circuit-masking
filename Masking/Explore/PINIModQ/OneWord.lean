@@ -89,7 +89,8 @@ def residue (q : ℕ) (x y : BitVec k) := BitVec.ofNat k ((x.toNat + y.toNat) % 
 
 end OneWord
 
-/-- Two registered shares of a modular sum using one uniform word. -/
+/-- A registered table returns the XOR of the selected rows and a
+registered mask. It uses one uniform word. -/
 abbrev oneRandRobustA2BQ (k q : ℕ) : RegConversion k :=
   (OneWord.apply (k := k) (OneWord.residue q)).circuit
 

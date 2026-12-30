@@ -94,7 +94,8 @@ private theorem wordFold_full (xs : List (BitVec k)) : wordFold (2^k) xs = xs.su
     | nil => simp [wordFold]
     | cons b bs => rw [wordFold, conditionalSub_word, ih, List.sum_cons (a := a)]
 
-/-- In the open gap, at least two zero inputs give a positive result for every tape. -/
+/-- For `2^k < 2*q` and `q < 2^k`, the all-zero tuple of length at
+least two gives a positive result on every tape. -/
 theorem a2bQ_zero_positive (m : ℕ) (small : q < 2 ^ k) (large : 2 ^ k < 2*q)
     (ρ : Words (a2bQ (m+2) k q).randCount k) (i : Fin 1) :
     0 < (xorSum (((a2bQ (m+2) k q).toGadget (wordInterp k)).output

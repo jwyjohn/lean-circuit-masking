@@ -7,10 +7,10 @@ module
 public import Masking.Explore.PINIMixed.Stage
 
 /-!
-# A shared table for the register predicate
+# Boolean evaluation of the register predicate
 
-The program evaluates the operation tag of each gate once. Multiple
-lookups in the register count share the valuation.
+The Boolean interpretation reads the operation tag of each gate.
+Its result agrees with the register predicate at every index.
 -/
 
 @[expose] public section
@@ -32,8 +32,7 @@ private theorem marking_eq {u g k : ℕ} (p : Program (regSignature (wordSignatu
     | last => rw [Program.eval_gate_last]; simp [Line.eval,marking,isRegGate]
     | cast j => rw [Program.eval_gate_castSucc,ih]; simp [isRegGate]
 
-/-- Evaluate the register predicate once on each gate and share the resulting
-table across lookups. -/
+/-- Use the Boolean evaluation of the gate tags as the register predicate. -/
 abbrev indexedCircuit {n k m : ℕ} (a : Stage n k (Fin m) (Fin 1)) :
     RegisterCircuit (regSignature (wordSignature k)) (Fin m) (Fin 1) n n where
   toMaskedCircuit := a.circuit.toMaskedCircuit

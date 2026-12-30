@@ -46,7 +46,8 @@ theorem mul_mod_eq {a : ZMod q} (h : a*p = 0) (m : ℕ) :
     _ = a*((m%p+p*(m/p) : ℕ) : ZMod q) := by rw [Nat.mod_add_div]
     _ = _ := by rw [Nat.cast_add,Nat.cast_mul,mul_add,← mul_assoc,h,zero_mul,add_zero]
 
-/-- The row map produces a canonical word in the target ring. -/
+/-- Take the low `k` bits of the canonical representative in the target
+ring. The representative fits when `q ≤ 2^k`. -/
 def changeRow (a b : ZMod q) (x y : BitVec k) : BitVec k :=
   residueWord k (a*(x.toNat : ZMod q) + b*(y.toNat : ZMod q))
 

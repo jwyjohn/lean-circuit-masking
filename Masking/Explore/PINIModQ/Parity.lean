@@ -51,7 +51,8 @@ theorem CorrectA2BQ.fit [Nonempty R] {G : Gadget (Fin 1) (Fin 1) (n+2) (n+2) (Bi
   have u := (xorSum (G.output (fun _ => bits n k (2^k-1) 1) r 0)).isLt
   omega
 
-/-- At least three fitting residues and two shares force an even tape at positive NI order. -/
+/-- With at least two shares and `2 < q ≤ 2^k`, `CorrectA2BQ` and
+positive-order NI force the finite tape space to have even cardinality. -/
 theorem two_dvd_card_of_isNI_a2bQ [Fintype R]
     {G : Gadget (Fin 1) (Fin 1) (n+2) (n+2) (BitVec k) R W}
     (hq : 2 < q) (hk : q ≤ 2^k) (hc : CorrectA2BQ q G)
@@ -86,7 +87,8 @@ theorem two_dvd_card_of_isNI_a2bQ [Fintype R]
   rw [BitVec.toNat_ofNat,Nat.mod_eq_of_lt (hq.trans_le hk),BitVec.toNat_zero] at eq
   omega
 
-/-- A correct positive-order NI word circuit needs a random port. -/
+/-- With at least two shares and `2 < q ≤ 2^k`, a word circuit with
+`CorrectA2BQ` and positive-order NI needs at least one random word. -/
 theorem one_le_randCount_of_isNI_a2bQ (hq : 2 < q) (hk : q ≤ 2^k)
     (c : Rec.Circuit (n+2) k) (hc : CorrectA2BQ q (c.toGadget (wordInterp k)))
     (hs : IsNI (c.toGadget (wordInterp k)) t) (ht : 1 ≤ t) : 1 ≤ c.randCount := by

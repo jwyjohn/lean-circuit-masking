@@ -68,7 +68,8 @@ theorem robustA2BQ_toNat (n k q : ℕ) (hq : 0 < q) (hk : 2*q ≤ 2^k)
   exact (congrArg BitVec.toNat ((congrArg xorSum (a.box.stage.output x ρ i)).trans
     (a.box.correct x ρ i))).trans h
 
-/-- At positive modulus with one extra bit, the output XOR equals the residue decoder. -/
+/-- For `0 < q`, `2*q ≤ 2^k` and every share below `q`, the output XOR
+equals the residue decoder on each tape. -/
 theorem robustA2BQ_correct (n k q : ℕ) (hq : 0 < q) (hk : 2*q ≤ 2^k)
     (x : Fin 1 → Words n k) (ρ : Words (robustA2BQ n k q).randCount k) (i : Fin 1)
     (hx : ResidueShares q (x 0)) :
