@@ -7,6 +7,9 @@ import Masking.Tools.FastCheck.Decide
 
 /-!
 # Word masks and uniform residue inputs
+
+The three seeds in `wordTest` give one tape for each of the first two
+circuits and three distinct tapes for each of the next two.
 -/
 
 namespace Masking.PINIModQ
