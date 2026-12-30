@@ -79,15 +79,22 @@ theorem seed_widths (k : ℕ) :
     (s < g ↔ 2 ≤ k) ∧ (g < s ↔ k ≤ 1) ∧
     (u < g ↔ k ≤ 2 ∨ 8 ≤ k) ∧ (g < u ↔ False) := by
   refine ⟨(seed_reuse k).1,(seed_reuse k).2,?_⟩
-  dsimp only
-  rw [(shiftSeed_cost k).1,(freshReuse_spec k).2]
+  simp only [(shiftSeed_cost k).1,(freshReuse_spec k).2]
+  have eq : (goubinA2BOneRand k).size = if k = 0 then 10 else 5*k+5 := by
+    split
+    next e => subst k; decide +kernel
+    next => exact goubinA2BOneRand_size _ (by omega)
+  simp only [eq]
   by_cases h : k ≤ 2
   · interval_cases k <;> decide
-  have e := reuse_cutoffs false (k := k) (by omega)
-  rw [goubinA2BOneRand_size _ (by omega)] at e ⊢
-  rw [ite_eq_right (by omega)]
-  dsimp only at e
-  omega
+  obtain ⟨_,_,a,b,_⟩ := reuse_cutoffs false (k := k) (by omega)
+  rw [goubinA2BOneRand_size _ (by omega)] at a b
+  rw [ite_eq_right (by omega : ¬ k ≤ 1),ite_eq_right (by omega : k ≠ 0)]
+  refine ⟨by omega,by omega,a.trans (by simp only [h,false_or]),iff_of_false ?_ id⟩
+  apply not_lt.mpr
+  by_cases t : 8 ≤ k
+  · exact (a.mpr t).le
+  exact (b.mpr (by omega)).le
 
 /-- Fixed witnesses in increasing order of size at their respective widths.
 Both seven-gate B2A programs tie at every width. -/
@@ -99,9 +106,11 @@ theorem fixed_seed_costs (k : ℕ) :
     (oneWordB2A k).size = (goubinB2AOneRand k).size ∧
     (goubinB2AOneRand k).size < (evenB2A k).size ∧
     ¬ IsSNIA2B thirteen ∧ IsSNIA2B strongThree := by
-  rw [(freshReuse_spec 3).2,(freshReuse_spec 4).2,oneWordB2A_size,
+  simp only [(freshReuse_spec 3).2,(freshReuse_spec 4).2,thirteen_cost.1,strongThree_cost.1,
+    (shiftSeed_cost 3).1,(shiftSeed_cost 4).1,twentyThree_cost.1,
+    goubinA2BOneRand_size 3 (by decide),goubinA2BOneRand_size 4 (by decide),oneWordB2A_size,
     goubinB2AOneRand_size,evenB2A_size]
-  exact ⟨by decide,by decide,rfl,by decide,fun h => thirteen_not_isSNI h.2.2,
+  exact ⟨by decide,by decide,trivial,by decide,fun h => thirteen_not_isSNI h.2.2,
     strongThree_isPINIA2B.1,strongThree_isPINIA2B.2.1,strongThree_isSNI⟩
 
 /-- Upper gate endpoint for two shares from width three. -/
@@ -119,7 +128,7 @@ theorem seed_savings (strong : Bool) {k : ℕ} (hk : 3 ≤ k) :
   rw [(shiftSeed_cost k).1]
   by_cases e : k ≤ 4
   · interval_cases k <;> cases strong <;> decide
-  rw [shortUpper,seedUpper,ite_eq_right (by omega : k ≠ 3),ite_eq_right (by omega : k ≠ 4)]
+  simp only [shortUpper,seedUpper,ite_eq_right (by omega : k ≠ 3),ite_eq_right (by omega : k ≠ 4)]
   split <;> omega
 
 variable {k : ℕ}
@@ -176,8 +185,8 @@ theorem seed_two_share_costs (k : ℕ) :
     have h := (joined_two_share_costs k).1
     rw [ite_eq_left hk] at h
     refine ⟨least_of_eq ?_,least_of_eq ?_,least_of_eq h.2.2.1,least_of_eq h.2.2.2⟩
-    · simpa using h.1
-    · simpa using h.2.1
+    · simpa [piniA2BGateComplexity] using h.1
+    · simpa [piniB2AGateComplexity] using h.2.1
   next hk =>
     have h : 3 ≤ k := by omega
     obtain ⟨a,b⟩ := seed_mem h
@@ -186,9 +195,49 @@ theorem seed_two_share_costs (k : ℕ) :
       ⟨c,⟨hs.1,hs.2.1,hs.2.2.isPINI_each_order 1⟩,e⟩ ?_,
       CostRange.of_mem b ?_,CostRange.of_mem ⟨c,hs,e⟩ ?_⟩
     all_goals rintro _ ⟨d,hd,rfl⟩
-    · exact five_le_size_of_isPINI_a2b h d hd
-    · exact five_le_size_of_isPINI_b2a h d hd
-    · exact five_le_size_of_isPINI_a2b h d ⟨hd.1,hd.2.1,hd.2.2.isPINI_each_order 1⟩
-    · exact five_le_size_of_isPINI_b2a h d ⟨hd.1,hd.2.1,hd.2.2.isPINI_each_order 1⟩
+    · exact five_le_size_of_isPINI_a2b h d hd.1 hd.2.1 hd.2.2
+    · exact five_le_size_of_isPINI_b2a h d hd.1 hd.2.1 hd.2.2
+    · exact five_le_size_of_isPINI_a2b h d hd.1 hd.2.1 (hd.2.2.isPINI_each_order 1)
+    · exact five_le_size_of_isPINI_b2a h d hd.1 hd.2.1 (hd.2.2.isPINI_each_order 1)
+
+/-- Bounds under the low-three-bit projection and mask hypotheses. -/
+theorem seed_classes (hk : 3 ≤ k) :
+    (∀ c : A2BCircuit k, IsPINIA2B c ∨ IsPINIB2A c →
+      (c.countOps outsideLow = 0 → 6 ≤ c.size) ∧ (LowMasks c → 7 ≤ c.size)) ∧
+    IsLeast (twoGates (fun c : A2BCircuit k => LowMasks c ∧ IsPINIB2A c)) 7 ∧
+    IsLeast (twoGates (fun c : A2BCircuit k => LowMasks c ∧ IsSNIB2A c)) 7 := by
+  refine ⟨?_,?_,?_⟩
+  · rintro c (hc|hc)
+    · exact ⟨fun hb => six_le_size_of_basis_a2b hk hb hc,
+        fun hm => seven_le_size_of_lowMasks_a2b hk hm hc⟩
+    exact ⟨fun hb => six_le_size_of_basis_b2a hk hb hc,
+      fun hm => seven_le_size_of_lowMasks_b2a hk hm hc⟩
+  · simpa only [twoGates,and_assoc] using isLeast_size_isPINI_b2a_lowMasks hk
+  · simpa only [twoGates,and_assoc] using isLeast_size_isSNI_b2a_lowMasks hk
+
+/-- Requiring SNI costs at most two gates in either direction. -/
+theorem seed_gap (k : ℕ) :
+    piniA2BGateComplexity k ≤ sniA2BGateComplexity k ∧
+    sniA2BGateComplexity k ≤ piniA2BGateComplexity k + 2 ∧
+    piniB2AGateComplexity k ≤ sniB2AGateComplexity k ∧
+    sniB2AGateComplexity k ≤ piniB2AGateComplexity k + 2 := by
+  refine ⟨minCost_mono (fun _ h => ⟨h.1,h.2.1,h.2.2.isPINI_each_order 1⟩),?_,
+    minCost_mono (fun _ h => ⟨h.1,h.2.1,h.2.2.isPINI_each_order 1⟩),?_⟩
+  · obtain ⟨c,hc,e⟩ := exists_cost_eq_minCost (good := IsPINIA2B)
+      (cost := fun c : A2BCircuit k => c.size) ⟨_,shiftSeed_isPINIA2B k⟩
+    have v := sniA2B_le_refresh (c := c)
+      ⟨hc.1,hc.2.1,hc.2.2.isNI.isProbingSecure (addEncoding_isPrivate 1 _)⟩
+    rw [Nat.cast_add,e,Nat.cast_ofNat] at v
+    exact v
+  have h := (joined_two_share_costs k).1
+  split at h
+  next hk =>
+    rw [h.2.1,h.2.2.2]
+    interval_cases k <;> norm_num
+  next =>
+    calc
+      _ ≤ 7 := h.2.2.2.2
+      _ = 5 + (2 : ℕ∞) := by norm_num
+      _ ≤ _ := add_le_add_left h.1.2.2.1 2
 
 end Masking.PINIJoined

@@ -589,6 +589,17 @@ public import Masking.Explore.PINIJoined.CompiledPaths
 public import Masking.Explore.PINIJoined.PathInstances
 public import Masking.Explore.PINIJoined.StageRows
 public import Masking.Explore.PINIJoined.SeedBounds
+public import Masking.Explore.PINIJoined.TreeWidths
+public import Masking.Explore.PINIJoined.TreeSecurity
+public import Masking.Explore.PINIJoined.TreeTapes
+public import Masking.Explore.PINIJoined.TreeGates
+public import Masking.Explore.PINIJoined.ManyPaths
+public import Masking.Explore.PINIJoined.RegisteredTrees
+public import Masking.Explore.PINIJoined.ManyComparisons
+public import Masking.Explore.PINIJoined.RegisteredRanges
+public import Masking.Explore.PINIJoined.LocalResidues
+public import Masking.Explore.PINIJoined.DecodeWindow
+public import Masking.Explore.PINIJoined.DecodePaths
 public import Masking.Explore.PINIMixed.Pipeline
 public import Masking.Explore.PINIMixed.Stage
 public import Masking.Explore.PINIMixed.WordCoupling
