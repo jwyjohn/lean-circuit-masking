@@ -498,6 +498,14 @@ public import Masking.Explore.PINIJoined.RegisteredPaths
 public import Masking.Explore.PINIJoined.RegisterCounts
 public import Masking.Explore.PINIJoined.RegisterLimits
 public import Masking.Explore.PINIJoined.Modulus
+public import Masking.Explore.PINIJoined.SmallGates
+public import Masking.Explore.PINIJoined.ArithmeticClass
+public import Masking.Explore.PINIJoined.TapeBounds
+public import Masking.Explore.PINIJoined.TapeLimits
+public import Masking.Explore.PINIJoined.PairPaths
+public import Masking.Explore.PINIJoined.IntervalPaths
+public import Masking.Explore.PINIJoined.CompiledPaths
+public import Masking.Explore.PINIJoined.PathInstances
 public import Masking.Explore.PINIMixed.Pipeline
 public import Masking.Explore.PINIMixed.Stage
 public import Masking.Explore.PINIMixed.WordCoupling

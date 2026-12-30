@@ -302,6 +302,14 @@ private theorem mask_w :
   funext k
   ring
 
+/-- The two marked tape lengths normalized by the square of the number of shares. -/
+theorem marked_word_limits (k : ℕ) :
+    Tendsto (fun n : ℕ => ((robustRecA2B n k).randCount : ℝ) / (n : ℝ)^2)
+      atTop (𝓝 (2 * ksRounds k)) ∧
+    Tendsto (fun n : ℕ => ((robustRecB2A n k).randCount : ℝ) / (n : ℝ)^2)
+      atTop (𝓝 (3 * ksRounds k + 1/2)) :=
+  ⟨return_w.shares k,mask_w.shares k⟩
+
 private theorem plain_g :
     Trend (fun n k => (piniRecA2B n k).size) (fun k => 14 * ksRounds k) plainSlope := by
   simpa using! (((pairs_tree.weight 14 0).add (lengths_tree.weight 5 2)).add
