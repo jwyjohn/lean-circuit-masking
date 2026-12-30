@@ -7,7 +7,7 @@ module
 public import Masking.Explore.PINILimits.Cells
 
 /-!
-# Two physical words for four independent layers
+# Two physical words for four layers with independent tapes
 
 The middle layers use the same input and separate tapes. The final
 layer reads both new bits at the next position. It uses the first
@@ -107,7 +107,7 @@ def mid (j : Fin 3) (y : Fin 3 → X × H) (s : T) := (y j,p.b j y s)
 def high (j : Fin 3) (z : Fin 3 → (X × H) × H) (s : T) : State X H :=
   ((z j).1,(z j).2,p.c j (fun i => (z i).1) s)
 
-/-- Observations on the four independent stages. -/
+/-- Observations on the four stages with independent tapes. -/
 def base (g : (Fin 3 → X) → Tape T → V) : Prop :=
   Both (Probe m) p.low (Both (Probe m) p.mid (Both (Probe m) p.high (Probe m))) g
 

@@ -114,7 +114,8 @@ theorem robustRecB2A_cost (n k : ℕ) :
     simp only [model,F.gates,F.regs,F.words,F.depth,intervalMaskGates,intervalMaskRegs,
       intervalMaskWords,maskDepth,Nat.zero_add,Nat.add_sub_cancel_right,and_self]
 
-/-- The final addition and refresh add one prefix latency and one register stage. -/
+/-- For a positive share count the final addition and refresh add one
+prefix latency and one register stage. The empty circuit has depth zero. -/
 theorem robustRecB2A_depth_le (n k : ℕ) (hk : 2 ≤ k) :
     (robustRecB2A n k).depth regCost ≤ (Nat.clog 2 n+1)*(4*Nat.clog 2 k)+1 := by
   rw [(robustRecB2A_cost n k).2.2.2,← (robustKsB2A_cost n k).2.2.2]

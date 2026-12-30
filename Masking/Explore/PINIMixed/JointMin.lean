@@ -132,7 +132,8 @@ theorem jointTwo_isRobustPINI (t : ℕ) :
     IsRobustPINI (jointTwo.toGadget (regInterp (wordInterp 2))) jointTwo.glitchExt t :=
   layout.secure t
 
-/-- The same witness attains the three resource minima of both directions. -/
+/-- The two-share circuit is well formed and complete, with explicit marks,
+15 gates, one word, two registers and depth one. -/
 theorem jointTwo_cost :
     jointTwo.WellFormed ∧ jointTwo.Complete ∧ jointTwo.isReg = isRegGate jointTwo.program ∧
     jointTwo.size = 15 ∧ jointTwo.randCount = 1 ∧ jointTwo.regCount = 2 ∧ latency jointTwo = 1 :=
@@ -177,8 +178,9 @@ private theorem weighted {t : ℕ} {a b : Encoding 2 (BitVec 2)}
   dsimp only
   omega
 
-/-- Every nonnegative integer weighting of words, registers and depth
-has the same minimizing witness in the two directions. -/
+/-- At width two and positive order the same two-share circuit minimizes
+every natural weighting of words, registers and depth in registeredCosts
+for both directions. -/
 theorem jointTwo_minima (t u v w : ℕ) (ht : 1 ≤ t) :
     let cost := fun c : RegConversion 2 => u*c.randCount + v*c.regCount + w*latency c
     IsLeast (registeredCosts 2 t (xorEncoding 2 2) (addEncoding 2 (BitVec 2)) cost) (u+2*v+w) ∧

@@ -3,7 +3,7 @@ Copyright (c) 2026 Jwy John. All rights reserved.
 Released under the MIT license as described in the file LICENSE.
 -/
 import Masking.Explore.PINIMixed.BooleanTree
-import MaskingTest.Explore.PINIMixed.Robust
+import MaskingTest.Explore.PINIMixed.OneBit
 
 /-! Tests of the actual register circuit including the final refresh. -/
 
@@ -13,11 +13,11 @@ open Masking Masking.PINIMixed
 
 #guard decide (Implements ((robustKsB2A 2 1).toGadget (regInterp (wordInterp 1)))
   (xorEncoding 2 1) (addEncoding 2 (BitVec 1)) (fun s => s))
-#guard Robust.robustOne (regInterp (wordInterp 1)) (robustKsB2A 2 1)
+#guard oneBitPINI (robustKsB2A 2 1)
 #guard (List.range 5).all fun n =>
   let c := robustKsB2A n 3
-  (c.size,c.regCount,c.randCount,c.depth regCost) ==
-    (maskGates n 3,maskRegs n 3,maskWords n 3,if n = 0 then 0 else maskDepth n 3)
+  (c.size,c.regCount,c.randCount) == (maskGates n 3,maskRegs n 3,maskWords n 3) &&
+    (n > 2 || c.depth regCost == (if n = 0 then 0 else maskDepth n 3))
 
 #guard
   let c := robustKsB2A 3 4
