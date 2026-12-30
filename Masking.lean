@@ -518,6 +518,7 @@ public import Masking.Explore.PINIConv.PinLocal
 public import Masking.Explore.PINIConv.PinMerge
 public import Masking.Explore.PINIConv.PinTree
 public import Masking.Explore.PINIConv.PinGrowth
+public import Masking.Explore.PINIConv.TreeOrders
 public import Masking.Explore.PINIJoined.JoinedGates
 public import Masking.Explore.PINIJoined.PrefixCells
 public import Masking.Explore.PINIJoined.TwoWidths
