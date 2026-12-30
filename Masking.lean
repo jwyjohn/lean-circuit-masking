@@ -415,6 +415,10 @@ public import Masking.Explore.PINILimits.ShareGates
 public import Masking.Explore.PINILimits.PrefixGates
 public import Masking.Explore.PINILimits.GateIntervals
 public import Masking.Explore.PINILimits.GateRatios
+public import Masking.Explore.PINILimits.OneCount
+public import Masking.Explore.PINILimits.RowCount
+public import Masking.Explore.PINILimits.FifthCarry
+public import Masking.Explore.PINILimits.TailCounts
 public import Masking.Explore.PINILimits.Thirteen
 public import Masking.Explore.PINILimits.TwentyThree
 public import Masking.Explore.PINILimits.GateTransfer

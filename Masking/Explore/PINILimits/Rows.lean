@@ -298,4 +298,131 @@ theorem two_clog_le_of_rowBudget (c : A2BCircuit k) (h : HasRowBudget c 1)
     count_three c.program
   omega
 
+private theorem questions_many (p : Program (wordSignature k) n g)
+    (x : BitVec k → BitVec k → Fin n → BitVec k)
+    (hx : ∀ i (a a' b : BitVec k), a.getLsbD i = a'.getLsbD i →
+      ∀ j, (x a b j).getLsbD i = (x a' b j).getLsbD i)
+    {B : ℕ} (h : RowBudget B x p) (i : ℕ) (w : Wire n g) :
+    ∃ S : Finset (BitVec k → Bool), S.card ≤ max 1 B * 2 ^ countOps p bitwisePair ∧
+      ∀ a a' b, SameAnswers S a a' → (p.trace (wordInterp k) (x a b) w).getLsbD i =
+        (p.trace (wordInterp k) (x a' b) w).getLsbD i := by
+  classical
+  induction p generalizing i with
+  | empty =>
+    cases w with
+    | input j =>
+      exact ⟨{fun a => a.getLsbD i}, by simp, fun a a' b ha =>
+        hx i a a' b (ha _ (Finset.mem_singleton_self _)) j⟩
+    | gate j => exact j.elim0
+  | @gate g p l ih =>
+    rw [RowBudget] at h
+    rw [countOps_gate]
+    induction w using Wire.lastCases with
+    | castSucc w =>
+      obtain ⟨S,hs,es⟩ := ih h.1 i w
+      refine ⟨S, hs.trans (Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by decide)
+        (Nat.le_add_right ..))), ?_⟩
+      simpa only [Program.trace_gate_castSucc] using es
+    | last =>
+      cases ha : arithmetic l.op with
+      | true =>
+        obtain ⟨S,hs,es⟩ := h.2 ha i
+        exact ⟨S, hs.trans ((le_max_right 1 B).trans (Nat.le_mul_of_pos_right _
+          (Nat.pow_pos (by decide)))), es⟩
+      | false =>
+        choose S hs es using fun j => ih h.1 (srcBit i l.op) (l.wires j)
+        refine ⟨Finset.univ.biUnion S, ?_, fun a a' b he => ?_⟩
+        · refine Finset.card_biUnion_le.trans ((Finset.sum_le_sum (fun j _ => hs j)).trans ?_)
+          rw [Finset.sum_const, smul_eq_mul, Finset.card_univ, Fintype.card_fin, pow_add,
+            Nat.mul_comm, ← Nat.mul_assoc (max 1 B)]
+          apply Nat.mul_le_mul_left
+          generalize l.op = o at ha ⊢
+          cases o <;> simp [arithmetic, bitwisePair] at ha ⊢
+        · change ((p.gate l).eval (wordInterp k) (x a b) (Fin.last g)).getLsbD i =
+            ((p.gate l).eval (wordInterp k) (x a' b) (Fin.last g)).getLsbD i
+          rw [Program.eval_gate_last, Program.eval_gate_last]
+          unfold Line.eval
+          apply read_bit i l.op ha
+          exact fun j => es j a a' b fun f hf =>
+            he f (Finset.mem_biUnion.mpr ⟨j,Finset.mem_univ _,hf⟩)
+
+/-- A single bit of either output needs at most one arithmetic row per
+leaf of its expression in binary bitwise gates. -/
+theorem width_le_bitwise_of_budget {B : ℕ} (c : A2BCircuit k) (h : HasRowBudget c B)
+    (hc : Implements (c.toGadget (wordInterp k)) (addEncoding 2 (BitVec k)) (xorEncoding 2 k)
+      fun s => s) : k ≤ max 1 B * 2 ^ (c.countOps bitwisePair + 1) := by
+  classical
+  obtain ⟨r, hr⟩ := h
+  let X (a b : BitVec k) := c.inputVec (fun _ => ![a,b]) (r b)
+  have hx (i) (a a' b : BitVec k) (ha : a.getLsbD i = a'.getLsbD i) (j) :
+      (X a b j).getLsbD i = (X a' b j).getLsbD i := by
+    unfold X MaskedCircuit.inputVec
+    cases c.src j with
+    | inr q => rfl
+    | inl p =>
+      obtain ⟨l, u⟩ := p
+      fin_cases u
+      · exact ha
+      · rfl
+  have port (j : Fin 2) : ∃ S : Finset (BitVec k → Bool),
+      S.card ≤ max 1 B * 2 ^ c.countOps bitwisePair ∧ ∀ a a' b, SameAnswers S a a' →
+        ((c.toGadget (wordInterp k)).wire (c.out 0 j) (fun _ => ![a,b]) (r b)).getLsbD (k - 1) =
+        ((c.toGadget (wordInterp k)).wire (c.out 0 j) (fun _ => ![a',b]) (r b)).getLsbD (k - 1) := by
+    cases c.out 0 j with
+    | none => exact ⟨∅, by simp, fun _ _ _ _ => rfl⟩
+    | some w => exact questions_many c.program X hx hr (k-1) w
+  obtain ⟨S,hs,es⟩ := port 0
+  obtain ⟨T,ht,et⟩ := port 1
+  rw [pow_succ, ← mul_assoc, Nat.mul_two]
+  refine (width_le_card_of_sum_rows (S ∪ T) ?_).trans
+    ((Finset.card_union_le _ _).trans (Nat.add_le_add hs ht))
+  intro a a' b h
+  have eq (z) := A2BCircuit.out_xor_out hc (fun _ => ![z,b]) (r b)
+  simp only [Matrix.cons_val_zero, Matrix.cons_val_one] at eq
+  rw [← eq a, ← eq a', BitVec.msb_eq_getLsbD_last, BitVec.msb_eq_getLsbD_last,
+    BitVec.getLsbD_xor, BitVec.getLsbD_xor,
+    es a a' b (fun f hf => h f (Finset.mem_union_left _ hf)),
+    et a a' b (fun f hf => h f (Finset.mem_union_right _ hf))]
+
+/-- Shifts and arithmetic operations can double the initial question budget
+at most once per gate. -/
+theorem width_le_arithmetic_of_budget {B : ℕ} (c : A2BCircuit k) (h : HasRowBudget c B)
+    (hc : Implements (c.toGadget (wordInterp k)) (addEncoding 2 (BitVec k)) (xorEncoding 2 k)
+      fun s => s) : k ≤ max 1 B * 2 ^ (c.countOps arithmetic + c.countOps shift) := by
+  refine (width_le_of_rowBudget c h hc).trans ?_
+  rw [pow_add, ← mul_assoc]
+  apply Nat.mul_le_mul_right
+  refine le_trans ?_ (Nat.mul_le_mul_left (max 1 B) (Nat.lt_two_pow_self (n := c.countOps arithmetic)))
+  rw [Nat.mul_succ, add_comm _ (max 1 B)]
+  exact Nat.add_le_add (le_max_left ..) (Nat.mul_le_mul_right _ (le_max_right ..))
+
+/-- Each of two disjoint gate counts must cover the width divided by the
+question budget. Rounding occurs after the division. -/
+theorem two_clog_le_of_budget {B : ℕ} (c : A2BCircuit k) (h : HasRowBudget c B)
+    (hc : Implements (c.toGadget (wordInterp k)) (addEncoding 2 (BitVec k)) (xorEncoding 2 k)
+      fun s => s) : 2 * Nat.clog 2 ((k + (max 1 B - 1)) / max 1 B) ≤ c.size + 1 := by
+  have bound (m : ℕ) (hm : k ≤ max 1 B * 2 ^ m) :
+      Nat.clog 2 ((k + (max 1 B - 1)) / max 1 B) ≤ m := by
+    apply Nat.clog_le_of_le_pow
+    rw [← Nat.lt_succ_iff, Nat.div_lt_iff_lt_mul (by omega), Nat.succ_mul, mul_comm]
+    omega
+  have ha := bound _ (width_le_arithmetic_of_budget c h hc)
+  have hb := bound _ (width_le_bitwise_of_budget c h hc)
+  have ht : c.countOps arithmetic + c.countOps shift + c.countOps bitwisePair ≤ c.size :=
+    count_three c.program
+  omega
+
+/-- A circuit with at most g gates needs at least k divided by
+`2 ^ ((g + 1) / 2)` questions for some arithmetic bit when this quotient exceeds one. -/
+theorem width_le_of_gate_limit {B g : ℕ} (c : A2BCircuit k) (h : HasRowBudget c B)
+    (hc : Implements (c.toGadget (wordInterp k)) (addEncoding 2 (BitVec k)) (xorEncoding 2 k)
+      fun s => s) (hg : c.size ≤ g) : k ≤ max 1 B * 2 ^ ((g + 1) / 2) := by
+  have ht : c.countOps arithmetic + c.countOps shift + c.countOps bitwisePair ≤ c.size :=
+    count_three c.program
+  by_cases ha : c.countOps arithmetic + c.countOps shift ≤ (g + 1) / 2
+  · exact (width_le_arithmetic_of_budget c h hc).trans
+      (Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by decide) ha))
+  · exact (width_le_bitwise_of_budget c h hc).trans
+      (Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by decide) (by omega)))
+
 end Masking.PINILimits
