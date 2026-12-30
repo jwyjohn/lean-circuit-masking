@@ -71,7 +71,8 @@ def entry (u : Run k (words k)) (i : Fin (2^k)) : BitVec k :=
 /-- All signals after the single register layer. -/
 def bus (u : Run k (words k)) : Fin (words k) → BitVec k := Fin.cons (addr u) (P.entry u)
 
-/-- Every address and table tuple has the same probability for each input. -/
+/-- When the first shares agree, one tape permutation matches the
+address and all table entries together. -/
 theorem matchBus : Matches (fun u v : Run k (words k) => P.bus u = P.bus v) 0 := by
   apply Registered.matchTuple
   intro x y a b e

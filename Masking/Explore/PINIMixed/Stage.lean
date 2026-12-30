@@ -10,8 +10,11 @@ public import Masking.Explore.PINIMixed.Pipeline
 # Stages of a register circuit
 
 Each label can follow the input cones at one index. The simulator must include
-that index in its request. A stage emits actual gates into a program prefix.
-It may start at any register depth. The top level supplies the standard layout.
+that index in its request. The builder takes certified data at depth
+`d` and tape words at depth zero. It requires `d + M.d ≤ C.limit` and
+a safety certificate for each label. The top level starts at zero.
+`valid` and `output` hold for any output type. `secure` uses a finite
+output type. `cost` uses a nonempty output type and `n = 0 → F.g = 0`.
 -/
 
 @[expose] public section
@@ -61,7 +64,8 @@ def Model.Sim (M : Model n k I O) : Prop :=
       ∃ e : Equiv.Perm (Tape k M.r), ∀ a,
         (∀ l ∈ P, M.view l x a y (e a)) ∧ (∀ j ∈ A, M.view (M.out j) x a y (e a))
 
-/-- A stage works in any larger program with the supplied input certificates. -/
+/-- Given the depth budget, data and tape pins and safe labels, return
+the output pins at depth `d + M.d` with the specified resource increments. -/
 def Model.Build (M : Model n k I O) :=
   ∀ {C : Context k} (p : Block C) (d : ℕ) (x : C.Run → Data n k I)
     (a : C.Run → Tape k M.r) (s : Fin n → Rel C),
@@ -175,7 +179,8 @@ theorem output (x : Data n k (Fin m)) (r : Tape k F.r) (i : O) :
     (F.circuit.toGadget (regInterp (wordInterp k))).output x r i = F.run x r i :=
   funext fun j => (F.wire (x,r) (F.layout.result i j).w).trans ((F.layout.result i j).val (x,r))
 
-/-- Exact counts and depth. With no shares the depth is zero for a zero-size stage. -/
+/-- Exact counts and depth for a nonempty output type, assuming zero
+gates at zero shares. For positive share counts an output witnesses the depth. -/
 theorem cost [Nonempty O] (h : n = 0 → F.g = 0) :
     F.circuit.size = F.g ∧ F.circuit.regCount = F.q ∧ F.circuit.randCount = F.r ∧
     F.circuit.depth regCost = if n = 0 then 0 else F.d := by
@@ -206,7 +211,8 @@ theorem cost [Nonempty O] (h : n = 0 → F.g = 0) :
       exact e.symm.le.trans (Finset.le_sup (f := gateDepths F.layout.next.prog regCost)
         (Finset.mem_univ j))
 
-/-- The simulator covers the circuit's own extension map, including output cones. -/
+/-- For a finite output type, simulation covers the circuit's own
+extension map and all requested output cones at every order. -/
 theorem secure [Fintype O] (t : ℕ) :
     IsRobustPINI (F.circuit.toGadget (regInterp (wordInterp k))) F.circuit.glitchExt t := by
   classical

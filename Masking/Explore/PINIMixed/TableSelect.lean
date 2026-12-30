@@ -85,7 +85,7 @@ def lit (p : Block C) (hs : Safe C S) (a : BitVec k) :
   exact addLine (p := p) l hs (Nat.zero_le _) (fun _ => rfl) rfl
     (fun u v _ => comb (p := p) l rfl u v (fun i => Fin.elim0 i))
 
-/-- An arithmetic negation or logical shift uses the incoming cone. -/
+/-- Each unary operation preserves the incoming cone. -/
 def unary (op : Un) (hs : Safe C S) (a : Pin p f d S) :
     Step p 1 0 (fun b => Pin b (fun u => op.eval (f u)) d S) := by
   let l : Line (regSignature (wordSignature k)) C.N p.g := ⟨.gate (op.toOp k), fun _ => a.w⟩

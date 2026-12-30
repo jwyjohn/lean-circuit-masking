@@ -9,11 +9,13 @@ public import Masking.Explore.PINIMixed.Latency
 /-!
 # Two registers are necessary for two-share conversions
 
-If there is only one register, its input cone contains only primary
-inputs. It therefore depends on one share and the tape. Couple the
-opposite output for two values of that share. The same pair of tapes
-still works after changing the other share. This gives a rectangle
-of four outputs that contradicts either conversion identity.
+A correct two-share conversion at width `k ≥ 2` with robust PINI at
+order `t ≥ 1` and `c.isReg = isRegGate c.program` needs at least two
+registers. With a sole register, program order restricts its input
+cone to primary inputs. Simulation of that cone restricts the share
+inputs to at most one index. Couple the opposite output for two values
+of that share. The same tapes match it after changing the other share.
+The resulting rectangle contradicts either conversion identity.
 -/
 
 @[expose] public section
@@ -125,7 +127,8 @@ private theorem raw {Q} {B : Finset (Fin 2)}
     exact (c.toGadget_wire_input_rand _ _ _ _ q e).trans
       (c.toGadget_wire_input_rand _ _ _ _ q e).symm
 
-/-- With one register, changing the opposite share leaves every register value fixed. -/
+/-- With explicit marks and robust PINI at order one, a sole register
+depends on at most one input share and the tape. -/
 theorem localReg (hm : c.isReg = isRegGate c.program) (h : c.regCount = 1)
     (hp : IsRobustPINI (G c) c.glitchExt 1) :
     ∃ i : Fin 2, ∀ j, c.isReg j = true → ∀ x y r,
@@ -193,7 +196,8 @@ private theorem transfer (j : Fin 2) (hp : IsRobustPINI (G c) c.glitchExt 1)
   · obtain ⟨hx,hy⟩ := hr a (reg_in c hw)
     exact hx.symm.trans (eq.trans hy)
 
-/-- One register forces a rectangle identity for any commutative combination of shares. -/
+/-- With one explicit register and robust PINI at order one, each
+commutative combination of shares satisfies a rectangle identity. -/
 theorem rectangle (hm : c.isReg = isRegGate c.program) (h : c.regCount = 1)
     (hp : IsRobustPINI (G c) c.glitchExt 1)
     (op : BitVec k → BitVec k → BitVec k) (comm : ∀ a b, op a b = op b a) :
