@@ -157,4 +157,18 @@ theorem strongCsaB2A_isSNI_iff (n k t : ℕ) (hn : 0 < n) (hk : 0 < k) :
   · intro ht
     exact (strongCsaB2A_isSNI (d + 1) k).mono (by omega)
 
+/-- The named PINI A2B family has its least random-word count at one of the
+carry-chain or sparse-tree candidates. -/
+theorem namedPINI_A2B_rand_minimum (n k : ℕ) :
+    IsLeast {r : ℕ | ∃ c, Price.DirectA (n := n) (k := k) c ∧ c.randCount = r}
+      (min (cgvA2B n k).randCount (sparseRecA2B n k).randCount) :=
+  (Price.pini_minima n k).2
+
+/-- The named full-order SNI A2B family has its least random-word count at
+one of the carry-chain or refreshed sparse-tree candidates. -/
+theorem namedSNI_A2B_rand_minimum (n k : ℕ) :
+    IsLeast {r : ℕ | ∃ c, Price.Strong (n := n) (k := k) c ∧ c.randCount = r}
+      (min (cgvA2B n k).randCount (strongSparseA2B n k).randCount) :=
+  (Price.sni_minima n k).2
+
 end Masking.PINIConv

@@ -36,6 +36,14 @@ example (n k : ℕ) :
     IsPINI ((erasedCsaB2A n k).toGadget (wordInterp k)) n :=
   erasedCsaB2A_isPINI n k n
 
+example (n k : ℕ) (hn : 2 ≤ n) :
+    IsSNI ((pairRecB2A n k).toGadget (wordInterp k)) 1 :=
+  pairRecB2A_isSNI_one n k hn
+
+example (k t : ℕ) (hk : 1 ≤ k) :
+    IsSNI ((pairRecB2A 2 k).toGadget (wordInterp k)) t ↔ t < 2 :=
+  pairRecB2A_two_orders k t hk
+
 #guard fastIsPINI (erasedCsaA2B 2 2) 1 = true
 #guard fastIsSNI (erasedCsaA2B 2 2) 1 = false
 #guard fastIsSNI (strongCsaA2B 2 2) 1 = true
