@@ -391,6 +391,11 @@ public import Masking.Explore.PINILimits.SixA
 public import Masking.Explore.PINILimits.Six
 public import Masking.Explore.PINILimits.Thirteen
 public import Masking.Explore.PINILimits.TwentyThree
+public import Masking.Explore.PINILimits.GateTransfer
+public import Masking.Explore.PINILimits.SeparateArithmetic
+public import Masking.Explore.PINILimits.ThirteenRows
+public import Masking.Explore.PINILimits.Joint
+public import Masking.Explore.PINILimits.Columns
 public import Masking.Explore.PINIMixed.Joined
 public import Masking.Explore.PINIMixed.DirectRounds
 public import Masking.Explore.PINIMixed.TwoCosts

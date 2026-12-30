@@ -231,7 +231,7 @@ private theorem questions_one (p : Program (wordSignature k) n g)
             Nat.mul_comm]
           apply Nat.mul_le_mul_left
           generalize l.op = o at ha ⊢
-          cases o <;> simp [arithmetic, bitwisePair, wordSignature] at ha ⊢
+          cases o <;> simp [arithmetic, bitwisePair] at ha ⊢
         · change ((p.gate l).eval (wordInterp k) (x a b) (Fin.last g)).getLsbD i =
             ((p.gate l).eval (wordInterp k) (x a' b) (Fin.last g)).getLsbD i
           rw [Program.eval_gate_last, Program.eval_gate_last]
