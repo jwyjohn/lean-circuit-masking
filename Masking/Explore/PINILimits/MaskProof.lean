@@ -177,7 +177,7 @@ private theorem two (ht : check d (p.map code) = true) (hp : Path 2 p q)
         exact apart_sound ht (aux hz hf') (List.mem_append_right _
           (List.mem_map.mpr ⟨_,aux hz hg', he.other.symm⟩))
 
-/-- A checked pool admits no correct continuation with the given number of gates. -/
+/-- No Path of length n+2 from a checked pool has two Good outputs satisfying Pair. -/
 theorem exclude (ht : checkMore d n (p.map code) = true) (hp : Path (n+2) p q)
     (hf : f ∈ q) (hg : g ∈ q) (sf : Good f) (sg : Good g) (he : Pair d f g) : False := by
   induction n generalizing p with

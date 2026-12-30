@@ -12,9 +12,9 @@ meta import Lean.Elab.Tactic
 # Three-bit conversion with thirteen gates
 
 Mask the word of generate bits by a selector. Shift the two resulting
-shares to obtain even words s and t. In the first output the sum with t
-followed by XOR with t retains only its carry. The final sum with s
-adds the other carry. Exchange s and t for the second output.
+shares to obtain even words s and t. The word (a + t) XOR t equals
+a XOR the carry-in word of a + t. Add s to this result.
+Exchange s and t for the second output.
 -/
 
 @[expose] public section
@@ -140,10 +140,109 @@ theorem thirteen_isPINIA2B : IsPINIA2B thirteen := by
 /-- The exact gate and random word costs of the three-bit circuit. -/
 theorem thirteen_cost : thirteen.size = 13 ∧ thirteen.randCount = 1 := ⟨rfl,rfl⟩
 
+/-- The low bit of the second output reveals the low bit of the second share. -/
+theorem thirteen_not_isSNI : ¬ IsSNI (thirteen.toGadget (wordInterp 3)) 1 := by
+  apply not_isSNI_one_of_out thirteenBody (run_pair thirteenBody ports) 0 0 0 1
+  change ∀ r s, wire 15 0 0 r ≠ wire 15 0 1 s
+  rw [at_second]
+  decide +kernel
+
+/-- Use the existing tape to mask both outputs of the three-bit conversion. -/
+def strongThreeBody : BuildM (wordSignature 3) 3 (List (List WireId)) := do
+  let _ ← thirteenBody
+  let x ← Word.xor 12 2
+  let y ← Word.xor 15 2
+  pure [[x,y]]
+
+/-- The two-share SNI conversion with fifteen gates and one random word. -/
+def strongThree : A2BCircuit 3 := MaskedCircuit.build 1 2 2 1 1 strongThreeBody
+
 /-- The two-share PINI minimum at width three is at most thirteen. -/
 theorem piniA2BGateComplexity_three_le_thirteen : piniA2BGateComplexity 3 ≤ 13 := by
   have h := minCost_le (cost := fun c : A2BCircuit 3 => c.size) thirteen_isPINIA2B
   rw [thirteen_cost.1] at h
   exact h
+
+namespace Thirteen
+
+private def high (a b r : B) : B := first a b r ^^^ r
+private def lowOut (a b r : B) : B := second a b r ^^^ r
+
+private theorem high_perm (a b : B) : Function.Bijective (high a b) := by
+  exact (Fintype.bijective_iff_injective_and_card _).mpr
+    ⟨(by decide +kernel : ∀ a b, Function.Injective (high a b)) a b,rfl⟩
+
+private theorem high_free : Loc ∅ high := loc_none id high high_perm
+
+private theorem low_free : Loc ∅ lowOut := by
+  have e : lowOut = fun a b r => (a+b) ^^^ high a b r := by
+    funext a b r
+    rw [lowOut,high,← correct a b r,BitVec.xor_assoc]
+    rw [xor_left_comm (second a b r),xor_cancel_left]
+  rw [e]
+  exact loc_none id _ fun a b => (xor_left_bijective _).comp (high_perm a b)
+
+private def extraWires : List {f : T // Local f} :=
+  wires ++ [⟨high,∅,by simp,high_free⟩,⟨lowOut,∅,by simp,low_free⟩]
+
+private def extra (i : ℕ) : T := fun a b r => Word.valAt strongThreeBody.run'.2 (triple a b r) i
+
+private theorem extra_table : List.ofFn (fun i : Fin 18 => extra i) =
+    extraWires.map Subtype.val := by
+  run_tac
+    let goal ← Lean.Elab.Tactic.getMainGoal
+    let some (_,_,rhs) := (← goal.getType).eq? | throwError "Expected an equality."
+    goal.assign (← Lean.Meta.mkEqRefl rhs)
+
+private theorem extra_loc : WireLoc strongThreeBody.run'.2 := by
+  intro i hi
+  change i < 18 at hi
+  have h : extra i ∈ extraWires.map Subtype.val := by
+    rw [← extra_table,List.mem_ofFn]
+    exact ⟨⟨i,hi⟩,rfl⟩
+  obtain ⟨f,_,hf⟩ := List.mem_map.mp h
+  exact (show Local (extra i) from hf ▸ f.property)
+
+private theorem high_eq : extra 16 = high :=
+  Option.some.inj (congrArg (fun xs => xs[16]?) extra_table)
+
+private theorem low_eq : extra 17 = lowOut :=
+  Option.some.inj (congrArg (fun xs => xs[17]?) extra_table)
+
+private theorem strong_ports : strongThreeBody.run'.1 = [[16,17]] := rfl
+
+end Thirteen
+
+/-- One word suffices to simulate both output probes without input shares, one at a time. -/
+theorem strongThree_isSNI : IsSNI (strongThree.toGadget (wordInterp 3)) 1 := by
+  apply isSNI_one_of_wire
+  · intro w
+    obtain ⟨S,hS,h⟩ := wires_simulatable strongThreeBody extra_loc w
+    exact ⟨fun _ => S,fun _ => hS,h⟩
+  · intro l j
+    rw [Subsingleton.elim l 0]
+    have hi : Loc ∅ (extra 16) := high_eq.symm ▸ high_free
+    have hj : Loc ∅ (extra 17) := low_eq.symm ▸ low_free
+    have ho := out_simulatable strongThreeBody (run_pair strongThreeBody strong_ports) hi hj j
+    simp only [ite_self] at ho
+    exact ho
+
+/-- The additional output masks cancel in the decoded word. -/
+theorem strongThree_isPINIA2B : IsPINIA2B strongThree := by
+  refine ⟨MaskedCircuit.wellFormed_of_buildOk 1 2 2 1 1 strongThreeBody (by decide),
+    ?_,strongThree_isSNI.isPINI_each_order 1⟩
+  intro x r i
+  change Fin 1 → BitVec 3 at r
+  rw [Subsingleton.elim i 0]
+  refine (congrArg xorSum (output_eq_valAt strongThreeBody
+    (run_pair strongThreeBody strong_ports) x r)).trans ?_
+  change xorSum _ = ∑ j, x 0 j
+  rw [xorSum_two,Fin.sum_univ_two]
+  change extra 16 (x 0 0) (x 0 1) (r 0) ^^^ extra 17 (x 0 0) (x 0 1) (r 0) = _
+  rw [high_eq,low_eq,high,lowOut,BitVec.xor_assoc,xor_left_comm (r 0)]
+  simp [correct]
+
+/-- The SNI conversion at width three uses fifteen gates and one random word. -/
+theorem strongThree_cost : strongThree.size = 15 ∧ strongThree.randCount = 1 := ⟨rfl,rfl⟩
 
 end Masking.PINILimits

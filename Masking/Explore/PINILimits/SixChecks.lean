@@ -9,7 +9,7 @@ public import Masking.Explore.PINILimits.MaskTable
 /-!
 # One random word without a mask requirement
 
-The first gate has twelve possible codes. Two are invariant under
+The first gate has twelve distinct codes after the test `possible`. Two are invariant under
 exchange of the inputs and five pairs are exchanged.
 -/
 
@@ -28,7 +28,7 @@ private theorem minus : fourAfter false (sub a r) = true := by decide +kernel
 private theorem rev : fourAfter false (sub r a) = true := by decide +kernel
 private theorem masked : fourAfter false (a ^^^ r) = true := by decide +kernel
 
-/-- Seven representatives of all first gates up to exchange of the inputs. -/
+/-- Seven representatives of the first codes that pass `possible`, up to input exchange. -/
 def firsts := [0, add a a, add r r, add a r, sub a r, sub r a, a ^^^ r]
 
 /-- The B2A tests for the seven representatives. -/

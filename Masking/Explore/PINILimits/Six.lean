@@ -8,7 +8,7 @@ public import Masking.Explore.PINILimits.SixA
 public import Masking.Explore.PINILimits.Seven
 
 /-!
-# Six gates with a single word and three binary operations
+# Six gates for correct two-share 1-PINI conversions in BinaryWord
 
 Swap the two input shares to put the first gate in the list of checked
 representatives. The argument permits all input layouts and output positions.
@@ -67,7 +67,7 @@ private theorem representative {z : Fn} (h : Next sources z) :
   obtain ⟨k,rfl⟩ := port_mem hy
   exact table i j k (possible_of_zero _ hg)
 
-/-- Five binary steps from just the raw ports cannot give a correct pair. -/
+/-- No five-step Path from the ports has two Good outputs satisfying Pair. -/
 theorem no_five (d : Bool) {q : List Fn} {f g : Fn}
     (hp : Path 5 sources q) (hf : f ∈ q) (hg : g ∈ q)
     (sf : Good f) (sg : Good g) (he : Pair d f g) : False := by
@@ -106,7 +106,7 @@ open PINIConv
 
 variable {k : ℕ}
 
-/-- One word with binary XOR, addition and subtraction needs six or more gates for B2A. -/
+/-- A well-formed correct two-share 1-PINI B2A in BinaryWord needs six gates or more. -/
 theorem six_le_size_of_binaryWord_b2a (hk : 3 ≤ k) (c : A2BCircuit k)
     (hb : BinaryWord c) (h : IsPINIB2A c) : 6 ≤ c.size := by
   refine Lanes.size_of_no_path (n := 5) hk false _ (fun _ hx => hx)
@@ -116,7 +116,7 @@ theorem six_le_size_of_binaryWord_b2a (hk : 3 ≤ k) (c : A2BCircuit k)
   simp only [xorEncoding, addEncoding, xorSum_two, Fin.sum_univ_two] at he
   exact he
 
-/-- One word with binary XOR, addition and subtraction needs six or more gates for A2B. -/
+/-- A well-formed correct two-share 1-PINI A2B in BinaryWord needs six gates or more. -/
 theorem six_le_size_of_binaryWord_a2b (hk : 3 ≤ k) (c : A2BCircuit k)
     (hb : BinaryWord c) (h : IsPINIA2B c) : 6 ≤ c.size :=
   Lanes.size_of_no_path (n := 5) hk true _ (fun _ hx => hx)

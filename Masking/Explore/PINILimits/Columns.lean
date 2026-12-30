@@ -160,8 +160,7 @@ open Column
 
 variable [Fintype R] [Nonempty R] {G : Gadget (Fin 1) (Fin 1) 3 3 (BitVec k) R W}
 
-/-- A2B with jointly protected majority columns needs two additional
-random bits per observed index beyond the even-mask bound. -/
+/-- Protected majority columns multiply the A2B tape cardinality bound by sixteen. -/
 theorem card_of_columns_a2b (hk : 3 ≤ k) (h : WithColumns G)
     (hc : Implements G (addEncoding 3 (BitVec k)) (xorEncoding 3 k) fun s => s) :
     (2 ^ (k-1) * 4) ^ 2 ≤ Fintype.card R := by

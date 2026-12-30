@@ -18,7 +18,8 @@ The last prefix gives the A2B output.
 Take the difference of successive Boolean sharings. For each new
 input share a rectangle with any earlier share translates exactly
 one difference at those two positions. Recording just the earlier
-positions gives a triangular array of independently variable words.
+positions gives a triangular array. Its support at zero input contains
+a translate of every array of even words.
 -/
 
 @[expose] public section
@@ -147,8 +148,7 @@ private theorem translate {Y : Data n k R} (h : Matches Y)
         ite_eq_right ne, sub_zero]
     · rw [ht _ hu hj]
 
-/-- Every earlier position in every extension supplies k minus one
-independent bits at the all-zero input. -/
+/-- At zero input every array of even translations of the record is attainable. -/
 theorem card [Fintype R] [Nonempty R]
     (Y : (Fin (n+1) → BitVec k) → R → Fin (n+1) → Fin (n+1) → BitVec k)
     (h : Matches Y) (hc : ∀ x r j, xorSum (fun i => Y x r i j) = total x j) :

@@ -6,6 +6,7 @@ module
 
 public import Masking.Explore.PINILimits.Gates
 public import Masking.Explore.PINILimits.TwoBits
+public import Masking.Explore.PINILimits.Uses
 import Masking.Explore.PINILimits.Parallel
 public import Masking.Security.MixedPINI.Conversions
 import Mathlib.Tactic.FinCases
@@ -1495,5 +1496,44 @@ theorem five_le_size_of_isPINI_b2a (hk : 3 ≤ k) (c : A2BCircuit k) (hw : c.Wel
   have e := hc x r 0
   simp only [xorEncoding, addEncoding, xorSum_two, Fin.sum_univ_two] at e
   exact e
+
+private theorem uses_exclude (hk : 3 ≤ k) {S U : Multiset (Uses.V k m)}
+    {L : List (Uses.Gate k m)} (h : Uses.Net d S U L) {P : Val k m → Prop}
+    (hP : Pool k m g P) (hi : ∀ x ∈ S, P x ∧ Safe x) (hl : g + L.length ≤ 4) : False := by
+  induction h generalizing g P with
+  | done x y h =>
+    obtain ⟨_,ht,he⟩ := hP.pad (show g ≤ 4 by simpa using hl)
+    obtain ⟨hx,sx⟩ := hi x (by simp)
+    obtain ⟨hy,sy⟩ := hi y (by simp)
+    exact ht.exclude_four hk (he x hx) (he y hy) (d := d) ⟨h,sx,sy⟩
+  | dup _ ih => exact ih hP (fun x hx => hi x (by simpa using hx)) hl
+  | @step o x y S U L hs _ ih =>
+    have step : Step P (Uses.val (o,x,y)) := by
+      have hx := (hi x (by simp)).1
+      have hy := (hi y (by simp)).1
+      fin_cases o
+      · exact .binary 0 hx hy
+      · exact .binary 3 hx hy
+      · exact .binary 4 hx hy
+    apply ih (hP.add step hs) _ (by rw [List.length_cons] at hl; omega)
+    intro z hz
+    rcases Multiset.mem_cons.mp hz with rfl | hz
+    · exact ⟨.inr rfl,hs⟩
+    obtain ⟨hz,sz⟩ := hi z (by simp [hz])
+    exact ⟨.inl hz,sz⟩
+
+/-- The four-step exclusion also applies to binary continuations with
+arbitrary tape length and support matching at each gate. -/
+theorem Uses.Net.five (hk : 3 ≤ k) {S U : Multiset (Uses.V k m)}
+    {L : List (Uses.Gate k m)} (h : Uses.Net d S U L) (hr : ∀ z ∈ S, Uses.Raw z) :
+    5 ≤ L.length := by
+  by_contra hn
+  apply uses_exclude hk h .empty _ (by omega)
+  intro x hx
+  refine ⟨hr x hx,?_⟩
+  rcases hr x hx with rfl | rfl | ⟨_,rfl⟩
+  · exact .inl fun _ _ t _ => ⟨t,rfl⟩
+  · exact .inr fun _ _ t _ => ⟨t,rfl⟩
+  · exact .inl fun _ _ t _ => ⟨t,rfl⟩
 
 end Masking.PINILimits
