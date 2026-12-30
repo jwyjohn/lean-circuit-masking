@@ -17,6 +17,7 @@ private def b (y r : BitVec 3) :=
 #guard ∀ x y r, x + (a x (b y r) &&& 6) + (y - (b y (a x r) &&& 6)) = x ^^^ y
 
 open Masking Masking.PINIMixed
+#guard ∀ x r, a x r = Pipeline.Table.Three.alpha x r ∧ b x r = Pipeline.Table.Three.beta x r
 #guard decide (Implements (jointThreeB2A.toGadget (regInterp (wordInterp 3)))
   (xorEncoding 2 3) (addEncoding 2 (BitVec 3)) (fun s => s))
 #guard (jointThreeB2A.size,jointThreeB2A.regCount,jointThreeB2A.randCount,

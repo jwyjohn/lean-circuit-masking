@@ -1,7 +1,11 @@
+/-
+Copyright (c) 2026 Jwy John. All rights reserved.
+Released under the MIT license as described in the file LICENSE.
+-/
 import Masking.Explore.PINIMixed.PairStage
 import MaskingTest.Explore.PINIMixed.Robust
 
-/-! Check the two word permutations and their commutator. -/
+/-! Check both sender permutations and the carry correction. -/
 namespace MaskingTest.PINIMixed.PairMessages
 
 private def a (x r : BitVec 2) := r ^^^ ((x &&& r) <<< 1)
