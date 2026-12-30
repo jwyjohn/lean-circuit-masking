@@ -105,24 +105,33 @@ private theorem local_output (q : ℕ) (x : Data n k (Fin (m+1)))
   rw [erased_output,(stage n k q m).output]
   exact run x r
 
-/-- The same pure expression describes both circuits on unrelated tapes. -/
-theorem decode_values (q : ℕ) (x : Data n k (Fin (m+1))) (i : Fin 1) :
-    let c := decodeSum n k q m
-    let d := registeredDecodeSum n k q m
-    (∀ r, xorSum ((c.toGadget (wordInterp k)).output x r i) = residueResult q (shares q x)) ∧
-    (∀ r, xorSum ((d.toGadget (regInterp (wordInterp k))).output x r i) =
-      residueResult q (shares q x)) := by
+/-- The ordinary path has the scalar value of the local residue sum. -/
+theorem decode_sum_value (q : ℕ) (x : Data n k (Fin (m+1))) (i : Fin 1) :
+    ∀ r, xorSum (((decodeSum n k q m).toGadget (wordInterp k)).output x r i) =
+      residueResult q (shares q x) := by
   let s := stage n k q m
-  constructor
-  · intro r
-    change xorSum (((seqCircuit (decodeQ n k q) (eraseRegisters s.circuit)
-      (eraseRegisters_valid _ s.valid).1).toGadget (wordInterp k)).output x r i) =
-      residueResult q (shares q x)
-    rw [seq_many, decoder_value]
-    congr 1
-    exact local_output q x (seqRand (decodeQ n k q) (eraseRegisters s.circuit) r).1
   intro r
+  dsimp [decodeSum] at r ⊢
+  have hs := seq_many (b := eraseRegisters s.circuit) (a := decodeQ n k q)
+    (h := (eraseRegisters_valid _ s.valid).1) x r i
+  calc
+    _ = xorSum (((decodeQ n k q).toGadget (wordInterp k)).output
+        (((eraseRegisters s.circuit).toGadget (wordInterp k)).output x
+          (seqRand (decodeQ n k q) (eraseRegisters s.circuit) r).1)
+          (seqRand (decodeQ n k q) (eraseRegisters s.circuit) r).2 i) :=
+      congrArg xorSum hs
+    _ = residueResult q (shares q x) := by
+      rw [decoder_value]
+      congr 1
+      exact local_output q x (seqRand (decodeQ n k q) (eraseRegisters s.circuit) r).1
+
+/-- The registered path has the scalar value of the local residue sum. -/
+theorem registered_decode_value (q : ℕ) (x : Data n k (Fin (m+1))) (i : Fin 1) :
+    ∀ r, xorSum (((registeredDecodeSum n k q m).toGadget (regInterp (wordInterp k))).output x r i) =
+      residueResult q (shares q x) := by
+  let s := stage n k q m
   let A := RegBit.decoder n k q
+  intro r
   let t := splitTape s.r A.stage.r r
   exact (congrArg xorSum ((s.seq A.stage).output x r i)).trans
     ((A.correct (s.run x t.1) t.2 i).trans (congrArg (residueResult q) (run x t.1)))
@@ -144,16 +153,16 @@ theorem decode_domain_iff (n k q m : ℕ) :
       DecodeDomain n k q m) := by
   constructor <;> constructor
   · intro h x hx
-    rw [← (decode_values q x 0).1 0]
+    rw [← decode_sum_value q x 0 0]
     exact h x 0 0 hx
   · intro h x r i hx
-    rw [(decode_values q x i).1]
+    rw [decode_sum_value q x i r]
     exact h x hx
   · intro h x hx
-    rw [← (decode_values q x 0).2 0]
+    rw [← registered_decode_value q x 0 0]
     exact h x 0 0 hx
   intro h x r i hx
-  rw [(decode_values q x i).2]
+  rw [registered_decode_value q x i r]
   exact h x hx
 
 /-- The spare-bit domain works for all arities, including zero shares. -/
