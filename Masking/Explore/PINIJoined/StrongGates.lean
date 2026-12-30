@@ -156,6 +156,23 @@ theorem sniA2B_le_refresh {c : A2BCircuit k} (h : IsSecureA2B c) :
   rw [Nat.add_comm]
   exact minCost_le (cost := fun d : A2BCircuit k => d.size) hs
 
+/-- The shared-product circuit with a two-gate input refresh supplies
+a complete PINI cell at every order, including the two small widths. -/
+theorem refreshed_reuse_cell (k : ℕ) :
+    PINIMixed.Conv.Valid
+      (seqCircuit (A2BCostAlt.reuse k) (addRefreshTwo k) (addRefreshTwo_wellFormed k))
+      PINIMixed.Conv.IsA2B (2 + if k ≤ 1 then 0 else A2BCostAlt.Reuse.gates k)
+      (if k ≤ 1 then 1 else 2) := by
+  have h := Joined.isSecureA2B_reuse k
+  refine ⟨seqCircuit_wellFormed _ _ _ h.1,
+    seqCircuit_complete _ _ _ (MaskedCircuit.complete_build _ _ _ _ _ _),
+    seqCircuit_implements (wordInterp k) h.2.1 (addRefreshTwo_implements k),
+    (refresh_secure_a2b_isSNI h).isPINI_each_order,?_,?_⟩
+  · rw [PINIMixed.Conv.ofCircuit_gates,seqCircuit_size,(A2BCostAlt.reuse_spec k).2.2.1]
+    rfl
+  · rw [PINIMixed.Conv.ofCircuit_rands,seqCircuit_randCount,(A2BCostAlt.reuse_spec k).2.1]
+    split <;> rfl
+
 /-- SNI has the same lower bounds as PINI and a two-gate refresh suffices for A2B. -/
 theorem sni_gate_intervals (hk : 3 ≤ k) :
     5 ≤ sniA2BGateComplexity k ∧ sniA2BGateComplexity k ≤ ↑(gateUpper true k) ∧

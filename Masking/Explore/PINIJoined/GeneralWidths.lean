@@ -159,4 +159,117 @@ theorem changed_winner (n k m : ℕ) :
   rw [g,w,← not_lt (a := pathGates n k m),← not_lt (a := pathWords n k m),a,b]
   omega
 
+/-- The change in each minimum splits into one saving per input and
+one fixed saving at the return. Both minima improve even at length one. -/
+theorem general_gains (n k m : ℕ) :
+    let b := min (min (bczGates n) (coronGates n)+1) (piniRecB2A n k).size
+    let w := min (bczRand n) (piniRecB2A n k).randCount
+    pathGates n k m = generalGates n k m + (m+1)*(inputGates n k-b) +
+      2*Direct.pairCount n + Direct.leftCount n ∧
+    pathWords n k m = generalWords n k m + (m+1)*(inputWords n k-w) + Direct.pairCount n ∧
+    (generalGates n k m < pathGates n k m ↔ 2 ≤ n) ∧
+    (generalWords n k m < pathWords n k m ↔ 2 ≤ n) := by
+  obtain ⟨⟨⟨B,hb,g⟩,_⟩,⟨⟨A,ha,r⟩,_⟩⟩ := input_minima n k
+  obtain ⟨⟨_,lg⟩,⟨_,lw⟩⟩ := Price.b2a_minima n k
+  have a := Nat.mul_le_mul_left (m+1) (lg ⟨B,.inl hb,g⟩)
+  have c := Nat.mul_le_mul_left (m+1) (lw ⟨A,.inl ha,r⟩)
+  by_cases hn : 2 ≤ n
+  · have := (Direct.pair_pos n).2 hn
+    obtain ⟨s,t⟩ := sparse_gap n k
+    dsimp only [pathGates,pathWords,generalGates,generalWords]
+    rw [Nat.mul_sub,Nat.mul_sub]
+    omega
+  have l := leaf_costs (n := n) (by omega) k m
+  have v := general_leaf_costs (n := n) (by omega) k m
+  simp only [Prod.mk.injEq] at l v
+  have z : Direct.pairCount n = 0 ∧ Direct.leftCount n = 0 := by
+    have e := Direct.pair_partition n
+    rw [Direct.tree_pairs,show n-1 = 0 by omega,mul_zero] at e
+    omega
+  have g₀ : inputGates n k = 0 ∧ inputWords n k = 0 := by
+    have u := leaf_costs (n := n) (by omega) k 0
+    simp only [Prod.mk.injEq,pathGates,pathWords,zero_add,one_mul,zero_mul] at u
+    omega
+  simp [l.1,l.2,v.1,v.2,g₀.1,g₀.2,z.1,z.2,hn]
+
+/-- First width for a tie or a saving in gates at `n,m ≥ 2`. -/
+def gateMatch (n m : ℕ) :=
+  firstWidth (m*(7*n^2)) (m*(7*n^2-2*n)-treeGateStep n)
+    ((m+1)*(min (bczGates n) (coronGates n)+1)+m*n+(sparseRecA2B n 1).size-1)
+
+/-- First width for a tie or a saving in words at `n,m ≥ 2`. -/
+def wordMatch (n m : ℕ) :=
+  let p := 3*(n*(n-1)/2)
+  firstWidth (m*p) (m*p-treeWordStep n) ((m+1)*bczRand n+(sparseRecA2B n 1).randCount-1)
+
+/-- The first weak saving uses a one-unit reduction of the constant
+in the strict test. Both constants are positive at two or more shares. -/
+theorem general_match (hn : 2 ≤ n) (k m : ℕ) :
+    let D := directSum (compactAdd n k) m
+    (generalGates n k m ≤ D.net.gates ↔ 2 ≤ m ∧ gateMatch n m ≤ k) ∧
+    (generalWords n k m ≤ D.net.rands ↔ 2 ≤ m ∧ wordMatch n m ≤ k) := by
+  dsimp only
+  rw [(directSum_cost _ _).1,(directSum_cost _ _).2]
+  by_cases hm : 2 ≤ m
+  case neg =>
+    rcases show m = 0 ∨ m = 1 by omega with rfl | rfl
+    · have := Price.b2a_positive n k hn
+      simp only [generalGates,generalWords,zero_mul,one_mul,zero_add]
+      omega
+    have := (compact_vs_general n k).1.mpr hn
+    have := (compact_vs_general n k).2.mpr hn
+    simp only [one_mul]
+    omega
+  have h := compact_vs_sparse hn k
+  have x := Nat.mul_le_mul_left m h.2.2.1.le
+  have y := Nat.mul_le_mul_left m h.2.2.2.le
+  have w := (Price.b2a_positive n k hn).2
+  have z : 0 < (m+1)*bczRand n := Nat.mul_pos (by omega) (by omega)
+  have p : 0 < (m+1)*(min (bczGates n) (coronGates n)+1) := by positivity
+  have hg := lt_of_lt_of_le (tree_steps_lt hn).1 (Nat.mul_le_mul_right _ hm)
+  have hw := lt_of_lt_of_le (tree_steps_lt hn).2 (Nat.mul_le_mul_right _ hm)
+  rw [generalGates,generalWords,mul_min,mul_min,Nat.succ_mul _ (piniRecB2A n k).size,
+    Nat.succ_mul _ (piniRecB2A n k).randCount,gateMatch,wordMatch,firstWidth_tree hg,
+    firstWidth_tree hw]
+  by_cases hk : 2 ≤ k
+  · have e : 3 * ksRounds k * (n*(n-1)/2) =
+        3*(n*(n-1)/2) + (ksRounds k-1) * (3*(n*(n-1)/2)) := by
+      rw [Nat.mul_right_comm,mul_ksRounds]
+    rw [(compactAdd_cost n k hn hk).1,(compactAdd_cost n k hn hk).2,e,
+      (sparse_affine n k).1,(sparse_affine n k).2]
+    rw [(compactAdd_cost n k hn hk).1] at x
+    rw [(compactAdd_cost n k hn hk).2,e] at y
+    omega
+  obtain ⟨e,f⟩ := compactAdd_cost_small n k (.inl (by omega))
+  rw [e,f,mul_zero]
+  rw [e] at x
+  omega
+
+private theorem compare_change {a b c : ℕ} (h : a < b) :
+    compare a c ≠ compare b c ↔ a ≤ c ∧ c ≤ b := by
+  cases x : compare a c <;> cases y : compare b c <;>
+    simp only [compare_lt_iff_lt,compare_eq_iff_eq,compare_gt_iff_gt] at x y <;>
+    simp <;> omega
+
+/-- All changes in the three-way comparison, including entry into a tie
+and departure from a tie. The upper endpoint uses the old strict test. -/
+theorem comparison_changes (n k m : ℕ) :
+    let D := directSum (compactAdd n k) m
+    (compare (generalGates n k m) D.net.gates ≠ compare (pathGates n k m) D.net.gates ↔
+      2 ≤ n ∧ 2 ≤ m ∧ gateMatch n m ≤ k ∧ k < gateWidth n m) ∧
+    (compare (generalWords n k m) D.net.rands ≠ compare (pathWords n k m) D.net.rands ↔
+      2 ≤ n ∧ 2 ≤ m ∧ wordMatch n m ≤ k ∧ k < wordWidth n m) := by
+  dsimp only
+  by_cases hn : 2 ≤ n
+  · obtain ⟨_,_,g,w⟩ := general_gains n k m
+    obtain ⟨a,b⟩ := general_match hn k m
+    obtain ⟨c,d⟩ := width_criterion n k m
+    rw [compare_change (g.mpr hn),compare_change (w.mpr hn),a,b,
+      ← not_lt (a := pathGates n k m),← not_lt (a := pathWords n k m),c,d]
+    omega
+  have h : n ≤ 1 := by omega
+  obtain ⟨a,b⟩ := Prod.mk.inj (general_leaf_costs h k m)
+  obtain ⟨c,d⟩ := Prod.mk.inj (leaf_costs h k m)
+  simp [a,b,c,d,hn]
+
 end Masking.PINIJoined

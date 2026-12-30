@@ -37,15 +37,34 @@ private def casesAt (n k : ℕ) : Bool :=
 
 #guard (List.range 6).all fun n => [0,1,2,3,4,8,16,32].all (casesAt n)
 
+#guard (generalGates 2 8 1,generalWords 2 8 1) == (98,13)
+
+private def comparisons (n k m : ℕ) : Bool :=
+  let g := gateMatch n m
+  let w := wordMatch n m
+  let G := m*compactGates n k
+  let W := m*prefixAddWords n k
+  decide (compare (generalGates n k m) G ≠ compare (pathGates n k m) G ↔
+    2 ≤ n ∧ 2 ≤ m ∧ g ≤ k ∧ k < gateWidth n m) &&
+  decide (compare (generalWords n k m) W ≠ compare (pathWords n k m) W ↔
+    2 ≤ n ∧ 2 ≤ m ∧ w ≤ k ∧ k < wordWidth n m)
+
+#guard (List.range 6).all fun n => [0,1,2,3,4,6,8,10,16,18,32].all fun k =>
+  [0,1,2,3,15].all (comparisons n k)
+
 private def adjacent (n m : ℕ) : Bool :=
   let G := generalGateWidth n m
   let W := generalWordWidth n m
+  let X := gateMatch n m
+  let Y := wordMatch n m
   let b := min (bczGates n) (coronGates n) + 1
-  [G-1,G,W-1,W].all fun k =>
+  [G-1,G,W-1,W,X-1,X,Y-1,Y].all fun k =>
     let a := piniRecA2BGates n k - Direct.leftCount n
     let v := piniRecA2BRand n k
     decide ((m+1)*b + m*n + a < m*compactGates n k ↔ G ≤ k) &&
-      decide ((m+1)*bczRand n + v < m*prefixAddWords n k ↔ W ≤ k)
+      decide ((m+1)*bczRand n + v < m*prefixAddWords n k ↔ W ≤ k) &&
+      decide ((m+1)*b + m*n + a ≤ m*compactGates n k ↔ X ≤ k) &&
+      decide ((m+1)*bczRand n + v ≤ m*prefixAddWords n k ↔ Y ≤ k)
 
 #guard [2,3,4,5,6,7,8].all fun n => [2,3,15].all (adjacent n)
 
@@ -61,6 +80,17 @@ private def row (n k : ℕ) :=
     let g := (m+1)*b + m*n + (piniRecA2BGates n k - Direct.leftCount n)
     let v := (m+1)*w + piniRecA2BRand n k
     (min g (m*compactGates n k),min v (m*prefixAddWords n k))
+
+private def selected (n k m : ℕ) :=
+  if m = 1 ∨ (n = 8 ∧ (k < 64 ∨ m < 15)) then
+    (m*compactGates n k,m*prefixAddWords n k)
+  else
+    let b := if n = 2 then coronGates n+1 else bczGates n+1
+    ((m+1)*b + m*n + (piniRecA2BGates n k - Direct.leftCount n),
+      (m+1)*bczRand n + piniRecA2BRand n k)
+
+#guard [2,3,4,8].all fun n => [8,16,32,64].all fun k =>
+  row n k == [1,3,15].map (selected n k)
 
 #guard ([2,3,4,8].flatMap fun n => [8,16,32,64].map (row n)) == [
   [(76,9),(122,17),(266,41)],[(100,12),(146,20),(290,44)],
