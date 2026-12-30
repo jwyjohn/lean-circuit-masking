@@ -22,7 +22,7 @@ namespace Masking.PINIMixed.Pipeline.Merge
 open Prefix
 variable {n k l r : ℕ}
 
-/-- Split a Boolean word at an arbitrary boundary. -/
+/-- Split the XOR sum at a share index. -/
 theorem xor_split (v : Fin (l+r) → BitVec k) :
     xorSum v = xorSum (fun i => v (Fin.castAdd r i)) ^^^
       xorSum (fun j => v (Fin.natAdd l j)) := by

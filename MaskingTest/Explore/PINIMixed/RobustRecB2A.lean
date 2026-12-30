@@ -3,7 +3,7 @@ Copyright (c) 2026 Jwy John. All rights reserved.
 Released under the MIT license as described in the file LICENSE.
 -/
 import Masking.Explore.PINIMixed.RobustRecB2A
-import MaskingTest.Explore.PINIMixed.Robust
+import MaskingTest.Explore.PINIMixed.OneBit
 
 /-! Check both blocks of the masked sum with the new interval conversion. -/
 
@@ -12,7 +12,7 @@ open Masking Masking.PINIMixed
 
 #guard decide (Implements ((robustRecB2A 2 1).toGadget (regInterp (wordInterp 1)))
   (xorEncoding 2 1) (addEncoding 2 (BitVec 1)) (fun s => s))
-#guard Robust.robustOne (regInterp (wordInterp 1)) (robustRecB2A 2 1)
+#guard oneBitPINI (robustRecB2A 2 1)
 #guard (List.range 5).all fun n =>
   let c := robustRecB2A n 3
   let b := robustKsB2A n 3
