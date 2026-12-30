@@ -47,7 +47,8 @@ theorem squares (n : ℕ) : 2 * pairCount n + mass n + n ≤ 2 * n ^ 2 := by
   have := aux n (by omega)
   omega
 
-/-- The tape length is between half and three times the quadratic expression. -/
+/-- The tape uses at most `3 * ksRounds k * n^2` words for all share counts.
+For `2 ≤ n` it uses at least half of `ksRounds k * n^2` words. -/
 theorem tape : Rec.Bounds (fun n k => (piniRecA2B n k).randCount) 3 := by
   constructor
   · intro n k
