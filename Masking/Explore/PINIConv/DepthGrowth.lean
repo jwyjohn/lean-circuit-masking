@@ -58,8 +58,8 @@ theorem powers (h k : ℕ) :
     rw [ite_eq_left hp, ite_eq_right (by omega), pred_pow hh, Nat.succ_mul]
   rcases (show h = 0 ∨ h = 1 by omega) with rfl | rfl <;> norm_num
 
-/-- Direct and XOR-refresh trees have equal depth. A strict saving against
-the multiplication refresh starts at width six. -/
+/-- Direct and XOR-refresh trees have equal nonlinear depth. They save
+nonlinear depth over the original exactly for `2 ≤ n ∧ 6 ≤ k`. -/
 theorem comparison (n k : ℕ) :
     (piniRecA2B n k).depth nonlinearCost = (xorRecA2B n k).depth nonlinearCost ∧
     (sparseRecA2B n k).depth nonlinearCost = (piniRecA2B n k).depth nonlinearCost ∧

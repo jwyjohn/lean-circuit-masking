@@ -515,6 +515,9 @@ public import Masking.Explore.PINIConv.PinRows
 public import Masking.Explore.PINIConv.PinProduct
 public import Masking.Explore.PINIConv.PinStage
 public import Masking.Explore.PINIConv.PinLocal
+public import Masking.Explore.PINIConv.PinMerge
+public import Masking.Explore.PINIConv.PinTree
+public import Masking.Explore.PINIConv.PinGrowth
 public import Masking.Explore.PINIJoined.JoinedGates
 public import Masking.Explore.PINIJoined.PrefixCells
 public import Masking.Explore.PINIJoined.TwoWidths

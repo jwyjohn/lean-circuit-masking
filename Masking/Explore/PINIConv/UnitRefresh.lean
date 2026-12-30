@@ -20,12 +20,14 @@ open Depth (Env Rows)
 
 variable {k N n a d : ℕ} {e : Env k N} {xs : List WireId}
 
+/-- Restrict through one inner loop of the complete refresh. -/
 instance (base i m : ℕ) (xs : List WireId) :
     Back (fullRefreshInnerM (k := k) (inputCount := N) base i m xs) := by
   induction m generalizing xs with
   | zero => rw [fullRefreshInnerM]; infer_instance
   | succ m ih => rw [fullRefreshInnerM]; infer_instance
 
+/-- Restrict through the outer loop of the complete refresh. -/
 instance (base m : ℕ) (xs : List WireId) :
     Back (fullRefreshOuterM (k := k) (inputCount := N) base m xs) := by
   induction m generalizing xs with

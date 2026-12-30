@@ -20,20 +20,24 @@ open Rec
 
 variable {k N n m a b d : ℕ} {e : Env k N} {xs ys : List WireId}
 
+/-- Restrict through a propagate update with an embedded refresh. -/
 instance (base i : ℕ) (c : Rec.Circuit n k) (xs : List WireId) :
     Back (RefreshKS.prop (N := N) c base i xs) := by
   unfold RefreshKS.prop; infer_instance
 
+/-- Restrict through all rounds with an embedded refresh. -/
 instance (base i m : ℕ) (c : Rec.Circuit n k) (xs ys : List WireId) :
     Back (RefreshKS.loop (N := N) c base m i xs ys) := by
   induction m generalizing i xs ys with
   | zero => rw [RefreshKS.loop]; infer_instance
   | succ m ih => rw [RefreshKS.loop]; infer_instance
 
+/-- Restrict through a propagate update with multiplication by ones. -/
 instance (base i z o : ℕ) (xs : List WireId) :
     Back (ksPropM (k := k) (inputCount := N) base z o i xs) := by
   unfold ksPropM; infer_instance
 
+/-- Restrict through the original prefix loop. -/
 instance (base i m z o : ℕ) (xs ys : List WireId) :
     Back (ksLoopM (k := k) (inputCount := N) base z o m i xs ys) := by
   induction m generalizing i xs ys with
@@ -110,6 +114,7 @@ private theorem original_loop {z o : ℕ} (hz : e.v z = 1) (ho : e.v o = 1) (m i
     rw [Nat.mul_succ (n+2) (m+1),Nat.mul_succ (2*n+5) (m+1)]
     exact ⟨c,r,by omega,by omega⟩
 
+/-- Restrict through a child call and its expansion. -/
 instance (base z n : ℕ) (c : Rec.Circuit m k) (xs : List WireId) :
     Back (expand (N := N) base z n c xs) := by unfold expand; infer_instance
 

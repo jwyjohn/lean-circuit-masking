@@ -23,6 +23,7 @@ open PINIMixed.Pipeline.Product (pairs slot)
 
 variable {m k : ℕ}
 
+/-- Restrict through a balanced refresh row. -/
 instance (i : Fin (m+1)) : Back (row (k := k) i) := by unfold row; infer_instance
 
 private theorem peak {α : Type} (xs : List α) (f : α → ℕ) (d : ℕ) (h : xs ≠ []) :

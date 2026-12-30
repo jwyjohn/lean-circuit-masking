@@ -29,6 +29,7 @@ def tree (n : ℕ) (xs : List WireId) : BuildM (wordSignature k) N WireId :=
 termination_by n
 decreasing_by all_goals omega
 
+/-- Restrict through a balanced XOR tree. -/
 instance (n : ℕ) (xs : List WireId) : Back (tree (k := k) (N := N) n xs) := by
   induction n using Nat.strong_induction_on generalizing xs with
   | ind n ih =>

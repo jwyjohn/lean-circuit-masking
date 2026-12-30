@@ -21,12 +21,14 @@ open Depth (Env Rows peak_le)
 
 variable {k N n a b d : ℕ} {e : Env k N} {xs ys : List WireId}
 
+/-- Restrict through the cross terms of an ISW product. -/
 instance (base : ℕ) (xs ys : List WireId) (l : List (ℕ × ℕ)) :
     Back (iswPairsM (k := k) (inputCount := N) base xs ys l) := by
   induction l with
   | nil => rw [iswPairsM]; infer_instance
   | cons p l ih => cases p; rw [iswPairsM]; infer_instance
 
+/-- Restrict through an entire ISW product. -/
 instance (base : ℕ) (xs ys : List WireId) :
     Back (iswMulM (k := k) (inputCount := N) base xs ys) := by
   unfold iswMulM; infer_instance

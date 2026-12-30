@@ -65,12 +65,17 @@ private theorem raise_peak (l : List α) (v : α → ℕ) (m : ℕ) (hl : 0 < l.
     | nil => simp
     | cons y ys => rw [ih (by simp)]; omega
 
+/-- Restrict through a sharewise XOR. -/
 instance (xs ys : List WireId) :
     Back (xorSharesM (k := k) (inputCount := N) xs ys) := by
   unfold xorSharesM; infer_instance
+
+/-- Restrict through a simultaneous shift by a fixed distance. -/
 instance (xs : List WireId) (i : ℕ) :
     Back (shlSharesByM (k := k) (inputCount := N) i xs) := by
   unfold shlSharesByM; infer_instance
+
+/-- Restrict through a shift by one. -/
 instance (xs : List WireId) :
     Back (shlSharesM (k := k) (inputCount := N) xs) := by
   unfold shlSharesM; infer_instance
@@ -130,10 +135,12 @@ theorem indices (x : Rows e n a xs) (hn : 0 < n) (m : ℕ) :
   rw [raise_peak _ (fun i => e.v (xs.getD i 0)) m (by simpa),
     ← peak_map (f := fun i => xs.getD i 0),ev,x.eq]
 
+/-- Restrict through one refresh row. -/
 instance (n i : ℕ) (xs : List WireId) (j : ℕ) :
     Back (refreshRowM (k := k) (N := N) n i xs j) := by
   unfold refreshRowM; infer_instance
 
+/-- Restrict through all refresh rows. -/
 instance (base : ℕ) (xs : List WireId) :
     Back (rowRefreshM (k := k) (N := N) base xs) := by
   constructor

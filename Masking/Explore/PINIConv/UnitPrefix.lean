@@ -22,24 +22,29 @@ open PINIJoined PINIModQ
 
 variable {k N n a b d : ℕ} {e : Env k N} {xs ys : List WireId}
 
+/-- Restrict through a generate update. -/
 instance (base i : ℕ) (xs ys : List WireId) :
     Back (ksGenM (k := k) (inputCount := N) base i xs ys) := by
   unfold ksGenM; infer_instance
 
+/-- Restrict through the compact propagate update. -/
 instance (base i : ℕ) (xs : List WireId) :
     Back (compactPropM (k := k) (N := N) base i xs) := by
   unfold compactPropM; infer_instance
 
+/-- Restrict through the remaining compact rounds. -/
 instance (base i m : ℕ) (xs ys : List WireId) :
     Back (compactLoopM (k := k) (N := N) base m i xs ys) := by
   induction m generalizing i xs ys with
   | zero => rw [compactLoopM]; infer_instance
   | succ m ih => rw [compactLoopM]; infer_instance
 
+/-- Restrict through the compact prefix addition. -/
 instance (base : ℕ) (xs ys : List WireId) :
     Back (prefixM (k := k) (N := N) base xs ys) := by
   unfold prefixM; infer_instance
 
+/-- Restrict through the initial sparse propagate word. -/
 instance (m : ℕ) (xs ys : List WireId) :
     Back (Direct.propagate (k := k) (N := N) m xs ys) := by
   unfold Direct.propagate; infer_instance

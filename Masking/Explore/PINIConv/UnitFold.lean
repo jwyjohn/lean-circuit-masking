@@ -55,6 +55,7 @@ private theorem accumulate (e : Env k N) (xs : List WireId) (b : List WireId × 
     simp only [List.length_cons, peak_cons]
     exact ⟨by omega, by omega, by omega, by omega⟩
 
+/-- Restrict through the refresh of the last position. -/
 instance (base : ℕ) (xs : List WireId) :
     Back (refreshLastM (k := k) (inputCount := N) base xs) := by
   unfold refreshLastM
@@ -74,9 +75,11 @@ private theorem last (h : Rows e (n+2) a xs) (hd : a+(n+1) ≤ d) :
   simp only [List.length_nil,Depth.peak_nil,Nat.zero_add] at hu
   exact ret ⟨_,_,rfl,by omega,by omega,by omega,by omega⟩
 
+/-- Restrict through the final bare XOR. -/
 instance (base : ℕ) (xs : List WireId) : Back (recombineM (k := k) (N := N) base 0 xs) := by
   rw [recombineM]; infer_instance
 
+/-- Restrict through the shrinking recombination. -/
 instance (base m : ℕ) (xs : List WireId) : Back (Direct.fold (k := k) (N := N) base m xs) := by
   induction m generalizing xs with
   | zero => rw [Direct.fold]; infer_instance

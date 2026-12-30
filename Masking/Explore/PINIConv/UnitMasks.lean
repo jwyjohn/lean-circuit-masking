@@ -20,10 +20,12 @@ open Depth (Env Rows peak_le)
 
 variable {k N n a d : ℕ} {e : Env k N} {xs : List WireId}
 
+/-- Restrict through the mask conversion and final addition. -/
 instance (base z n : ℕ) (rs xs : List WireId) :
     Back (Direct.addMasks (k := k) (N := N) base z n rs xs) := by
   unfold Direct.addMasks; infer_instance
 
+/-- Restrict through the complete mask program. -/
 instance (base z n : ℕ) (xs : List WireId) :
     Back (Direct.convert (k := k) (N := N) base z n xs) := by
   unfold Direct.convert; infer_instance

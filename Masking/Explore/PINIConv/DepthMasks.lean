@@ -162,7 +162,8 @@ private theorem convert {z : ℕ} (hz : e.v z = 0) (h : Rows e (n+1) 0 xs)
   refine (recombine hy le_rfl).bind fun w hw => ?_
   exact ret ⟨by simp [hn.1], by rw [peak_cons,hw,max_eq_left hn.2]⟩
 
-/-- The mask tree has one fewer leaf. The last addition contributes one level. -/
+/-- At two or more shares the mask tree has one fewer leaf.
+The last addition contributes `linear k` nonlinear layers. -/
 def mask (n k : ℕ) :=
   if 2 ≤ n then Nat.clog 2 (n-1) * linear k + linear k else 0
 

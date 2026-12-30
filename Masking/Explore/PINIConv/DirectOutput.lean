@@ -197,7 +197,8 @@ private theorem leaf_initial {c : Circuit n k} (hn : n ≤ 1) : InitialFree c :=
   have hw := w.property
   simp [Gadget.outWiresAt, Gadget.outWires, he] at hw
 
-/-- The first output is free at two shares. The second follows from the sum. -/
+/-- Correctness fixes the second position at equal sums. PINI and input privacy
+make both single positions simulatable without input shares. -/
 theorem Core.two_sni {op : Core k} (sound : op.Sound) :
     IsSNI ((op.circuit 2).toGadget (wordInterp k)) 1 := by
   have h := (Core.spec sound 2).2.2

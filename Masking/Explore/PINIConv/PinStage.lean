@@ -23,7 +23,7 @@ variable {n k m l r a b c d h : ℕ}
 
 /-- A lower increment from input i to output j and a common upper increment. -/
 def Path (A : Stage n k (Fin m) (Fin l)) (i : Fin m) (j : Fin l) (a b : ℕ) :=
-  ∀ {C : Context k} (p : Block C) (v : ℕ) (x : C.Run → Data n k (Fin m))
+  ∀ (C : Context k) (p : Block C) (v : ℕ) (x : C.Run → Data n k (Fin m))
     (t : C.Run → Tape k A.r) (s : Fin n → Rel C) (hd : v+A.d ≤ C.limit)
     (ins : ∀ i o, Pin p (fun u => x u i o) v (s o))
     (rand : ∀ o, Pin p (fun u => t u o) 0 (fun u w => t u o = t w o))
@@ -38,7 +38,7 @@ variable {A : Stage n k (Fin m) (Fin l)} {i : Fin m} {j : Fin l}
 /-- Enlarge the interval. -/
 theorem Path.weaken (p : Path A i j a b) (ha : c ≤ a) (hb : b ≤ d) : Path A i j c d := by
   intro C r v x t s hd ins rand safe z u hx hr hu
-  obtain ⟨g,o,w⟩ := p r v x t s hd ins rand safe hx hr (show z+b ≤ u by omega)
+  obtain ⟨g,o,w⟩ := p C r v x t s hd ins rand safe hx hr (show z+b ≤ u by omega)
   exact ⟨g,fun l => (Nat.add_le_add_left ha _).trans (o l),
     fun i l => (w i l).trans (Nat.add_le_add_left hb _)⟩
 
@@ -51,11 +51,11 @@ theorem Path.seq {B : Stage n k (Fin l) (Fin r)} {o : Fin r}
   let split := fun w => splitTape A.r B.r (t w)
   let left := A.build p v x (fun w => (split w).1) s (by omega) ins
     (fun q => rand (Fin.castAdd B.r q)) (fun i => safe (.inl i))
-  obtain ⟨hl,lo,up⟩ := pa p v x (fun w => (split w).1) s (by omega) ins
+  obtain ⟨hl,lo,up⟩ := pa C p v x (fun w => (split w).1) s (by omega) ins
     (fun q => rand (Fin.castAdd B.r q)) (fun i => safe (.inl i))
     hx (fun q => hr (Fin.castAdd B.r q)) (show z+b ≤ u by omega)
   have hL : Track left u := hl
-  obtain ⟨g,f,w⟩ := pb left.next (v+A.d) (fun v => A.run (x v) (split v).1)
+  obtain ⟨g,f,w⟩ := pb C left.next (v+A.d) (fun v => A.run (x v) (split v).1)
     (fun v => (split v).2) (fun i v w =>
       s i v w ∧ A.view (A.out i) (x v) (split v).1 (x w) (split w).1)
     (by omega) left.result (fun q => left.keep (rand (Fin.natAdd A.r q)))
@@ -76,12 +76,12 @@ theorem Path.pair {v w : Data n k (Fin m) → Fin 1 → BitVec k}
   let split := fun w => splitTape L.stage.r R.stage.r (t w)
   let left := L.stage.build p v x (fun w => (split w).1) s hd ins
     (fun q => rand (Fin.castAdd R.stage.r q)) (fun i => safe (.inl i))
-  obtain ⟨hl,_,up⟩ := pl p v x (fun w => (split w).1) s hd ins
+  obtain ⟨hl,_,up⟩ := pl C p v x (fun w => (split w).1) s hd ins
     (fun q => rand (Fin.castAdd R.stage.r q)) (fun i => safe (.inl i))
     hx (fun q => hr (Fin.castAdd R.stage.r q)) (show z+b ≤ u by omega)
   have hL : Track left u := hl
   have hd' : v+R.stage.d ≤ C.limit := by rw [R.depth,← L.depth]; exact hd
-  obtain ⟨g,f,w⟩ := pr left.next v x (fun w => (split w).2) s hd'
+  obtain ⟨g,f,w⟩ := pr C left.next v x (fun w => (split w).2) s hd'
     (fun i j => left.keep (ins i j)) (fun q => left.keep (rand (Fin.natAdd L.stage.r q)))
     (fun i => (safe (.inr i)).weaken fun _ _ h => ⟨h.1,h.2.2⟩)
     (fun i j => (hL.old _).le.trans (hx i j)) (fun q => (hL.old _).trans (hr _))
@@ -107,12 +107,12 @@ theorem Path.adjacent {B : Stage r k (Fin m) (Fin l)}
   let left := A.build p v (fun w => Stage.restrict (Fin.castAdd r) (x w))
     (fun w => (split w).1) (fun j => s (j.castAdd r)) hd (fun i j => ins i (j.castAdd r))
     (fun q => rand (Fin.castAdd B.r q)) (fun i => safe (.inl i))
-  obtain ⟨hl,lo,up⟩ := pa p v (fun w => Stage.restrict (Fin.castAdd r) (x w))
+  obtain ⟨hl,lo,up⟩ := pa C p v (fun w => Stage.restrict (Fin.castAdd r) (x w))
     (fun w => (split w).1) (fun j => s (j.castAdd r)) hd (fun i j => ins i (j.castAdd r))
     (fun q => rand (Fin.castAdd B.r q)) (fun i => safe (.inl i))
     (fun i j => hx i (j.castAdd r)) (fun q => hr (Fin.castAdd B.r q)) (show z+b ≤ u by omega)
   have hL : Track left u := hl
-  obtain ⟨g,f,w⟩ := pb left.next v (fun w => Stage.restrict (Fin.natAdd n) (x w))
+  obtain ⟨g,f,w⟩ := pb C left.next v (fun w => Stage.restrict (Fin.natAdd n) (x w))
     (fun w => (split w).2) (fun j => s (Fin.natAdd n j)) (by rw [← e]; exact hd)
     (fun i j => left.keep (ins i (Fin.natAdd n j)))
     (fun q => left.keep (rand (Fin.natAdd A.r q))) (fun i => safe (.inr i))

@@ -151,6 +151,7 @@ private theorem before (s : Word.State k N) (inp : Fin c.inputCount → Wire N s
   rw [show Wire.toId w = Wire.toId (oldWire c.size w) by cases w <;> rfl]
   exact (h.trace _).trans (appendProgram_trace_old _ _ _ _ _ _)
 
+/-- Restrict through an embedded circuit call. -/
 instance (base : ℕ) (c : Rec.Circuit n k) (xs : List WireId) :
     Back (call (N := N) base c xs) := by
   constructor

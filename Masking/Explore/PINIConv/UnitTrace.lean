@@ -39,31 +39,38 @@ class Back (f : BuildM (wordSignature k) N α) : Prop where
 
 variable {f : BuildM (wordSignature k) N α} {p q : α → Prop}
 
+/-- A pure result preserves the prefix. -/
 instance (x : α) : Back (pure x : BuildM (wordSignature k) N α) := ⟨fun _ _ h => h⟩
 
+/-- Restrict a composed trace through both actions. -/
 instance {g : α → BuildM (wordSignature k) N β} [Back f] [∀ x, Back (g x)] :
     Back (f >>= g) :=
   ⟨fun e s h => Back.old (f := f) e s (Back.old (f := g (f s).1) e _ h)⟩
 
+/-- Restrict through a list of independent actions. -/
 instance (g : α → BuildM (wordSignature k) N β) [∀ x, Back (g x)] (l : List α) :
     Back (l.mapM g) := by
   induction l with
   | nil => rw [List.mapM_nil]; infer_instance
   | cons a l ih => rw [List.mapM_cons]; infer_instance
 
+/-- Restrict through a left fold of dependent actions. -/
 instance (g : β → α → BuildM (wordSignature k) N β) [∀ x y, Back (g x y)] (l : List α)
     (x : β) : Back (l.foldlM g x) := by
   induction l generalizing x with
   | nil => rw [List.foldlM_nil]; infer_instance
   | cons a l ih => rw [List.foldlM_cons]; infer_instance
 
+/-- The prefix before one random read uses a shorter tape. -/
 instance (base : ℕ) : Back (freshRand (σ := wordSignature k) (inputCount := N) base) :=
   ⟨fun _ _ h => ⟨h.ok, le_trans (Nat.le_succ _) h.room, h.trace⟩⟩
 
+/-- A block of random reads leaves the program unchanged. -/
 instance (base m : ℕ) : Back (freshRands (σ := wordSignature k) (inputCount := N) base m) :=
   ⟨fun _ _ h => ⟨h.ok, le_trans (Nat.add_le_add_left (Nat.le_add_right _ _) _) h.room,
     h.trace⟩⟩
 
+/-- A successful lookup preserves the prefix. -/
 instance (xs : List WireId) (i : ℕ) :
     Back (getWire (σ := wordSignature k) (inputCount := N) xs i) := by
   constructor
@@ -81,6 +88,7 @@ private theorem old_line (e : Env k N) (s : Word.State k N) (l : Line (wordSigna
   rw [Program.trace_gate_castSucc] at hw
   rwa [show Wire.toId w = Wire.toId w.castSucc by cases w <;> rfl]
 
+/-- Remove one emitted gate from a valid trace. -/
 instance (op : WordOp k) (args : List WireId) :
     Back (emitL (σ := wordSignature k) (inputCount := N) op args) := by
   constructor
@@ -93,14 +101,23 @@ instance (op : WordOp k) (args : List WireId) :
     · exact Bool.false_ne_true h.ok |>.elim
   · exact Bool.false_ne_true h.ok |>.elim
 
+/-- Restrict through one XOR gate. -/
 instance (x y : WireId) : Back (Word.xor (k := k) (inputCount := N) x y) := by
   unfold Word.xor; infer_instance
+
+/-- Restrict through one AND gate. -/
 instance (x y : WireId) : Back (Word.and (k := k) (inputCount := N) x y) := by
   unfold Word.and; infer_instance
+
+/-- Restrict through a subtraction. -/
 instance (x y : WireId) : Back (Word.sub (k := k) (inputCount := N) x y) := by
   unfold Word.sub; infer_instance
+
+/-- Restrict through one shift. -/
 instance (x y : WireId) : Back (Word.shl (k := k) (inputCount := N) x y) := by
   unfold Word.shl; infer_instance
+
+/-- Restrict through a constant gate. -/
 instance (x : BitVec k) : Back (Word.const (inputCount := N) x) := by
   unfold Word.const; infer_instance
 

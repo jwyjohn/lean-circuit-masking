@@ -36,7 +36,8 @@ private theorem of_list (e : Env k N) (h : xs.length = n) :
   rw [eq, List.foldr_map]
   rfl
 
-/-- A complete circuit with input maximum `a` attains `b` on its outputs. -/
+/-- For each input of peak `a` with random ports at zero, the output peak
+equals `b` and every gate has depth at most `b`. -/
 def Cert (c : Rec.Circuit n k) (a b : ℕ) : Prop :=
   ∀ x : Fin n → ℕ, peak x = a →
     let val := c.wireValue (depthInterpretation nonlinearCost) (fun _ => x) (fun _ => 0)

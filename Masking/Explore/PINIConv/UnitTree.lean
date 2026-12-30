@@ -55,6 +55,7 @@ theorem pad {z : ℕ} (x : Rows e m a xs) (hz : e.v z = 1) (hm : m ≤ n) :
   exact ⟨_,⟨by simp [x.len,Nat.add_sub_of_le hm],rfl⟩,
     by rw [Depth.peak_append,x.eq]; omega,by rw [Depth.peak_append,x.eq]; omega⟩
 
+/-- Restrict through the left subtree and its refresh. -/
 instance (base z n : ℕ) (c : Rec.Circuit m k) (xs : List WireId) :
     Back (Direct.first (N := N) base z n c xs) := by unfold Direct.first; infer_instance
 
