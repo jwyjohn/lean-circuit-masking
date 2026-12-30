@@ -401,6 +401,8 @@ public import Masking.Explore.PINIModQ.TritRows
 public import Masking.Explore.PINIModQ.TritStage
 public import Masking.Explore.PINIModQ.ThreeWords
 public import Masking.Explore.PINIModQ.ReverseRange
+public import Masking.Explore.PINIModQ.ResiduePorts
+public import Masking.Explore.PINIModQ.ResidueGadgets
 public import Masking.Explore.PINILimits.Gates
 public import Masking.Explore.PINILimits.TwoBits
 public import Masking.Explore.PINILimits.ThreeBits
