@@ -645,6 +645,29 @@ public import Masking.Explore.PINIMixed.PairViews
 public import Masking.Explore.PINIMixed.PairStage
 public import Masking.Explore.PINIMixed.JointThree
 public import Masking.Explore.PINIMixed.MessageOrder
+public import Masking.Explore.PINIMixed.SumRows
+public import Masking.Explore.PINIMixed.RobustCsaSum
+public import Masking.Explore.PINIMixed.SumBounds
+public import Masking.Explore.PINIMixed.SumComparison
+public import Masking.Explore.PINIMixed.SumPaths
+public import Masking.Explore.PINIMixed.SumPathCosts
+public import Masking.Explore.PINIMixed.ArithmeticTotal
+public import Masking.Explore.PINIMixed.OneLayerProduct
+public import Masking.Explore.PINIMixed.OneLayerViews
+public import Masking.Explore.PINIMixed.OneLayerLookup
+public import Masking.Explore.PINIMixed.OneLayerSend
+public import Masking.Explore.PINIMixed.OneLayerStage
+public import Masking.Explore.PINIMixed.OneLayerTable
+public import Masking.Explore.PINIMixed.OneLayerConversion
+public import Masking.Explore.PINIMixed.OneLayerPrice
+public import Masking.Explore.PINIMixed.CyclicRows
+public import Masking.Explore.PINIMixed.CyclicThree
+public import Masking.Explore.PINIMixed.PrefixRegisters
+public import Masking.Explore.PINIMixed.PermutationAddress
+public import Masking.Explore.PINIMixed.ErasedCsa
+public import Masking.Explore.PINIMixed.ErasedWords
+public import Masking.Explore.PINIMixed.ErasedGates
+public import Masking.Explore.PINIMixed.SumBaselines
 
 /-!
 # Masking

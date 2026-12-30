@@ -152,7 +152,7 @@ theorem robustCsaA2B_depth_le (n k : ℕ) :
   have := CSA.levels_le n
   split <;> omega
 
-/-- The circuit pays a quadratic cost in shares and a logarithmic cost in width. -/
+/-- Upper bounds quadratic in the share count and logarithmic in the width. -/
 theorem robustCsaA2B_le (n k : ℕ) :
     let c := robustCsaA2B n k
     c.size ≤ 66*n^2*(Nat.clog 2 k+1) ∧ c.regCount ≤ 32*n^2*(Nat.clog 2 k+1) ∧

@@ -9,7 +9,7 @@ public import Masking.Explore.PINIMixed.JointMin
 /-!
 # Three-bit B2A with one tape word and one register layer
 
-The low bit of the tape controls a translation on the other two bits.
+The first map can negate the high part even at a fixed low bit.
 The two senders permute the same word. Composing the maps in opposite
 orders gives the two high-bit terms of the arithmetic correction.
 -/
@@ -25,8 +25,7 @@ open Joint (inputs)
 /-- The first sender conditionally subtracts twice each selected tape bit. -/
 def alpha (x r : BitVec 3) := r - ((x &&& r) <<< 1)
 
-/-- The second sender flips the low bit, changes the sign of the high
-part and translates that part according to the low two input bits. -/
+/-- The second message equals `(if y &&& 1 = 0 then r else 1-r) + (y &&& 2)`. -/
 def beta (y r : BitVec 3) :=
   (r ^^^ (y &&& 1) ^^^ ((y <<< 2) &&& (r <<< 1))) + (y &&& 2)
 
