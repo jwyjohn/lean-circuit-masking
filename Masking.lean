@@ -586,6 +586,14 @@ public import Masking.Explore.PINIMixed.PairStage
 public import Masking.Explore.PINIMixed.JointThree
 public import Masking.Explore.PINIMixed.MessageOrder
 public import Masking.Explore.PINIMixed.SumRows
+public import Masking.Explore.PINIMixed.RobustCsaSum
+public import Masking.Explore.PINIMixed.SumBounds
+public import Masking.Explore.PINIMixed.SumComparison
+public import Masking.Explore.PINIMixed.SumPaths
+public import Masking.Explore.PINIMixed.SumPathCosts
+public import Masking.Explore.PINIMixed.ArithmeticTotal
+public import Masking.Explore.PINIMixed.OneLayerProduct
+public import Masking.Explore.PINIMixed.OneLayerViews
 
 /-!
 # Masking

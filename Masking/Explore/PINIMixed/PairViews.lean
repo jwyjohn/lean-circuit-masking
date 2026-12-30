@@ -9,9 +9,10 @@ public import Masking.Explore.PINIMixed.OffDiagonal
 /-!
 # One simultaneous exchange per pair at width two
 
-Each direction uses a permutation of a shared tape word. A probe before
-the register sees its sender and this word. A probe after the registers
-sees its own share and all messages to that row.
+Each direction uses a permutation of a shared tape word. The sender
+share and that word suffice to simulate any probe in the sender logic.
+A register output exposes only itself. The recipient share and all
+incoming messages suffice for any probe in the recipient logic.
 -/
 
 @[expose] public section
@@ -46,7 +47,7 @@ def result (x : Fin n → BitVec 2) (a : Tape 2 (pairs n)) (i : Fin n) :=
 /-- A row or a directed transmission with the sender listed first. -/
 abbrev Label (n : ℕ) := Fin n ⊕ (Fin n × Fin n)
 
-/-- The additional signals in each cone. -/
+/-- Additional equalities sufficient to match the probes with this label. -/
 def see (l : Label n) (x : Data n 2 (Fin 1)) (a : Tape 2 (pairs n))
     (y : Data n 2 (Fin 1)) (b : Tape 2 (pairs n)) : Prop :=
   match l with
