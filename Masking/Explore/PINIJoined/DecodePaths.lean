@@ -115,8 +115,12 @@ theorem decode_values (q : ℕ) (x : Data n k (Fin (m+1))) (i : Fin 1) :
   let s := stage n k q m
   constructor
   · intro r
-    unfold decodeSum
-    rw [seq_many,decoder_value,local_output]
+    change xorSum (((seqCircuit (decodeQ n k q) (eraseRegisters s.circuit)
+      (eraseRegisters_valid _ s.valid).1).toGadget (wordInterp k)).output x r i) =
+      residueResult q (shares q x)
+    rw [seq_many, decoder_value]
+    congr 1
+    exact local_output q x (seqRand (decodeQ n k q) (eraseRegisters s.circuit) r).1
   intro r
   let A := RegBit.decoder n k q
   let t := splitTape s.r A.stage.r r
