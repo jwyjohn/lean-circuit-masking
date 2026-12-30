@@ -14,6 +14,7 @@ import Masking.Security.Folklore.XorSum
 The second message is the second share XOR the address mask. The first
 message permutes a pad. Two addresses force distinct pairs of local
 outputs. At width five their number exceeds the number of word pads.
+The two views are L(x,p,y XOR r) and R(y,r,S(x,r,p)).
 -/
 
 @[expose] public section
@@ -90,7 +91,8 @@ private theorem mul_inj {d n : ℕ} (hle : d*n ≤ 2^k) (hd : 0 < d)
   simp only [mul,BitVec.toNat_ofNat,Nat.mod_eq_of_lt (h a),Nat.mod_eq_of_lt (h b)] at he
   exact Fin.ext (Nat.eq_of_mul_eq_mul_left hd he)
 
-/-- At width at least three, two addresses require at least 2^(2*k-4) pads. -/
+/-- For these exchange views at width at least three, two addresses
+require at least 2^(2*k-4) pads. -/
 theorem pad_lower {A : Type} [Fintype A] [Nonempty A] (hk : 3 ≤ k)
     (S : BitVec k → BitVec k → A → A)
     (L : BitVec k → A → BitVec k → BitVec k) (R : BitVec k → BitVec k → A → BitVec k)

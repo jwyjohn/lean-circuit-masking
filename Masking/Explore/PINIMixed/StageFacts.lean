@@ -9,8 +9,8 @@ public import Masking.Explore.PINIMixed.RegisteredRefresh
 /-!
 # Stage costs and the criterion for matching refreshed vectors
 
-A zero-share program has no probe labels. Its builder and its tape
-therefore have zero cost. For an empty output type the declared depth
+A zero-share stage has no probe labels. Its builder emits no gates
+and its tape is empty. For an empty output type the declared depth
 still bounds every gate. The refresh lemma characterizes when all
 registered values can match while preserving the requested masks.
 -/
