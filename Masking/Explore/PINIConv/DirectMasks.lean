@@ -10,9 +10,9 @@ public import Masking.Explore.PINIConv.DirectFold
 # Matching the arithmetic masks with the shorter fold
 
 The compact adder refreshes the mask operand. For strictly fewer than
-the share count in probes and output requests, only internal probes
-can fix masks. A free coordinate can match the masked total whenever
-the observation includes a fold probe or the first output.
+the share count in probes and output requests, internal probes and
+requested tail outputs can fix masks. A fold probe or a request for
+output zero leaves a free mask to match the total.
 -/
 
 @[expose] public section

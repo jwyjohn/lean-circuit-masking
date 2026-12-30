@@ -33,7 +33,7 @@ structure Core (k : ℕ) where
   run : ∀ {N : ℕ}, ℕ → ℕ → List WireId → List WireId →
     BuildM (wordSignature k) N (List WireId)
 
-/-- The compact core with the same round count at all widths. -/
+/-- The compact core runs `ksRounds k` rounds, with at least one at every width. -/
 def dense (k : ℕ) : Core k := ⟨fun _ => 0, fun base _ => prefixM base⟩
 
 /-- Convert the low block and apply the first stage of the PINI adder. -/

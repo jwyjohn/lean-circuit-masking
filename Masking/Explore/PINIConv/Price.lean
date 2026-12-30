@@ -16,7 +16,7 @@ public import Masking.Explore.PINILimits.Four
 One output refresh suffices for the entire sparse tree. Compare the
 result with each balanced conversion, both chains and the conversions
 with costs independent of width. The last two minima range over all
-well-formed circuits at two shares and width two.
+well-formed correct two-share 1-SNI word conversions at width two.
 -/
 
 @[expose] public section

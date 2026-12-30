@@ -63,7 +63,7 @@ theorem Rec.Trace.pini (h : Trace base c s t xs ys)
 
 namespace Direct
 
-/-- Child circuit contract. Only random ports and valid output selections are needed. -/
+/-- A correct PINI child needs valid outputs and a port for each random coordinate. -/
 structure Child (c : Circuit m k) : Prop where
   /-- Every output position has a wire. -/
   wf : c.WellFormed

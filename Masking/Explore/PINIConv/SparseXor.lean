@@ -52,7 +52,8 @@ private theorem selections (ha : a ≤ n) (lx : xs.length = n) (ly : ys.length =
     rw [← List.getElem_eq_getD (h := l), List.getElem_drop, List.getElem_eq_getD]
     exact mem_pick h
 
-/-- Omit the first block of XOR gates and preserve the two input index sets. -/
+/-- Request prefix aliases at their original input indices.
+Only the suffix XOR gates introduce new probes in this step. -/
 theorem run_propagate (s : Word.State k N) (ha : a ≤ n)
     (hx : Known base s xs) (hy : Known base s (List.replicate a z ++ ys))
     (lx : xs.length = n) (ly : a + ys.length = n) (hr : base + s.nextRand ≤ N) :
