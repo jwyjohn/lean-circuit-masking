@@ -2,11 +2,14 @@
 Copyright (c) 2026 Jwy John. All rights reserved.
 Released under the MIT license as described in the file LICENSE.
 -/
-import Masking.Explore.PINIModQ.Program
+import Masking.Explore.PINIModQ.Addition
 import Masking.Tools.FastCheck.Decide
 
 /-!
 # Checks for the difference refresh and modular addition
+
+Use `lake env lean --run` with `sum`, `sni` or `pini` for the three
+long enumerations. Each run checks the original circuit on its full tape space.
 -/
 
 namespace Masking.PINIModQ
@@ -41,7 +44,7 @@ private def checkSum (k q : ℕ) (allTapes : Bool) : Bool :=
 #guard fastIsSNI (addQ 2 1 1) 1
 #guard fastIsPINI (addQ 2 1 1) 1
 #guard checkSum 1 1 true
-#guard checkSum 2 2 true
+#guard checkSum 2 2 false
 #guard checkSum 3 3 false
 #guard checkSum 3 4 false
 #guard checkSum 4 5 false
@@ -49,7 +52,50 @@ private def checkSum (k q : ℕ) (allTapes : Bool) : Bool :=
 #guard fastIsNI (reduceQ 2 2 2) 1
 #guard fastIsPINI (reduceQ 2 2 2) 1
 #guard fastIsSNI (reduceQ 2 2 2) 1
-#guard fastIsSNI (reduceQ 2 3 3) 1
-#guard fastIsPINI (reduceQ 2 3 4) 1
+
+example : fastIsSNI (reduceQ 2 3 3) 1 = true :=
+  (fastIsSNI_iff _ _).mpr (reduceQ_isSNI 2 3 3)
+
+example : fastIsPINI (reduceQ 2 3 4) 1 = true :=
+  (fastIsPINI_iff _ _).mpr (reduceQ_isPINI 2 3 4 1)
+
+private theorem row_sum {k : ℕ} (c : MaskedCircuit (wordSignature k) (Fin 2) (Fin 1) 2 2)
+    (x : Fin 2 → Fin 2 → BitVec k) (r : Fin c.randCount → BitVec k) :
+    (xorSum fun j => (FastCheck.execute c (wordInterp k) x r).read (c.out 0 j)) =
+      xorSum ((c.toGadget (wordInterp k)).output x r 0) := by
+  exact congrArg xorSum (funext fun j => FastCheck.execute_get c (wordInterp k) x r (c.out 0 j))
+
+example (k q : ℕ) (hq : 0 < q) (hk : 2*q ≤ 2^k) : checkSum k q true = true := by
+  let idx := FastCheck.functionIndex (Equiv.refl (Fin 2))
+    (FastCheck.functionIndex (Equiv.refl (Fin 2)) (BitVec.equivFin (m := k)).toEquiv)
+  simp only [checkSum, List.all_eq_true, row_sum]
+  intro i _
+  split
+  · rename_i h
+    rw [List.all_eq_true]
+    intro r _
+    rw [beq_iff_eq]
+    have good : ResidueOperands q (idx.symm i) := by
+      intro j
+      fin_cases j
+      · exact h.1
+      · exact h.2
+    exact addQ_correct 2 k q hq hk (idx.symm i) r 0 good
+  · rfl
+
+/-- Run one exhaustive check with a separate time budget. -/
+def checkAddition (name : String) : IO Unit := do
+  let ok ← match name with
+    | "sum" => pure (checkSum 2 2 true)
+    | "sni" => pure (fastIsSNI (reduceQ 2 3 3) 1)
+    | "pini" => pure (fastIsPINI (reduceQ 2 3 4) 1)
+    | _ => throw (IO.userError "Expected sum, sni or pini")
+  unless ok do throw (IO.userError s!"Failed exhaustive check {name}")
+  IO.println s!"Passed exhaustive check {name}"
 
 end Masking.PINIModQ
+
+/-- Select one of the three long checks for this test file. -/
+def main (args : List String) : IO Unit := do
+  let [name] := args | throw (IO.userError "Expected one check name")
+  Masking.PINIModQ.checkAddition name

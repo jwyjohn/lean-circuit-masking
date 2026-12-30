@@ -359,6 +359,9 @@ public import Masking.Explore.PINIModQ.Parity
 public import Masking.Explore.PINIModQ.OneWord
 public import Masking.Explore.PINIModQ.Minimum
 public import Masking.Explore.PINIModQ.OutputFit
+public import Masking.Explore.PINIModQ.TreeValue
+public import Masking.Explore.PINIModQ.TreeWidth
+public import Masking.Explore.PINIModQ.RegisteredWord
 public import Masking.Explore.PINILimits.Gates
 public import Masking.Explore.PINILimits.TwoBits
 public import Masking.Explore.PINILimits.ThreeBits
