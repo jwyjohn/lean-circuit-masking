@@ -49,7 +49,7 @@ open Heights (floor ceiling)
 
 variable {n : ℕ}
 
-/-- The mask tree is ready before any output of the interval conversion. -/
+/-- The mask tree finishes before the output peak of the interval conversion. -/
 theorem masks_ready (k : ℕ) (hn : 2 ≤ n) :
     Nat.clog 2 (n-1) < outPeak (pairRecA2B n k) := by
   have h : Nat.clog 2 (n-1) ≤ n-1 :=

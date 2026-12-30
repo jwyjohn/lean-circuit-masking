@@ -69,7 +69,8 @@ private theorem execute (hc : Child c) (hz : z < N + s.size) (vz : ∀ x, valAt 
   rw [List.map_cons,List.sum_cons,va,hs.val,total_keep hu hx.valid,(hw.trans ht).map hv,
     tr.raw,tr.neg,List.sum_ofFn,List.sum_ofFn,Finset.sum_neg_distrib,add_neg_cancel_right]
 
-/-- A correct PINI mask conversion suffices. This contract includes the exact overhead. -/
+/-- A well-formed mask conversion with ports for all random words needs
+correctness on every tape and PINI at order `d-1`. The costs include the overhead. -/
 theorem lift_spec (hc : Child c) :
     (lift c).WellFormed ∧ (lift c).Complete ∧
     Implements ((lift c).toGadget (wordInterp k)) (xorEncoding (d+1) k)

@@ -139,7 +139,7 @@ theorem output (k : ℕ) (hn : 0 < n) (i : Fin n) :
   exact h.trans_eq (Erase.trace c.program (depthInterpretation (fun _ => 1))
     (fun _ => 0) (A.layout.result 0 i).w).symm
 
-/-- At least one output attains the lower estimate. -/
+/-- The output peak is at least the lower estimate. -/
 theorem peak (k : ℕ) (hn : 0 < n) :
     floor n k ≤ UnitDepth.outPeak (pairRecA2B n k) := by
   let i : Fin n := ⟨0,hn⟩

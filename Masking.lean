@@ -582,6 +582,11 @@ public import Masking.Explore.PINIConv.PinMerge
 public import Masking.Explore.PINIConv.PinTree
 public import Masking.Explore.PINIConv.PinGrowth
 public import Masking.Explore.PINIConv.TreeOrders
+public import Masking.Explore.PINIConv.StrongCsa
+public import Masking.Explore.PINIConv.B2AOrders
+public import Masking.Explore.PINIConv.SniLimits
+public import Masking.Explore.PINIConv.DepthFanIn
+public import Masking.Explore.PINIConv.StrongCsaPrice
 public import Masking.Explore.PINIJoined.JoinedGates
 public import Masking.Explore.PINIJoined.PrefixCells
 public import Masking.Explore.PINIJoined.TwoWidths
