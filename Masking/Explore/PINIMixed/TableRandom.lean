@@ -11,7 +11,7 @@ public import Masking.Explore.PINIMixed.TableSelect
 
 All candidates use the same mask. The circuit registers each masked
 candidate separately, selects one with the first share, and registers
-the selected rows before combining them. Exactly one row can be nonzero.
+the selected rows before combining them. Only the selected row can be nonzero.
 -/
 
 @[expose] public section
@@ -41,7 +41,8 @@ def pad : Val k 1 := fun u => u.ρ 0
 def row (v : BitVec k) : Scope k 1 := fun u w =>
   u.x = w.x ∧ (v + u.y) ^^^ u.ρ 0 = (v + w.y) ^^^ w.ρ 0
 
-/-- Uniformity of one masked candidate at a fixed address. -/
+/-- When the first shares agree, a tape permutation matches the selector
+and this masked candidate together. -/
 theorem rowMatch (v : BitVec k) : Matches (row v) 0 := by
   intro x y x' y' h
   obtain ⟨e,he⟩ := Registered.matchMask (r := 1) (fun _ y => v+y) 0 x y x' y' h

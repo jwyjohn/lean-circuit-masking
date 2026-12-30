@@ -144,8 +144,10 @@ private theorem masks (D : Finset (Fin (n+1))) (hd : D.card < n+1)
         abel
   · exact ⟨Equiv.refl _,fun _ => ⟨fun _ _ => rfl,fun hw => (h hw).elim⟩⟩
 
-/-- A matched tape fixes the requested inner probes, refresh rows and
-outputs. The free arithmetic mask is chosen before the inner coupling. -/
+/-- For `n+1` shares, `P.card + A.card < n+1` leaves a free index.
+When the request includes index zero, a free arithmetic mask permits
+matching the totals before coupling the inner probes and refresh rows.
+The circuit uses `IsRobustPINI.all_orders` for larger requests. -/
 theorem simulate (hf : Adds F) : (model F).Sim := by
   classical
   intro P A hc
