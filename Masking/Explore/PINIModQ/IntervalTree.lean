@@ -31,7 +31,8 @@ def treeValue (q : ℕ) (xs : List (BitVec k)) : BitVec k :=
 termination_by xs.length
 decreasing_by all_goals simp only [List.length_take, List.length_drop]; omega
 
-/-- The sign test at every split gives the canonical sum under the width bound. -/
+/-- For `0 < q`, `2*q ≤ 2^k` and each list entry below `q`, the sign
+test at every split gives the canonical sum. -/
 theorem treeValue_represents (q : ℕ) (xs : List (BitVec k)) :
     Represents q xs (treeValue q xs) := by
   induction xs using treeValue.induct with

@@ -80,7 +80,9 @@ theorem sum_of_paired [Fintype A] [Fintype R] {M : Type*} [AddCommMonoid M]
   rw [← perm,← perm]
   exact Finset.sum_congr rfl fun j _ => eq j
 
-/-- One observation and the two sample families suffice for divisibility. -/
+/-- For finite samples and tapes, paired inputs for zero and one,
+`1 < q`, `Preserves E P q G` and positive-order NI imply
+`q ∣ Fintype.card A * Fintype.card R`. -/
 theorem PairedInputs.dvd_card [Fintype A] [Fintype R] (z : PairedInputs E P A)
     {G : Gadget (Fin 1) (Fin 1) n n (BitVec k) R W} (hq : 1 < q)
     (hc : Preserves E P q G) (h : IsNI G t) (ht : 1 ≤ t) :

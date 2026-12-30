@@ -9,7 +9,7 @@ public import Masking.Explore.PINIModQ.Parity
 /-!
 # A tape bound from the NI order
 
-Expand a product of signs over the bit positions of a Boolean sharing.
+Expand a product of signs across the shares of a single bit.
 The small subsets cancel by privacy. Each larger subset contributes a
 multiple of the next power of two. An odd divisor of the modulus gives
 two input laws of odd size.

@@ -48,7 +48,8 @@ theorem minRandRobustA2BQ_spec (k q t : ℕ) (hq : 0 < q) (hk : q ≤ 2^k) :
   exact ⟨a,b,c, fun x r _ => oneRandRobustA2BQ_toNat k q hq hk x r 0,
     oneRandRobustA2BQ_isRobustPINI k q t, rfl⟩
 
-/-- The witness also protects the canonical input law at order one. -/
+/-- For `0 < q ≤ 2^k`, two uniform canonical shares give privacy
+against one extended probe. -/
 theorem minRandRobustA2BQ_isRobustProbingSecure (k q : ℕ) [NeZero q] (hk : q ≤ 2^k) :
     RobustCanonicalProbing q
       ((minRandRobustA2BQ k q).toGadget (regInterp (wordInterp k)))

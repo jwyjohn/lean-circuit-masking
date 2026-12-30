@@ -40,7 +40,9 @@ theorem RegisteredChange.word {E : Encoding n (BitVec k)} {P : Words n k → Pro
   obtain ⟨c,w,v,_,hc,hs⟩ := h
   exact ⟨stable c,w,v,by rw [stable_gadget]; exact hc,stable_isPINI c hs⟩
 
-/-- Canonical arithmetic inputs modulo `p` force the target to divide `p*2^k`. -/
+/-- With at least two shares and `1 < p,q ≤ 2^k`, a word circuit that
+satisfies `Preserves` on canonical residues modulo `p` and positive-order
+NI requires `q ∣ p*2^k`. -/
 theorem dvd_of_isNI_change (hp : 1 < p) (hw : p ≤ 2^k) (hq : 1 < q) (hk : q ≤ 2^k)
     (c : Rec.Circuit (n+2) k)
     (hc : Preserves (residueEncoding (n+2) k p) (ResidueShares p) q (c.toGadget (wordInterp k)))

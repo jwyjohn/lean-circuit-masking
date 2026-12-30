@@ -30,7 +30,8 @@ theorem toWord_valid (n k q : ℕ) :
   ⟨seqCircuit_wellFormed _ _ _ (recB2A_wellFormed n k),
     PINIJoined.seqCircuit_complete _ _ _ (recA2BQ_complete n k q)⟩
 
-/-- Each tape gives the canonical residue in the word sum for inputs below the modulus. -/
+/-- For `0 < q`, `2*q ≤ 2^k` and every share below `q`, each tape gives
+the canonical remainder as the sum in the word ring. -/
 theorem toWord_toNat (n k q : ℕ) (hq : 0 < q) (hk : 2*q ≤ 2^k)
     (x : Fin 1 → Words n k) (r : Words (toWord n k q).randCount k) (i : Fin 1)
     (hx : ResidueShares q (x 0)) :

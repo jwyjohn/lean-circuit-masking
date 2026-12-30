@@ -375,6 +375,14 @@ public import Masking.Explore.PINIModQ.BlockLaw
 public import Masking.Explore.PINIModQ.BlockBounds
 public import Masking.Explore.PINIModQ.Trit
 public import Masking.Explore.PINIModQ.Rail
+public import Masking.Explore.PINIModQ.RailProgram
+public import Masking.Explore.PINIModQ.RailSums
+public import Masking.Explore.PINIModQ.RailMux
+public import Masking.Explore.PINIModQ.Linear
+public import Masking.Explore.PINIModQ.FullChoice
+public import Masking.Explore.PINIModQ.FullRails
+public import Masking.Explore.PINIModQ.FullProgram
+public import Masking.Explore.PINIModQ.Small
 public import Masking.Explore.PINILimits.Gates
 public import Masking.Explore.PINILimits.TwoBits
 public import Masking.Explore.PINILimits.ThreeBits

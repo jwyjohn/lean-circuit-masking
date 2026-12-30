@@ -47,7 +47,8 @@ def leaf (k q : ℕ) (j : Fin n) (h : ℕ) (hh : h ≤ 1) : Node k q [j] h := by
   exact a.change (fun _ _ => rfl) (by simp [Tree.count,eq]; ring)
     (by simp [Tree.count,eq]; ring) (by simp) (by simp)
 
-/-- Join disjoint lists at a common stage with one registered modular addition. -/
+/-- Join lists at a common stage with one registered modular addition.
+The root construction uses disjoint positions. -/
 def join {ls rs : List (Fin n)} (L : Node k q ls h) (R : Node k q rs h)
     (hl : 0 < ls.length) (hr : 0 < rs.length) (bl : ls.length ≤ 2^h)
     (br : rs.length ≤ 2^h) : Node k q (ls ++ rs) (h+1) := by

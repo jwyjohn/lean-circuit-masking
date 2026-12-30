@@ -37,7 +37,8 @@ theorem robustRecA2BQ_raw (n k q : ℕ) (x : Fin 1 → Words n k)
   let a := (RegInterval.root n k q).box
   exact (congrArg xorSum (a.stage.output x ρ i)).trans (a.correct x ρ i)
 
-/-- The natural output value is the canonical remainder on every tape. -/
+/-- For `0 < q`, `2*q ≤ 2^k` and every share below `q`, each tape gives
+the canonical remainder as the natural value of the output XOR. -/
 theorem robustRecA2BQ_toNat (n k q : ℕ) (hq : 0 < q) (hk : 2*q ≤ 2^k)
     (x : Fin 1 → Words n k) (ρ : Words (robustRecA2BQ n k q).randCount k) (i : Fin 1)
     (hx : ResidueShares q (x 0)) :
@@ -67,7 +68,8 @@ theorem robustRecA2BQ_isRobustPINI (n k q t : ℕ) :
   rw [robustRecA2BQ, Stage.indexedCircuit_eq]
   exact (RegInterval.root n k q).box.stage.secure t
 
-/-- Uniform canonical shares protect against fewer extended probes than shares. -/
+/-- For `0 < q ≤ 2^k`, uniform canonical shares protect against fewer
+extended probes than shares. -/
 theorem robustRecA2BQ_isRobustProbingSecure (n k q : ℕ) [NeZero q] (hk : q ≤ 2^k) :
     RobustCanonicalProbing q ((robustRecA2BQ (n+1) k q).toGadget (regInterp (wordInterp k)))
       (robustRecA2BQ (n+1) k q).glitchExt n :=
@@ -109,7 +111,7 @@ theorem robustRecA2BQ_cost (n k q : ℕ) :
     simp
   · rfl
 
-/-- The register depth is at most ten times the product of the two ceiling logarithms. -/
+/-- For `2 ≤ k` the register depth is at most `10 * Nat.clog 2 n * Nat.clog 2 k`. -/
 theorem robustRecA2BQ_depth_le (n k q : ℕ) (hk : 2 ≤ k) :
     (robustRecA2BQ n k q).depth regCost ≤ Nat.clog 2 n * (10 * Nat.clog 2 k) := by
   rw [(robustRecA2BQ_cost n k q).2.2.2, ← (robustA2BQ_cost n k q).2.2.2]

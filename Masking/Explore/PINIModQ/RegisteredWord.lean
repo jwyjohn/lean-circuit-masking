@@ -62,7 +62,8 @@ theorem robustToWord_width_iff (n k q : ℕ) (hq : 0 < q) :
   simpa only [robustToWord_raw, robustRecA2BQ_raw, forall_const] using
     robustRecA2BQ_width_iff n k q hq
 
-/-- Canonical inputs give their natural remainder as the sum in the word ring. -/
+/-- For `0 < q`, `2*q ≤ 2^k` and every share below `q`, the word sum
+of the outputs gives the canonical remainder on every tape. -/
 theorem robustToWord_toNat (n k q : ℕ) (hq : 0 < q) (hk : 2*q ≤ 2^k)
     (x : Fin 1 → Words n k) (r : Words (robustToWord n k q).randCount k) (i : Fin 1)
     (hx : ResidueShares q (x 0)) :
@@ -88,7 +89,8 @@ theorem robustToWord_isRobustPINI (n k q t : ℕ) :
   rw [robustToWord, Stage.indexedCircuit_eq]
   exact ((RegInterval.root n k q).box.stage.seq (MaskedSum.intervalConversion n k)).secure t
 
-/-- Uniform canonical input shares protect against fewer extended probes than shares. -/
+/-- For `0 < q ≤ 2^k`, uniform canonical shares protect against fewer
+extended probes than shares. -/
 theorem robustToWord_isRobustProbingSecure (n k q : ℕ) [NeZero q] (hk : q ≤ 2^k) :
     RobustCanonicalProbing q ((robustToWord (n+1) k q).toGadget (regInterp (wordInterp k)))
       (robustToWord (n+1) k q).glitchExt n :=
