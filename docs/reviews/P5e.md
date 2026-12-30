@@ -2,13 +2,13 @@
 
 ## Verdict
 
-Pending examination.
+Pending focused checks. The pass has one confirmed misleading comment about the scope of `compression_le`.
 
 ## Findings
 
-| Severity | File and declaration | Evidence | Proposed correction |
-| --- | --- | --- | --- |
-| Misleading | `Compression.lean`, comment above `compression_le` | The theorem has no width hypothesis and proves its four bounds for every `n`, `k`, `q`, and `d`. The comment says `k = width n q d`, which describes one substitution used in the report and excludes valid applications at other widths. | Replace the comment with `For every working width k, the costs satisfy the following bounds. Substitution of k = Compress.width n q d gives the certified-width estimate.` |
+### Misleading
+
+* `Masking/Explore/PINIModQ/Compression.lean`, the comment above `compression_le`. The theorem has no hypothesis `k = Compress.width n q d` and its conclusion holds for every working width `k`. The comment should say that the bounds hold for every `k`, and that substituting the certified width gives the width-specific estimate.
 
 ## Checked and found correct
 
@@ -22,4 +22,4 @@ Pending examination.
 
 ## Deviations from the rules
 
-None.
+none

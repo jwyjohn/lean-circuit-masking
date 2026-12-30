@@ -2,12 +2,9 @@
 
 ## Verdict
 
-Pending examination.
+Pending focused checks.
 
 ## Findings
-
-| Severity | File and declaration | Evidence | Proposed correction |
-| --- | --- | --- | --- |
 
 ## Checked and found correct
 
@@ -21,4 +18,4 @@ Pending examination.
 
 ## Deviations from the rules
 
-None.
+none
