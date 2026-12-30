@@ -383,6 +383,13 @@ public import Masking.Explore.PINIModQ.FullChoice
 public import Masking.Explore.PINIModQ.FullRails
 public import Masking.Explore.PINIModQ.FullProgram
 public import Masking.Explore.PINIModQ.Small
+public import Masking.Explore.PINIModQ.RegisteredReverse
+public import Masking.Explore.PINIModQ.ReverseLaw
+public import Masking.Explore.PINIModQ.ReverseCosts
+public import Masking.Explore.PINIModQ.RegisteredTrips
+public import Masking.Explore.PINIModQ.Reciprocal
+public import Masking.Explore.PINIModQ.Scale
+public import Masking.Explore.PINIModQ.Compression
 public import Masking.Explore.PINILimits.Gates
 public import Masking.Explore.PINILimits.TwoBits
 public import Masking.Explore.PINILimits.ThreeBits

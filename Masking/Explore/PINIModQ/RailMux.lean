@@ -73,7 +73,7 @@ def trim (cap : Pin p (fun _ _ => ~~~(BitVec.twoPow k (k-1)))) (w : Pin p (flag 
     Step p 1 (hide (fun x _ => D x)) :=
   band w cap (hidden (fun x _ => D x))
 
-/-- The low part of the reduced word. -/
+/-- The full conditional subtraction before `hide` removes the high bit. -/
 def payload (k q : ℕ) : Data k := fun x _ => conditionalSub q (total x)
 
 /-- The final mask hides zero. -/

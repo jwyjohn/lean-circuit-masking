@@ -124,8 +124,9 @@ private theorem odd_laws [Fintype R]
   rw [count_comp_equiv]
   simpa only [card] using h y
 
-/-- For every fitting modulus with a nontrivial odd divisor, the NI
-order up to the privacy order gives that many factors of two. -/
+/-- Assume `CorrectA2BQ q G` on `n+1` shares and NI at order `t`.
+For `0 < q ≤ 2^k` with `q ∤ 2^k`, the tape size has at least
+`min t n` factors of two. -/
 theorem two_pow_dvd_card_of_isNI_a2bQ [Fintype R]
     {G : Gadget (Fin 1) (Fin 1) (n+1) (n+1) (BitVec k) R W}
     (hq : 0 < q) (hk : q ≤ 2^k) (ho : ¬q ∣ 2^k)

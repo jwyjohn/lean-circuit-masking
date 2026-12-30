@@ -39,7 +39,7 @@ def intervalWord {k : ℕ} (q : ℕ) (x : BitVec k) : BitVec k :=
 
 variable {q k c x : ℕ}
 
-/-- Rounding has two transitions on the canonical representatives. -/
+/-- For `x < q`, the ones form the interval `[lo q, hi q)`. -/
 theorem decodeBit_eq (hx : x < q) :
     decodeBit q x = if lo q ≤ x ∧ x < hi q then 1 else 0 := by
   unfold decodeBit lo hi
