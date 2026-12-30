@@ -186,7 +186,8 @@ private theorem b2a_join (h : IsPINIB2A c) (x t) :
   exact he
 
 /-- At width at least three a well-formed correct two-share 1-PINI B2A
-with a low trace needs at least six gates. -/
+with a low trace needs at least six gates. The trace, correctness and
+security hypotheses are part of the statement. -/
 theorem six_le_size_of_low_b2a (hk : 3 ≤ k) (T : LowTrace c m)
     (h : IsPINIB2A c) : 6 ≤ c.size := by
   obtain ⟨g,hg,le⟩ := T.run hk h.2.2 (d := false) (b2a_join h) Raw
@@ -194,7 +195,8 @@ theorem six_le_size_of_low_b2a (hk : 3 ≤ k) (T : LowTrace c m)
   exact (six_le le_rfl hg).trans (by omega)
 
 /-- At width at least three a well-formed correct two-share 1-PINI A2B
-with a low trace needs at least six gates. -/
+with a low trace needs at least six gates. The trace, correctness and
+security hypotheses are part of the statement. -/
 theorem six_le_size_of_low_a2b (hk : 3 ≤ k) (T : LowTrace c m)
     (h : IsPINIA2B c) : 6 ≤ c.size := by
   obtain ⟨g,hg,le⟩ := T.run hk h.2.2 (d := true) (A2BCircuit.out_xor_out h.2.1)
@@ -230,7 +232,8 @@ theorem seven_le_size_of_lowMasks_a2b (hk : 3 ≤ k) (hm : LowMasks c)
 
 /-- A well-formed correct two-share 1-PINI conversion with a low trace,
 width at least three and size at most g gives a support program with
-budget g at width three on g / 2 tape coordinates. -/
+budget g at width three on g / 2 tape coordinates. The trace, correctness
+and security hypotheses are part of the statement. -/
 theorem LowTrace.bounded {g : ℕ} (T : LowTrace c m) (hk : 3 ≤ k)
     (hg : c.size ≤ g) (h : if d then IsPINIA2B c else IsPINIB2A c) :
     Can d g (Raw (k := 3) (m := g/2)) := by

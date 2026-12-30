@@ -161,8 +161,9 @@ theorem total (hk : 1 ≤ k) (he : EvenInvariant fun r (j : Fin n) => G.output 0
 
 variable (c : MaskedCircuit (wordSignature k) (Fin 1) (Fin 1) (n+1) (n+1))
 
-/-- At positive width, with n random words and parity invariance at zero
-input, the entries of the table sum to 2^n. -/
+/-- At positive width, with n declared random words and parity invariance at
+zero input, the entries of the table sum to 2^n. The parity hypothesis is
+essential. -/
 theorem total_words (hk : 1 ≤ k) (hr : c.randCount = n)
     (he : EvenInvariant fun r (j : Fin n) => (c.toGadget (wordInterp k)).output 0 r 0 j.succ) :
     ∑ b, table (c.toGadget (wordInterp k)) b = 2 ^ n := by
@@ -173,8 +174,8 @@ theorem total_words (hk : 1 ≤ k) (hr : c.randCount = n)
   rw [h,← mul_pow,← pow_succ,Nat.sub_add_cancel hk]
 
 /-- Assume parity invariance of the tail at zero input and width greater than n.
-An entry greater than 2^n characterizes a circuit with more than n random words.
-Counts include unused tape coordinates. -/
+An entry greater than 2^n characterizes a circuit with more than n declared
+random words. Counts include unused tape coordinates. -/
 theorem more_words_iff (hk : n < k)
     (he : EvenInvariant fun r (j : Fin n) => (c.toGadget (wordInterp k)).output 0 r 0 j.succ) :
     n+1 ≤ c.randCount ↔ ∃ b, 2 ^ n < table (c.toGadget (wordInterp k)) b := by
@@ -204,7 +205,8 @@ theorem more_words_iff (hk : n < k)
 
 /-- For a correct three-share 2-PINI conversion at width at least three,
 five different tapes giving the same two tail outputs at any one input
-force at least three random words. -/
+force at least three declared random words. The correctness and PINI
+hypotheses are required. -/
 theorem three_le_of_five (hk : 3 ≤ k)
     (d : MaskedCircuit (wordSignature k) (Fin 1) (Fin 1) 3 3)
     (hc : Implements (d.toGadget (wordInterp k)) (addEncoding 3 (BitVec k)) (xorEncoding 3 k)

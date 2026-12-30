@@ -13,7 +13,8 @@ public import Masking.Explore.PINILimits.Six
 On the three low bits, an odd coefficient of the common tape makes
 the wire a permutation of that tape. Under the seven-slot hypotheses of
 `cancel_pair`, one tape coefficient occurs only at gates without
-share coefficients.
+share coefficients. The cancellation conclusion uses those slot
+hypotheses.
 -/
 
 @[expose] public section

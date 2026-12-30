@@ -81,7 +81,8 @@ theorem parity (hk : 2 ≤ k) (he : EvenInvariant fun t (i : Fin n) => y c t i.s
   exact ⟨h.1,(word_rounding (by omega) n _).mp h.2⟩
 
 /-- A correct full-order SNI identity conversion needs n live words at positive
-width when the input decoder is onto and the output decoder fixes a missing share. -/
+width when the input decoder is onto and the output decoder fixes a missing share.
+The security and correctness hypotheses are part of the statement. -/
 theorem uniform (hk : 1 ≤ k) (hi : I.IsSurjective) (ho : FixesShare O)
     (hc : Implements (c.toGadget (wordInterp k)) I O fun s => s)
     (hs : IsSNI (c.toGadget (wordInterp k)) n) :

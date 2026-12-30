@@ -74,7 +74,8 @@ private theorem seven (hk : 3 ≤ k) (d : Bool) (c : A2BCircuit k) (hm : XorMask
     simp
 
 /-- At width at least three a well-formed correct two-share 1-PINI B2A
-in XorMasks needs at least seven gates. -/
+in XorMasks needs at least seven gates. The security and correctness
+hypotheses are part of the statement. -/
 theorem seven_le_size_of_xorMasks_b2a (hk : 3 ≤ k) (c : A2BCircuit k)
     (hm : XorMasks c) (h : IsPINIB2A c) : 7 ≤ c.size := by
   refine seven hk false c hm h.1 ?_ h.2.2
@@ -84,7 +85,8 @@ theorem seven_le_size_of_xorMasks_b2a (hk : 3 ≤ k) (c : A2BCircuit k)
   exact he
 
 /-- At width at least three a well-formed correct two-share 1-PINI A2B
-in XorMasks needs at least seven gates. -/
+in XorMasks needs at least seven gates. The security and correctness
+hypotheses are part of the statement. -/
 theorem seven_le_size_of_xorMasks_a2b (hk : 3 ≤ k) (c : A2BCircuit k)
     (hm : XorMasks c) (h : IsPINIA2B c) : 7 ≤ c.size :=
   seven hk true c hm h.1 (A2BCircuit.out_xor_out h.2.1) h.2.2

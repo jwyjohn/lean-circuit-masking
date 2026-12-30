@@ -107,7 +107,8 @@ open PINIConv
 variable {k : ℕ}
 
 /-- At width at least three a well-formed correct two-share 1-PINI B2A
-in BinaryWord needs six gates or more. -/
+in BinaryWord needs six gates or more. The security and correctness
+hypotheses are part of the statement. -/
 theorem six_le_size_of_binaryWord_b2a (hk : 3 ≤ k) (c : A2BCircuit k)
     (hb : BinaryWord c) (h : IsPINIB2A c) : 6 ≤ c.size := by
   refine Lanes.size_of_no_path (n := 5) hk false _ (fun _ hx => hx)
@@ -118,7 +119,8 @@ theorem six_le_size_of_binaryWord_b2a (hk : 3 ≤ k) (c : A2BCircuit k)
   exact he
 
 /-- At width at least three a well-formed correct two-share 1-PINI A2B
-in BinaryWord needs six gates or more. -/
+in BinaryWord needs six gates or more. The security and correctness
+hypotheses are part of the statement. -/
 theorem six_le_size_of_binaryWord_a2b (hk : 3 ≤ k) (c : A2BCircuit k)
     (hb : BinaryWord c) (h : IsPINIA2B c) : 6 ≤ c.size :=
   Lanes.size_of_no_path (n := 5) hk true _ (fun _ hx => hx)
