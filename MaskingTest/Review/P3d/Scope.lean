@@ -8,7 +8,8 @@ import Masking.Explore.PINIMixed.JointMin
 # Hypotheses of the two-share bounds
 
 The zero-order cost witnesses decode the input and return a zero second
-share. The last example checks the two identities with a larger left view.
+share. The exchange example checks both identities with a larger left view.
+The last theorem compares the two register counts in `regCount_mem_a2b`.
 -/
 
 namespace MaskingTest.Review.P3d
@@ -74,5 +75,26 @@ example (k : ℕ) :
       ∀ x y r p, L x p (y ^^^ r) r + R y r (S x r p) = x ^^^ y ∧
         M x p (y ^^^ r) r ^^^ R y r (S x r p) = x + y := by
   exact ⟨fun _ _ => Function.injective_id, fun _ _ _ _ => by simp [BitVec.xor_assoc]⟩
+
+#guard [2,3,4,65,66,83,84,85,129,130].all fun k =>
+  let a := (robustRecA2B 2 k).regCount
+  let b := (robustA2B k).regCount
+  (a < b) == decide (85 ≤ k) && (a == b) == (k == 84)
+
+/-- The two witnesses of the register upper bound tie exactly at width 84. -/
+theorem register_choice (k : ℕ) (hk : 2 ≤ k) :
+    let a := (robustRecA2B 2 k).regCount
+    let b := (robustA2B k).regCount
+    (a < b ↔ 85 ≤ k) ∧ (a = b ↔ k = 84) ∧ (b < a ↔ k ≤ 83) := by
+  have e := (robustRecA2B_pow 1 k).2.1
+  change (robustRecA2B 2 k).regCount = 8*ksRounds k*4 + 2*ksRounds k*2 at e
+  dsimp only
+  rw [e, (robustA2B_cost k hk).2.1]
+  generalize hj : ksRounds k = j
+  by_cases h : 8 ≤ j
+  · have := width_large_rounds k j hj h
+    omega
+  have hi := (prefix_interval k j).mp hj
+  interval_cases j <;> norm_num at hi <;> omega
 
 end MaskingTest.Review.P3d
